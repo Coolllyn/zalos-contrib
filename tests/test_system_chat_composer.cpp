@@ -206,12 +206,12 @@ private slots:
         }
         client.settings()->setMapProvider(QStringLiteral("invalid"));
         QCOMPARE(client.settings()->mapProvider(), QStringLiteral("google"));
-        QVERIFY(client.mapUrlFor(QStringLiteral("google"), 10.776889, 106.700806).contains(QStringLiteral("google.com/maps")));
-        QVERIFY(client.mapUrlFor(QStringLiteral("apple"), 10.776889, 106.700806, QStringLiteral("Saigon")).contains(QStringLiteral("maps.apple.com")));
-        QVERIFY(client.mapUrlFor(QStringLiteral("osm"), 10.776889, 106.700806).contains(QStringLiteral("openstreetmap.org")));
-        QVERIFY(client.mapUrlFor(QStringLiteral("here"), 10.776889, 106.700806).contains(QStringLiteral("share.here.com")));
-        QVERIFY(client.mapUrlFor(QStringLiteral("waze"), 10.776889, 106.700806).contains(QStringLiteral("waze.com")));
-        QVERIFY(client.mapUrlFor(QStringLiteral("vietmap"), 10.776889, 106.700806).contains(QStringLiteral("tools.vietmap.vn/live/?cp=10.776889,106.700806")));
+        QVERIFY(client.links()->mapUrlFor(QStringLiteral("google"), 10.776889, 106.700806).contains(QStringLiteral("google.com/maps")));
+        QVERIFY(client.links()->mapUrlFor(QStringLiteral("apple"), 10.776889, 106.700806, QStringLiteral("Saigon")).contains(QStringLiteral("maps.apple.com")));
+        QVERIFY(client.links()->mapUrlFor(QStringLiteral("osm"), 10.776889, 106.700806).contains(QStringLiteral("openstreetmap.org")));
+        QVERIFY(client.links()->mapUrlFor(QStringLiteral("here"), 10.776889, 106.700806).contains(QStringLiteral("share.here.com")));
+        QVERIFY(client.links()->mapUrlFor(QStringLiteral("waze"), 10.776889, 106.700806).contains(QStringLiteral("waze.com")));
+        QVERIFY(client.links()->mapUrlFor(QStringLiteral("vietmap"), 10.776889, 106.700806).contains(QStringLiteral("tools.vietmap.vn/live/?cp=10.776889,106.700806")));
         auto* mapCombo = tabItem->findChild<QQuickItem*>(QStringLiteral("mapProviderCombo"));
         QVERIFY(mapCombo != nullptr);
         QCOMPARE(mapCombo->property("currentIndex").toInt(), 0);

@@ -98,6 +98,8 @@
 #include "core/network/shared_media.h"
 #include "core/network/user_profile.h"
 #include "core/network/qr_login.h"
+#include "core/network/link_opener.h"
+#include "core/network/composer_suggestions.h"
 #include "core/network/linked_devices.h"
 #include "core/network/pin_board.h"
 #include "core/network/reminder_board.h"

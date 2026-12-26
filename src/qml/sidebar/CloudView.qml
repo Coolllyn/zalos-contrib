@@ -46,7 +46,7 @@ Rectangle {
         const title = cloudPick.title;
         const kind = cloudPick.itemType;
         if (kind === "link" || kind === "map") {
-            if (url !== "") ZaloClient.openLink(url, title);
+            if (url !== "") ZaloClient.links.openLink(url, title);
         } else if (kind === "bank") {
             root.openItemMessage(cloudPick.msgId);
         } else {

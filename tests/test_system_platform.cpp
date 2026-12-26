@@ -618,17 +618,17 @@ private slots:
     }
 
     void testExternalUrlNormalisation() {
-        QCOMPARE(ZaloClient::externalUrl(QStringLiteral("zalo.me/fixture")).host(), QStringLiteral("zalo.me"));
-        QVERIFY(ZaloClient::externalUrl(QStringLiteral("  https://example.com/a?b=1 ")).isValid());
-        QVERIFY(ZaloClient::externalUrl(QStringLiteral("mailto:fixture@example.com")).isValid());
-        QVERIFY(ZaloClient::externalUrl(QStringLiteral("file:///tmp/fixture.txt")).isLocalFile());
-        QVERIFY(!ZaloClient::externalUrl(QString()).isValid());
-        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("   ")).isValid());
-        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("javascript:alert(1)")).isValid());
-        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("smb://fixture.invalid/share")).isValid());
-        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("steam://run/1")).isValid());
-        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("vscode://fixture.invalid/x")).isValid());
-        QVERIFY(ZaloClient::externalUrl(QStringLiteral("tel:0000")).isValid());
+        QCOMPARE(LinkOpener::externalUrl(QStringLiteral("zalo.me/fixture")).host(), QStringLiteral("zalo.me"));
+        QVERIFY(LinkOpener::externalUrl(QStringLiteral("  https://example.com/a?b=1 ")).isValid());
+        QVERIFY(LinkOpener::externalUrl(QStringLiteral("mailto:fixture@example.com")).isValid());
+        QVERIFY(LinkOpener::externalUrl(QStringLiteral("file:///tmp/fixture.txt")).isLocalFile());
+        QVERIFY(!LinkOpener::externalUrl(QString()).isValid());
+        QVERIFY(!LinkOpener::externalUrl(QStringLiteral("   ")).isValid());
+        QVERIFY(!LinkOpener::externalUrl(QStringLiteral("javascript:alert(1)")).isValid());
+        QVERIFY(!LinkOpener::externalUrl(QStringLiteral("smb://fixture.invalid/share")).isValid());
+        QVERIFY(!LinkOpener::externalUrl(QStringLiteral("steam://run/1")).isValid());
+        QVERIFY(!LinkOpener::externalUrl(QStringLiteral("vscode://fixture.invalid/x")).isValid());
+        QVERIFY(LinkOpener::externalUrl(QStringLiteral("tel:0000")).isValid());
     }
 
     void testLinkCardHrefFallbacks() {

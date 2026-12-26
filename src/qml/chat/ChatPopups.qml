@@ -425,7 +425,7 @@ Item {
         id: mapPickerMenuComponent
         ChatMapPickerMenu {
             onProviderChosen: function(provider: string): void {
-                ZaloClient.openLocationInMap(provider, popups.mapPickerLat, popups.mapPickerLng,
+                ZaloClient.links.openLocationInMap(provider, popups.mapPickerLat, popups.mapPickerLng,
                                              popups.mapPickerLabel, popups.mapPickerFallbackHref);
             }
         }

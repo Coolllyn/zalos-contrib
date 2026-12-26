@@ -796,13 +796,13 @@ private slots:
         QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "webchat"}, {"ttl", 60000}}, 1000), qint64(61000));
         QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "webchat"}}, 1000), qint64(0));
 
-        QVERIFY(ZaloClient::isAppOnlyLink("https://zalo.me/v/video/1000000000000000001?source=fixture&type=0"));
-        QVERIFY(ZaloClient::isAppOnlyLink("https://zalo.me/s/1000000000000000002?utm_source=fixture"));
-        QVERIFY(ZaloClient::isAppOnlyLink("https://zalo.video/s/FIXTURE"));
-        QVERIFY(!ZaloClient::isAppOnlyLink("https://zalo.me/g/fixture01"));
-        QVERIFY(!ZaloClient::isAppOnlyLink("https://example.com/v/video/1"));
+        QVERIFY(LinkOpener::isAppOnlyLink("https://zalo.me/v/video/1000000000000000001?source=fixture&type=0"));
+        QVERIFY(LinkOpener::isAppOnlyLink("https://zalo.me/s/1000000000000000002?utm_source=fixture"));
+        QVERIFY(LinkOpener::isAppOnlyLink("https://zalo.video/s/FIXTURE"));
+        QVERIFY(!LinkOpener::isAppOnlyLink("https://zalo.me/g/fixture01"));
+        QVERIFY(!LinkOpener::isAppOnlyLink("https://example.com/v/video/1"));
         QSignalSpy appLink(&client, &ZaloClient::appOnlyLinkRequested);
-        client.openLink("https://zalo.me/v/video/1000000000000000001", "Fixture video", "");
+        client.links()->openLink("https://zalo.me/v/video/1000000000000000001", "Fixture video", "");
         QCOMPARE(appLink.count(), 1);
         QCOMPARE(appLink.at(0).at(1).toString(), QString("Fixture video"));
     }

@@ -460,8 +460,8 @@ Rectangle {
                             composer.updateSuggestions();
                             composer.refreshBankHint();
                             if (msgInput.preeditText === "") {
-                                ZaloClient.updateStickerSuggestions(msgInput.text);
-                                ZaloClient.updatePhoneCardSuggestion(msgInput.text);
+                                ZaloClient.suggestions.updateStickers(msgInput.text);
+                                ZaloClient.suggestions.updatePhoneCard(msgInput.text);
                             }
                             if (!composer.loadingDraft) {
                                 draftSaveTimer.restart();

@@ -197,7 +197,7 @@ ColumnLayout {
                 text: ZaloClient.updates.canInAppUpdate
                       ? I18n.t("Trang phát hành", "Release page")
                       : I18n.t("Tải bản mới", "Download update")
-                onClicked: ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl)
+                onClicked: ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl)
             }
         }
 
@@ -261,21 +261,21 @@ ColumnLayout {
             variant: "secondary"
             iconName: "open_external"
             text: I18n.t("Nhật ký thay đổi", "Changelog")
-            onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/releases")
+            onClicked: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos/releases")
         }
 
         ZButton {
             variant: "secondary"
             iconName: "globe"
             text: "GitHub"
-            onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos")
+            onClicked: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos")
         }
 
         ZButton {
             variant: "secondary"
             iconName: "help"
             text: I18n.t("Báo lỗi", "Report issue")
-            onClicked: ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues")
+            onClicked: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues")
         }
     }
 }

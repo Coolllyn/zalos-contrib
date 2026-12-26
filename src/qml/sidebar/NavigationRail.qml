@@ -541,7 +541,7 @@ Rectangle {
                 objectName: "accountMenuReport"
                 icon: "help"
                 label: I18n.t("Báo lỗi", "Report issue")
-                onTriggered: { accountMenu.close(); ZaloClient.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues"); }
+                onTriggered: { accountMenu.close(); ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues"); }
             }
             ZMenuRow {
                 objectName: "accountMenuLogout"

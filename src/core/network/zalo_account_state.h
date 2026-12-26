@@ -68,13 +68,6 @@ struct AccountState {
     QSet<QString> m_onlineIds;
     QSet<QString> m_officialIds;
     QSet<QString> m_inactiveIds;
-    QVariantList m_stickerSuggestions;
-    QString m_stickerSuggestDraft;
-    QVariantMap m_phoneCard;
-    QString m_phoneCardDraftPhone;
-    BoundedHash<QString, QVariantMap> m_phoneCardCache;
-    QSet<QString> m_phoneCardDismissed;
-    bool m_phoneCardLimited{false};
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
     bool m_userLookupInFlight{false};

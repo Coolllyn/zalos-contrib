@@ -213,7 +213,7 @@ MessageRowItem {
             const uid = TextUtils.substring(link, 14, link.length);
             if (uid !== "-1") ZaloClient.viewProfile(uid);
         } else {
-            ZaloClient.scanAndOpenUrl(link);
+            ZaloClient.links.scanAndOpenUrl(link);
         }
     }
     function selectWordAt(x: real, y: real): void {

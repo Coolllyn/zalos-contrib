@@ -132,7 +132,7 @@ Rectangle {
                 onClicked: {
                     if (root.restart) ZaloClient.restartApp();
                     else if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
-                    else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
+                    else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
             }
 
@@ -143,9 +143,9 @@ Rectangle {
                 variant: root.showWhatsNew ? "tonal" : "secondary"
                 text: root.showWhatsNew ? I18n.t("Có gì mới", "What's new") : I18n.t("Xem thay đổi", "What changed")
                 onClicked: {
-                    if (root.showWhatsNew) ZaloClient.openExternalUrl(ZaloClient.updates.whatsNewUrl);
+                    if (root.showWhatsNew) ZaloClient.links.openExternalUrl(ZaloClient.updates.whatsNewUrl);
                     else if (ZaloClient.updates.updateNotes !== "") notesPopup.open();
-                    else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
+                    else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
                 }
             }
         }
@@ -212,7 +212,7 @@ Rectangle {
                     variant: "secondary"
                     iconName: "open_external"
                     text: I18n.t("Trang phát hành", "Release page")
-                    onClicked: ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl)
+                    onClicked: ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl)
                 }
 
                 Item { Layout.fillWidth: true }
@@ -223,7 +223,7 @@ Rectangle {
                     onClicked: {
                         notesPopup.close();
                         if (ZaloClient.updates.canInAppUpdate) ZaloClient.updates.installAvailableUpdate();
-                        else ZaloClient.openExternalUrl(ZaloClient.updates.updateUrl);
+                        else ZaloClient.links.openExternalUrl(ZaloClient.updates.updateUrl);
                     }
                 }
             }

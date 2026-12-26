@@ -182,7 +182,7 @@ ZPopupMenu {
                         icon: mapRow.iconName
                         label: mapRow.title
                         onTriggered: {
-                            ZaloClient.openLocationInMap(mapRow.provider, messageMenu.messageLat,
+                            ZaloClient.links.openLocationInMap(mapRow.provider, messageMenu.messageLat,
                                                          messageMenu.messageLng, messageMenu.messageText,
                                                          messageMenu.messageUrl);
                             messageMenu.close();

@@ -149,7 +149,7 @@ ZPopup {
                 cursorShape: pinDetailImage.status === Image.Loading ? Qt.BusyCursor : Qt.PointingHandCursor
                 onClicked: {
                     if (pinDetailPopup.imageShown)
-                        ZaloClient.openLink(pinDetailPopup.href !== "" ? pinDetailPopup.href : pinDetailPopup.image);
+                        ZaloClient.links.openLink(pinDetailPopup.href !== "" ? pinDetailPopup.href : pinDetailPopup.image);
                     else if (pinDetailImage.status !== Image.Loading)
                         pinDetailPopup.retryImages();
                 }
@@ -169,9 +169,9 @@ ZPopup {
             TextEdit {
                 id: pinDetailText
                 width: pinDetailFlick.width - 8
-                text: Theme.linkStyle + ZaloClient.linkifyText(pinDetailPopup.fullText)
+                text: Theme.linkStyle + ZaloClient.links.linkifyText(pinDetailPopup.fullText)
                 textFormat: TextEdit.RichText
-                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
+                onLinkActivated: function(link: string): void { ZaloClient.links.openLink(link); }
                 HoverHandler { cursorShape: pinDetailText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                 readOnly: true
                 selectByMouse: true
@@ -189,7 +189,7 @@ ZPopup {
             visible: pinDetailPopup.href !== "" && pinDetailPopup.href !== pinDetailPopup.fullText
             text: pinDetailPopup.href
             elide: Text.ElideMiddle
-            onClicked: ZaloClient.openLink(pinDetailPopup.href)
+            onClicked: ZaloClient.links.openLink(pinDetailPopup.href)
         }
         ZText {
             Layout.fillWidth: true

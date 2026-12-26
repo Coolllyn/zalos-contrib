@@ -125,13 +125,13 @@ private slots:
     }
 
     void testComposerPhoneCandidate() {
-        QCOMPARE(ZaloClient::composerPhoneCandidate(QStringLiteral("0912 345 678")), QStringLiteral("84912345678"));
-        QCOMPARE(ZaloClient::composerPhoneCandidate(QStringLiteral(" +84912345678 ")), QStringLiteral("84912345678"));
-        QCOMPARE(ZaloClient::composerPhoneCandidate(QStringLiteral("0912.345.678")), QStringLiteral("84912345678"));
-        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("gọi 0912345678")).isEmpty());
-        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("12345")).isEmpty());
-        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("0912\n345678")).isEmpty());
-        QVERIFY(ZaloClient::composerPhoneCandidate(QStringLiteral("2026-12-17")).isEmpty());
+        QCOMPARE(ComposerSuggestions::phoneCandidate(QStringLiteral("0912 345 678")), QStringLiteral("84912345678"));
+        QCOMPARE(ComposerSuggestions::phoneCandidate(QStringLiteral(" +84912345678 ")), QStringLiteral("84912345678"));
+        QCOMPARE(ComposerSuggestions::phoneCandidate(QStringLiteral("0912.345.678")), QStringLiteral("84912345678"));
+        QVERIFY(ComposerSuggestions::phoneCandidate(QStringLiteral("gọi 0912345678")).isEmpty());
+        QVERIFY(ComposerSuggestions::phoneCandidate(QStringLiteral("12345")).isEmpty());
+        QVERIFY(ComposerSuggestions::phoneCandidate(QStringLiteral("0912\n345678")).isEmpty());
+        QVERIFY(ComposerSuggestions::phoneCandidate(QStringLiteral("2026-12-17")).isEmpty());
     }
 
     void testGifCategoriesFromJson() {
@@ -211,11 +211,11 @@ private slots:
     }
 
     void testStickerSuggestionKeyword() {
-        QCOMPARE(ZaloClient::stickerSuggestionKeyword(QString::fromUtf8("chào bạn")), QString::fromUtf8("bạn"));
-        QCOMPARE(ZaloClient::stickerSuggestionKeyword(QStringLiteral("  hello  ")), QStringLiteral("hello"));
-        QVERIFY(ZaloClient::stickerSuggestionKeyword(QStringLiteral("a")).isEmpty());
-        QVERIFY(ZaloClient::stickerSuggestionKeyword(QStringLiteral("hello\nworld")).isEmpty());
-        QVERIFY(ZaloClient::stickerSuggestionKeyword(QString()).isEmpty());
+        QCOMPARE(ComposerSuggestions::stickerKeyword(QString::fromUtf8("chào bạn")), QString::fromUtf8("bạn"));
+        QCOMPARE(ComposerSuggestions::stickerKeyword(QStringLiteral("  hello  ")), QStringLiteral("hello"));
+        QVERIFY(ComposerSuggestions::stickerKeyword(QStringLiteral("a")).isEmpty());
+        QVERIFY(ComposerSuggestions::stickerKeyword(QStringLiteral("hello\nworld")).isEmpty());
+        QVERIFY(ComposerSuggestions::stickerKeyword(QString()).isEmpty());
     }
 
     void testPollVoteAndCreateDrafts() {
@@ -466,7 +466,7 @@ private slots:
         QCOMPARE(groups.at(0).toMap().value("name").toString(), QString("Alpha"));
         QCOMPARE(groups.at(0).toMap().value("isMember").toBool(), false);
         QCOMPARE(groups.at(1).toMap().value("isMember").toBool(), true);
-        client.openLink("https://zalo.me/g/abcdef123");
+        client.links()->openLink("https://zalo.me/g/abcdef123");
         QVERIFY(client.groupAdmin()->joinOpen());
         client.groupAdmin()->closeJoin();
         client.groupAdmin()->openManage("g-2");
@@ -3799,6 +3799,105 @@ Item {
         QVERIFY(!sidebar->hasResult() && sidebar->user()->uid().isEmpty());
         QVERIFY(!search->requestOk() && search->requestMessage().isEmpty());
         QCOMPARE(finished.count(), 1);
+    }
+
+    void testLogoutClearsComposerSuggestions() {
+        const auto person = [](const QString& uid) {
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"uid", uid}, {"displayName", QStringLiteral("Fixture User")}, {"avatar", QString()}});
+        };
+        const QString byPhone = QStringLiteral("/api/friend/profile/get");
+        const QString bySticker = QStringLiteral("/sticker/suggest/stickers");
+        bool hold = false;
+        TestSupport::LoopbackApi api([&hold, person, byPhone, bySticker](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(byPhone)) return hold ? QByteArray() : person(QStringLiteral("u-card"));
+            if (r.target.contains(bySticker))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"sugg_sticker", QJsonArray{QJsonObject{{"sticker_id", 9301}}}}});
+            if (r.target.contains(QStringLiteral("sticker_detail")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"id", 9301}, {"cateId", 10}, {"type", 1},
+                                                                {"stickerUrl", "https://f.invalid/9301.png"}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        ComposerSuggestions* suggestions = client.suggestions();
+
+        suggestions->updateStickers(QStringLiteral("hello"));
+        QTRY_COMPARE_WITH_TIMEOUT(suggestions->stickers().size(), 1, 3000);
+        const int stickerSearches = api.count(bySticker);
+
+        suggestions->updatePhoneCard(QStringLiteral("0901234567"));
+        QTRY_COMPARE_WITH_TIMEOUT(suggestions->phoneCardUid(), QStringLiteral("u-card"), 3000);
+        suggestions->dismissPhoneCard();
+        suggestions->updatePhoneCard(QStringLiteral("0901234567"));
+        QVERIFY(suggestions->phoneCardUid().isEmpty());
+
+        hold = true;
+        suggestions->updatePhoneCard(QStringLiteral("0907654321"));
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 3000);
+        suggestions->updateStickers(QStringLiteral("fixture"));
+        QSignalSpy cardChanged(suggestions, &ComposerSuggestions::phoneCardChanged);
+        QSignalSpy stickersChanged(suggestions, &ComposerSuggestions::stickersChanged);
+        client.logout();
+        QCOMPARE(cardChanged.count(), 1);
+        QCOMPARE(stickersChanged.count(), 1);
+        QVERIFY(suggestions->stickers().isEmpty());
+        QVERIFY(suggestions->phoneCardUid().isEmpty());
+
+        client.setLoggedInForTesting(true);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        api.answerHeld(person(QStringLiteral("u-late")));
+        QTest::qWait(500);
+        QVERIFY(suggestions->phoneCardUid().isEmpty());
+        QCOMPARE(api.count(bySticker), stickerSearches);
+
+        hold = false;
+        suggestions->updatePhoneCard(QStringLiteral("0907654321"));
+        QTRY_COMPARE_WITH_TIMEOUT(suggestions->phoneCardUid(), QStringLiteral("u-card"), 3000);
+        suggestions->updatePhoneCard(QStringLiteral("0901234567"));
+        QTRY_COMPARE_WITH_TIMEOUT(suggestions->phoneCardUid(), QStringLiteral("u-card"), 3000);
+        QCOMPARE(api.count(byPhone), 4);
+    }
+
+    void testDeepLinkWaitsForLoginAndUnlock() {
+        ZaloClient client;
+        LinkOpener* links = client.links();
+        QVERIFY(!links->openDeepLink(QStringLiteral("https://example.com/creategroup")));
+        QVERIFY(!links->hasPendingDeepLink());
+
+        QVERIFY(links->openDeepLink(QStringLiteral("zalo://zalo.me/creategroup")));
+        QVERIFY(links->hasPendingDeepLink());
+        client.logout();
+        QVERIFY(links->hasPendingDeepLink());
+
+        QVERIFY(client.appLock()->setPasscode(QString(), QStringLiteral("4321")));
+        client.appLock()->lock();
+        client.setLoggedInForTesting(true);
+        QCoreApplication::processEvents();
+        QVERIFY(links->hasPendingDeepLink());
+        QVERIFY(!client.ui()->showCreateGroupModal());
+
+        QVERIFY(client.appLock()->unlock(QStringLiteral("4321")));
+        QVERIFY(!links->hasPendingDeepLink());
+        QVERIFY(client.ui()->showCreateGroupModal());
+        QVERIFY(client.appLock()->removePasscode(QStringLiteral("4321")));
+    }
+
+    void testFlaggedLinkIsNotOpened() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/message/scanurl")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"isSafe", false}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        client.links()->scanAndOpenUrl(QStringLiteral("https://fixture.invalid/page"));
+        QTRY_VERIFY_WITH_TIMEOUT(notices.contains(QVariantList{QStringLiteral("Warning: Zalo flagged this link as potentially unsafe.")}), 2000);
     }
 
     void testPriorityInbox() {

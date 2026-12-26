@@ -438,6 +438,10 @@ set(ZALOS_APP_SOURCES
     src/core/network/user_profile.cpp
     src/core/network/qr_login.h
     src/core/network/qr_login.cpp
+    src/core/network/link_opener.h
+    src/core/network/link_opener.cpp
+    src/core/network/composer_suggestions.h
+    src/core/network/composer_suggestions.cpp
     src/core/network/file_transfers.h
     src/core/network/file_transfers.cpp
     src/core/network/media_saver.h

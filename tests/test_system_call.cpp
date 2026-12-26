@@ -1021,12 +1021,12 @@ private slots:
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("{}");
         }
-        QCOMPARE(ZaloClient::forwardableLocalPath(QUrl::fromLocalFile(secretPath).toString()), QFileInfo(secretPath).absoluteFilePath());
-        QCOMPARE(ZaloClient::forwardableLocalPath(secretPath), QFileInfo(secretPath).absoluteFilePath());
-        QVERIFY(ZaloClient::forwardableLocalPath(QStringLiteral("fixture-secret.json")).isEmpty());
-        QVERIFY(ZaloClient::forwardableLocalPath(dir.path()).isEmpty());
-        QVERIFY(ZaloClient::forwardableLocalPath(dir.filePath(QStringLiteral("missing.json"))).isEmpty());
-        QVERIFY(ZaloClient::forwardableLocalPath(QStringLiteral("https://f.invalid/a.png")).isEmpty());
+        QCOMPARE(LinkOpener::forwardableLocalPath(QUrl::fromLocalFile(secretPath).toString()), QFileInfo(secretPath).absoluteFilePath());
+        QCOMPARE(LinkOpener::forwardableLocalPath(secretPath), QFileInfo(secretPath).absoluteFilePath());
+        QVERIFY(LinkOpener::forwardableLocalPath(QStringLiteral("fixture-secret.json")).isEmpty());
+        QVERIFY(LinkOpener::forwardableLocalPath(dir.path()).isEmpty());
+        QVERIFY(LinkOpener::forwardableLocalPath(dir.filePath(QStringLiteral("missing.json"))).isEmpty());
+        QVERIFY(LinkOpener::forwardableLocalPath(QStringLiteral("https://f.invalid/a.png")).isEmpty());
 
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) {
             return TestSupport::jsonEnvelope(0, QJsonObject{{"msgId", "9901"}});

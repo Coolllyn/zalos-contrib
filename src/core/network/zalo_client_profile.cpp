@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "link_opener.h"
 #include "blocked_users.h"
 #include "file_transfers.h"
 #include "media_saver.h"
@@ -628,7 +629,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         const QString cleanCaption = msgType == QLatin1String("file")
             ? QString()
             : sanitizeMediaCaption(text, {mediaUrl, href});
-        const QString localPath = item.value("isMine").toBool() ? forwardableLocalPath(mediaUrl) : QString();
+        const QString localPath = item.value("isMine").toBool() ? LinkOpener::forwardableLocalPath(mediaUrl) : QString();
         const QString sourceUrl = ((msgType == QLatin1String("file") || msgType == QLatin1String("image") || msgType == QLatin1String("video"))
                                    && href.startsWith(QLatin1String("http")))
             ? href

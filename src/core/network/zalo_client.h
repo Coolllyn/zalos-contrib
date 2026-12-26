@@ -23,8 +23,6 @@ class QJSEngine;
 #include <QVariantMap>
 #include <memory>
 
-class QNetworkAccessManager;
-
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
@@ -43,12 +41,14 @@ Q_MOC_INCLUDE("network/bank_accounts.h")
 Q_MOC_INCLUDE("network/bank_directory.h")
 Q_MOC_INCLUDE("network/blocked_users.h")
 Q_MOC_INCLUDE("network/business_tools.h")
+Q_MOC_INCLUDE("network/composer_suggestions.h")
 Q_MOC_INCLUDE("network/file_transfers.h")
 Q_MOC_INCLUDE("network/friend_requests.h")
 Q_MOC_INCLUDE("network/gif_library.h")
 Q_MOC_INCLUDE("network/group_admin.h")
 Q_MOC_INCLUDE("network/hidden_chats.h")
 Q_MOC_INCLUDE("network/label_manager.h")
+Q_MOC_INCLUDE("network/link_opener.h")
 Q_MOC_INCLUDE("network/linked_devices.h")
 Q_MOC_INCLUDE("network/media_saver.h")
 Q_MOC_INCLUDE("network/message_removal.h")
@@ -102,9 +102,8 @@ struct IncomingBatch;
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
-class SharedMedia; class UserProfile; class QrLogin;
+class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
 class ZaloSession;
-struct DeepLink;
 struct ServiceHooks;
 }
 
@@ -212,10 +211,8 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
     Q_PROPERTY(Zalos::Core::Network::UserProfile* profile READ profile CONSTANT FINAL)
-    Q_PROPERTY(QVariantList stickerSuggestions READ stickerSuggestions NOTIFY stickerSuggestionsChanged FINAL)
-    Q_PROPERTY(QString phoneCardUid READ phoneCardUid NOTIFY phoneCardSuggestionChanged FINAL)
-    Q_PROPERTY(QString phoneCardName READ phoneCardName NOTIFY phoneCardSuggestionChanged FINAL)
-    Q_PROPERTY(QString phoneCardAvatar READ phoneCardAvatar NOTIFY phoneCardSuggestionChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Network::LinkOpener* links READ links CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::ComposerSuggestions* suggestions READ suggestions CONSTANT FINAL)
     Q_PROPERTY(bool currentConversationBlocked READ currentConversationBlocked NOTIFY composerStateChanged FINAL)
 
     Q_PROPERTY(int mobileSyncState READ mobileSyncState NOTIFY mobileSyncStateChanged FINAL)
@@ -381,16 +378,8 @@ public:
 
 
     UserProfile* profile() const { return m_profile; }
-    QVariantList stickerSuggestions() const { return m_stickerSuggestions; }
-    Q_INVOKABLE void updateStickerSuggestions(const QString& draft);
-    static QString stickerSuggestionKeyword(const QString& draft);
-    static QString composerPhoneCandidate(const QString& draft);
-    QString phoneCardUid() const { return m_phoneCard.value("uid").toString(); }
-    QString phoneCardName() const { return m_phoneCard.value("name").toString(); }
-    QString phoneCardAvatar() const { return m_phoneCard.value("avatar").toString(); }
-    Q_INVOKABLE void updatePhoneCardSuggestion(const QString& draft);
-    Q_INVOKABLE bool sendPhoneCardSuggestion();
-    Q_INVOKABLE void dismissPhoneCardSuggestion();
+    LinkOpener* links() const { return m_links; }
+    ComposerSuggestions* suggestions() const { return m_suggestions; }
     static bool isOfficialAccountForTesting(const QJsonObject& user);
     bool isOfficialIdForTesting(const QString& id) const { return m_officialIds.contains(id); }
     bool currentConversationBlocked() const;
@@ -656,16 +645,6 @@ public:
     Q_INVOKABLE QString seenNamesText(const QStringList& uids) const;
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
-    Q_INVOKABLE void openLink(const QString& url, const QString& title = QString(), const QString& thumb = QString());
-    QString mapUrlFor(const QString& provider, double lat, double lng, const QString& label = QString()) const;
-    Q_INVOKABLE void openLocationInMap(const QString& provider, double lat, double lng,
-                                       const QString& label = QString(), const QString& fallbackHref = QString());
-    bool openDeepLink(const QString& url);
-    Q_INVOKABLE bool openExternalUrl(const QString& url);
-    Q_INVOKABLE QString linkifyText(const QString& text) const;
-    static QUrl externalUrl(const QString& url);
-    static QString forwardableLocalPath(const QString& mediaUrl);
-    static bool isAppOnlyLink(const QString& url);
     Q_INVOKABLE QVariantList groupsForInvite(const QString& userId) const;
     Q_INVOKABLE QVariantList groupComposite(const QString& groupId, int revision = 0) const {
         Q_UNUSED(revision);
@@ -728,7 +707,6 @@ public:
     void syncOfflineData();
 
     BlockedUsers* blockList() const { return m_blockList; }
-    Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
     Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
@@ -777,8 +755,6 @@ signals:
     void messageSent(const QString& text);
     void clipboardAttachmentsReady(const QVariantList& items);
 
-    void stickerSuggestionsChanged();
-    void phoneCardSuggestionChanged();
     void pinnedMessageChanged();
     void mobileSyncStateChanged();
     void mobileSyncProgressChanged();
@@ -822,9 +798,6 @@ private:
         bool skipUnchanged{false};
     };
 
-    void runDeepLink(const DeepLink& link);
-    void resolveQrProfileLink(const QString& url);
-    void flushPendingDeepLink();
     void rememberLastChat(const QString& id);
     void restoreLastChat();
     void notifyIncomingCallDbus(const QString& callerName);
@@ -834,13 +807,6 @@ private:
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
     QString searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const;
     void noticeCallUnavailable(const QString& reason);
-    bool openLocalFile(const QString& path);
-    static bool isRiskyToOpen(const QString& path);
-    QString nextOpenFailureFile();
-    void watchOpenFailure(const QString& failureFile, const QUrl& url);
-    void reportOpenFailure(const QUrl& url);
-    quint64 m_openSeq = 0;
-    static constexpr int kScanUrlWaitMs = 2500;
     void setLoginStatus(const QString& message, bool isError);
     QString friendlyError(const QString& error, int code = 0) const;
     void failNotice(const QString& vi, const QString& en, const QString& error, int code = 0);
@@ -1057,12 +1023,8 @@ private:
     bool m_phoneImporting{false};
     int m_brokenMediaRevision{0};
     int m_imageRetryRevision{0};
-    quint64 m_stickerSuggestSeq{0};
-    QTimer* m_stickerSuggestTimer{nullptr};
-    QTimer* m_phoneCardTimer{nullptr};
-    void runPhoneCardLookup();
-    void setPhoneCard(const QVariantMap& card);
-    void runStickerSuggestions();
+    ComposerSuggestions* m_suggestions{nullptr};
+    void wireSuggestions();
     quint64 m_localSeq{0};
     QTimer* m_presenceTimer{nullptr};
     bool m_windowVisible{true};
@@ -1128,8 +1090,8 @@ private:
     Media::VoicePlayback* m_voicePlayback{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
-    QString m_pendingDeepLink;
-    QNetworkAccessManager* m_linkNet{nullptr};
+    LinkOpener* m_links{nullptr};
+    void wireLinks();
     Platform::StorageManager* m_storage{nullptr};
     Offline::MediaArchive* m_mediaArchive{nullptr};
     Offline::DataTransfer* m_dataTransfer{nullptr};

@@ -65,6 +65,7 @@
 #include "core/base/memory_tuning.h"
 #include "core/platform/single_instance.h"
 #include "core/network/deep_link.h"
+#include "core/network/link_opener.h"
 #include "core/network/protocol_health_check.h"
 
 Q_IMPORT_QML_PLUGIN(ZalosPlugin)
@@ -511,7 +512,7 @@ void wireRootObject(QObject* obj, Zalos::Core::Platform::SystemTrayController* t
     };
     QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::activationRequested, obj, activate);
     QObject::connect(&singleInstance, &Zalos::Core::Platform::SingleInstance::openRequested, zaloClient,
-                     [zaloClient](const QString& url) { zaloClient->openDeepLink(url); });
+                     [zaloClient](const QString& url) { zaloClient->links()->openDeepLink(url); });
     QObject::connect(zaloClient, &Zalos::Core::Network::ZaloClient::windowActivationRequested, obj, activate);
 }
 
@@ -961,7 +962,7 @@ int main(int argc, char* argv[]) {
     }, Qt::QueuedConnection);
 
     engine.loadFromModule("Zalos", "Main");
-    for (const QString& url : options.urls) zaloClient->openDeepLink(url);
+    for (const QString& url : options.urls) zaloClient->links()->openDeepLink(url);
 
     installGracefulQuitOnTerm(app, [&engine, zaloClient, trayController]() {
         forceQuitWindows(engine);

@@ -488,10 +488,10 @@ Item {
                                 selectByMouse: statusCard.hasStatus
                                 textFormat: statusCard.hasStatus ? TextEdit.RichText : TextEdit.PlainText
                                 text: statusCard.hasStatus
-                                      ? Theme.linkStyle + ZaloClient.linkifyText(ZaloClient.profile.bio)
+                                      ? Theme.linkStyle + ZaloClient.links.linkifyText(ZaloClient.profile.bio)
                                       : I18n.t("Thêm trạng thái để bạn bè biết bạn đang thế nào…",
                                                "Add a status so friends know how you're doing…")
-                                onLinkActivated: function(link: string): void { ZaloClient.openLink(link); }
+                                onLinkActivated: function(link: string): void { ZaloClient.links.openLink(link); }
                                 HoverHandler { cursorShape: profileBioText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontBody

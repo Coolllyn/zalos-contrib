@@ -13,6 +13,7 @@
 #include "views/social_views.h"
 #include "sync/mobile_history_sync.h"
 #include "zalo_client_internal.h"
+#include "composer_suggestions.h"
 #include "message_parser.h"
 #include "bank_accounts.h"
 #include "reaction_board.h"
@@ -628,7 +629,7 @@ void ZaloClient::trimMemoryForBackground() {
             else ++it;
         }
     }
-    m_phoneCardCache.clear();
+    m_suggestions->trimMemory();
     m_sharedMedia->clear();
     m_bankCardFetching.clear();
     if (m_social) m_social->shrinkPools();

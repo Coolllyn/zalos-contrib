@@ -521,7 +521,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: ZaloClient.openLink(linkItem.url)
+                        onClicked: ZaloClient.links.openLink(linkItem.url)
                     }
                 }
             }

@@ -131,7 +131,7 @@ ZPopup {
             ZButton {
                 variant: "secondary"
                 text: I18n.t("Mở trong trình duyệt", "Open in browser")
-                onClicked: { ZaloClient.openExternalUrl(root.url); root.close(); }
+                onClicked: { ZaloClient.links.openExternalUrl(root.url); root.close(); }
             }
 
             ZButton {

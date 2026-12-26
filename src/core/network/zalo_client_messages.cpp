@@ -12,6 +12,7 @@
 #include "platform/sound_engine.h"
 #include <QGuiApplication>
 #include "zalo_client_internal.h"
+#include "link_opener.h"
 #include "bank_directory.h"
 #include "incoming_batch.h"
 #include "message_parser.h"
@@ -418,7 +419,7 @@ void ZaloClient::restoreLastChat() {
     if (!m_lastChatRestorePending || !m_windowViewing || (m_appLock && m_appLock->locked())) return;
     if ((!m_isLoggedIn && !m_isOfflineMode) || !m_offlineStore || m_conversationModel->rowCount() == 0) return;
     m_lastChatRestorePending = false;
-    if (!m_settings->openLastChat() || !m_currentConvId.isEmpty() || !m_pendingDeepLink.isEmpty()) return;
+    if (!m_settings->openLastChat() || !m_currentConvId.isEmpty() || m_links->hasPendingDeepLink()) return;
     const QString id = m_offlineStore->metaValue(QLatin1String(kLastChatMetaKey));
     if (id.isEmpty() || m_hiddenChats->contains(id) || !m_conversationModel->contains(id)) return;
     selectConversation(id, QString(), QString());

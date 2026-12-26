@@ -1823,8 +1823,8 @@ private slots:
             const QByteArray oldPath = qgetenv("PATH");
             qputenv("PATH", QFile::encodeName(noLaunchers.path()));
             QSignalSpy noticeSpy(&reader, &Zalos::Core::Network::ZaloClient::notice);
-            reader.openExternalUrl(QStringLiteral("javascript:alert(1)"));
-            reader.openExternalUrl(QStringLiteral("file:///etc/passwd"));
+            reader.links()->openExternalUrl(QStringLiteral("javascript:alert(1)"));
+            reader.links()->openExternalUrl(QStringLiteral("file:///etc/passwd"));
             qputenv("PATH", oldPath);
             QCOMPARE(noticeSpy.count(), 2);
         }

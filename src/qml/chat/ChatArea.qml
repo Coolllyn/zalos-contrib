@@ -351,7 +351,7 @@ Rectangle {
     }
 
     function sendPhoneCard(): void {
-        if (ZaloClient.sendPhoneCardSuggestion()) composerBox.input.clear();
+        if (ZaloClient.suggestions.sendPhoneCard()) composerBox.input.clear();
         composerBox.focusInput();
     }
 
@@ -918,7 +918,7 @@ Rectangle {
 
         ChatStickerSuggestStrip {
             Layout.fillWidth: true
-            suggestions: ZaloClient.stickerSuggestions
+            suggestions: ZaloClient.suggestions.stickers
             active: ZaloClient.composerLockReason === "" && !selection.selectionMode
             onStickerPicked: function(sticker: var): void {
                 ZaloClient.stickers.send(sticker);
@@ -927,7 +927,7 @@ Rectangle {
         }
 
         Loader {
-            active: ZaloClient.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
+            active: ZaloClient.suggestions.phoneCardUid !== "" && ZaloClient.composerLockReason === "" && !selection.selectionMode
             visible: active
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(48)

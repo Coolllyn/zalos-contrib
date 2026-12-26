@@ -205,7 +205,7 @@ void TestQmlGates::qmlStyle() {
             }
 
             if (line.contains(QStringLiteral("Qt.openUrlExternally(")))
-                errors << QStringLiteral("%1: R6 direct Qt.openUrlExternally (use ZaloClient.openExternalUrl)").arg(where);
+                errors << QStringLiteral("%1: R6 direct Qt.openUrlExternally (use ZaloClient.links.openExternalUrl)").arg(where);
 
             if (QRegularExpression(QStringLiteral(R"re(\.atYEnd\b)re")).match(line).hasMatch())
                 errors << QStringLiteral("%1: R7 ListView.atYEnd (use distanceToEnd)").arg(where);
@@ -540,7 +540,7 @@ void TestQmlGates::cppInvariants() {
         const QString path = coreIt.next();
         const QString rel = path.mid(QStringLiteral(ZALOS_SOURCE_DIR).size() + 1);
         const bool allowDesktopOpen = (rel == QLatin1String("src/core/fs/file_utils.cpp")
-                                       || rel == QLatin1String("src/core/network/zalo_client.cpp"));
+                                       || rel == QLatin1String("src/core/network/link_opener.cpp"));
         const QStringList lines = readLines(path);
         for (int i = 0; i < lines.size(); ++i) {
             const QString& line = lines[i];

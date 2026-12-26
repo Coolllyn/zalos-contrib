@@ -69,7 +69,7 @@ Flickable {
                         anchors.fill: parent
                         enabled: infoBox.linkUrl !== "" && infoBox.value !== ""
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: ZaloClient.openExternalUrl(infoBox.linkUrl)
+                        onClicked: ZaloClient.links.openExternalUrl(infoBox.linkUrl)
                     }
                 }
             }

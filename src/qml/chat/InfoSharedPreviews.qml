@@ -156,7 +156,7 @@ ColumnLayout {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.openLink(linkView.url)
+                onClicked: ZaloClient.links.openLink(linkView.url)
             }
         }
     }
