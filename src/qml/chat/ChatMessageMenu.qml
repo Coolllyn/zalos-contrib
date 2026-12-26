@@ -12,6 +12,7 @@ ZPopupMenu {
     readonly property int bankHintCount: TextUtils.hasSixDigits(messageText) ? ZaloClient.bankAccounts.hintCount(messageText) : 0
     property string messageType: ""
     property string messageUrl: ""
+    property string selectedText: ""
     property int albumCount: 0
     property bool messageHasCoords: false
     property real messageLat: 0
@@ -130,10 +131,14 @@ ZPopupMenu {
             onTriggered: { ZaloClient.setReplyTarget(messageMenu.msgId); messageMenu.close(); messageMenu.input.forceActiveFocus(); }
         }
         ZMenuRow {
+            objectName: "menuCopyRow"
             visible: messageMenu.canCopy && messageMenu.messageText !== ""
             icon: "copy"
-            label: I18n.t("Sao chép", "Copy")
-            onTriggered: { ZaloClient.copyText(messageMenu.messageText); messageMenu.close(); }
+            label: messageMenu.selectedText !== "" ? I18n.t("Sao chép đoạn chọn", "Copy selection") : I18n.t("Sao chép", "Copy")
+            onTriggered: {
+                ZaloClient.copyText(messageMenu.selectedText !== "" ? messageMenu.selectedText : messageMenu.messageText);
+                messageMenu.close();
+            }
         }
         ZMenuRow {
             objectName: "menuTranslateRow"

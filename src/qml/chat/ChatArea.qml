@@ -647,8 +647,16 @@ Rectangle {
                 anchors.fill: parent
                 clip: true
                 TapHandler {
+                    id: listTap
                     gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: messageList.forceActiveFocus()
+                    onTapped: {
+                        if (listTap.tapCount === 1) messageList.dropTextSelection();
+                        else messageList.forceActiveFocus();
+                    }
+                }
+                function dropTextSelection(): void {
+                    messageList.forceActiveFocus();
+                    messageList.contentItem.forceActiveFocus();
                 }
                 model: ZaloClient.messageModel
                 reuseItems: false
@@ -776,6 +784,7 @@ Rectangle {
                     touchActionMsgId: root.touchActionMsgId
                     onTouchActionRequested: function(touchMsgId: string): void { root.touchActionMsgId = touchMsgId; }
                     onFocusComposerRequested: composerBox.focusInput()
+                    onTextClicked: messageList.dropTextSelection()
                     onOpenMessageMenuRequested: function(item: Item, msg: var, mx: real, my: real): void { root.openMessageMenu(item, msg, mx, my); }
                     onOpenMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void { root.openMapPicker(anchor, lat, lng, label, fallbackHref); }
                     onOpenReactionDetailsRequested: function(msgId: string, anchor: Item): void { root.openReactionDetails(msgId, anchor); }

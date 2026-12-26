@@ -28,6 +28,7 @@ constexpr int kMineMargin = 24;
 constexpr int kQuoteMinWidth = 160;
 constexpr int kQuoteLines = 2;
 constexpr int kLongBody = 8000;
+constexpr qreal kTextDragDistance = 4.0;
 constexpr int kUnreadTopMargin = 4;
 constexpr int kReactionHeight = 12;
 constexpr int kDimMs = 150;
@@ -420,11 +421,48 @@ void MessageRowItem::mousePressEvent(QMouseEvent* event) {
         const Zone zone = zoneAt(event->position());
         if (zone != Zone::Body && zone != Zone::Time) m_pressedZone = zone;
         m_pressedLink = zone == Zone::Link ? linkAt(event->position()) : QString();
+        const bool fromMouse = event->deviceType() != QInputDevice::DeviceType::TouchScreen
+                               && event->source() == Qt::MouseEventNotSynthesized;
+        m_textDragging = false;
+        m_textPressedTwice = false;
+        m_textPressed = fromMouse && !m_isRecalled && (zone == Zone::Body || zone == Zone::Link);
+        m_textPressPoint = event->position();
+        if (m_textPressed) setKeepMouseGrab(true);
     }
-    event->setAccepted(m_menuPressed || m_pressedZone != Zone::None);
+    event->setAccepted(m_menuPressed || m_textPressed || m_pressedZone != Zone::None);
+}
+
+void MessageRowItem::mouseMoveEvent(QMouseEvent* event) {
+    if (!m_textPressed) {
+        event->ignore();
+        return;
+    }
+    const QPointF position = event->position();
+    if (!m_textDragging && (position - m_textPressPoint).manhattanLength() < kTextDragDistance) return;
+    m_textDragging = true;
+    m_pressedZone = Zone::None;
+    emit textDragged(m_textPressPoint.x(), m_textPressPoint.y(), position.x(), position.y());
+}
+
+void MessageRowItem::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (!m_textPressed) {
+        QQuickItem::mouseDoubleClickEvent(event);
+        return;
+    }
+    m_textPressedTwice = true;
+}
+
+void MessageRowItem::endTextPress() {
+    if (!m_textPressed) return;
+    m_textPressed = false;
+    m_textDragging = false;
+    setKeepMouseGrab(false);
 }
 
 void MessageRowItem::mouseReleaseEvent(QMouseEvent* event) {
+    const bool textClick = m_textPressed && !m_textDragging && !m_textPressedTwice;
+    endTextPress();
+    if (textClick) emit textClicked();
     const QPointF position = event->position();
     const Zone zone = std::exchange(m_pressedZone, Zone::None);
     const QString link = std::exchange(m_pressedLink, QString());
@@ -439,6 +477,7 @@ void MessageRowItem::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void MessageRowItem::mouseUngrabEvent() {
+    endTextPress();
     m_pressedZone = Zone::None;
     m_menuPressed = false;
 }

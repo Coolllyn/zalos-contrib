@@ -214,6 +214,7 @@ private slots:
 
     void testTextUtilsClockText() {
         Zalos::Core::Platform::TextUtils utils;
+        QCOMPARE(utils.selectionText(QStringLiteral("a\u2029b\u2028c\u00a0d\ufffc")), QStringLiteral("a\nb\nc d"));
         QCOMPARE(utils.clockText(0.0), QStringLiteral("00:00"));
         QCOMPARE(utils.clockText(-5.0), QStringLiteral("00:00"));
         QCOMPARE(utils.clockText(qQNaN()), QStringLiteral("00:00"));

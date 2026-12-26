@@ -151,11 +151,13 @@ class MessageMenuMessageView : public MapView {
     Q_PROPERTY(bool isMine READ isMine NOTIFY changed FINAL)
     Q_PROPERTY(QString messageType READ messageType NOTIFY changed FINAL)
     Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
+    Q_PROPERTY(QString selection READ selection NOTIFY changed FINAL)
 
 public:
     explicit MessageMenuMessageView(QObject* parent = nullptr) : MapView(parent) {
         connect(this, &MapView::sourceChanged, this, &MessageMenuMessageView::changed);
     }
+    QString selection() const { return str("selection"); }
     QString messageId() const { return str("id"); }
     QString text() const { return str("text"); }
     bool isMine() const { return flag("isMine"); }

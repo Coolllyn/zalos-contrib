@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.7.5] - 2026-12-27
+
+### Added
+
+- **Copy Part of a Message:** drag over the text of a message to pick just the part you need, then press Ctrl+C or right-click and choose "Sao chép đoạn chọn". Captions of photos and videos work too. Before, you had to double-click the message first, and the right-click menu always copied all of it (#104).
+
+### Changed
+
+- **Double-click Picks a Word:** double-clicking the text of a message, or holding a finger on it, now picks the word under it right away.
+
+### Fixed
+
+- **Line Breaks Stay When Copying From a Pinned Message:** copying a picked part of a pinned message or note now puts normal line breaks on the clipboard, so other apps show them correctly.
+
 ## [1.7.4] - 2026-12-25
 
 ### Added

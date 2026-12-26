@@ -7,6 +7,8 @@
 **High-performance, ultra-lightweight native Qt 6 client for Zalo on Linux**
 
 [![CI/CD Pipeline](https://github.com/cpfriend1721994/zalos/actions/workflows/ci.yml/badge.svg)](https://github.com/cpfriend1721994/zalos/actions/workflows/ci.yml)
+[![AppImageHub](https://img.shields.io/badge/AppImageHub-Zalos-1E88E5?logo=appimage&logoColor=white)](https://appimage.github.io/Zalos/)
+[![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 [![Latest Release](https://img.shields.io/github/v/release/cpfriend1721994/zalos?color=blue)](https://github.com/cpfriend1721994/zalos/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/cpfriend1721994/zalos/total?color=success)](https://github.com/cpfriend1721994/zalos/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/cpfriend1721994/zalos?style=flat&color=yellow)](https://github.com/cpfriend1721994/zalos/stargazers)
@@ -14,7 +16,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-features)
 [![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-installation)
 [![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Arch%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-installation)
-[![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
+
+<a href="https://snapcraft.io/zalos"><img src="https://snapcraft.io/en/light/install.svg" alt="Get it from the Snap Store" width="182" height="56" /></a>
+<a href="https://unikorn.vn/p/zalos?ref=embed-zalos" target="_blank"><img src="https://unikorn.vn/api/widgets/badge/zalos?theme=light" alt="Zalos on Unikorn.vn" width="224" height="56" /></a>
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [Website](https://zalos.pages.dev/)
 
@@ -50,7 +54,7 @@ with a lean, purpose-built architecture:
 - **Automatic light/dark theme, accent colour, interface scale & font choice** — follows your system colour scheme in real time across GNOME and KDE (every button type, including disabled ones, takes the system palette with guaranteed contrast); lets you pick any accent colour; scales the interface smoothly from `80%` to `150%` in `5%` steps; and uses the built-in Noto Sans by default, or the desktop font or any installed font that displays Vietnamese.
 - **Messaging** — one-to-one and group chats, animated Stickers & GIFs, emoji, 54 Zalo reactions, rich formatting (with indent), replies,
   forwards, bank cards, Zalo-style location map previews (with avatar pins), full-width wide images, pinned messages, instant cached labels, conversation filters (All / Groups / Direct / Friends / Strangers), an option to hide strangers from the main list, and full-history search (with `from:`, `in:`, `has:`, `before:` and `after:`);
-  Ctrl/Shift+click selects up to 100 messages, whole albums can be forwarded or saved at once, a picture can be viewed and drawn on before sending, and voice messages can be paused and dragged;
+  dragging over a message copies just part of its text, Ctrl/Shift+click selects up to 100 messages, whole albums can be forwarded or saved at once, a picture can be viewed and drawn on before sending, and voice messages can be paused and dragged;
   read state syncs with your phone and other devices (see Read state below for what is not synced yet).
 - **Message translation** — translate messages, captions and links into 12 languages from the right-click menu; the translation shows only on your screen. The text is sent to Google, and only after you agree.
 - **Scheduled send** — stored on this computer and sent while Zalos is open or in the tray.
@@ -86,7 +90,7 @@ with a lean, purpose-built architecture:
 
 ## 📥 Installation
 
-Current release: **v1.7.4**.
+Current release: **v1.7.5**.
 
 Pick the package for your distribution. Every release is built on the **oldest** release it supports. Before a
 release, clean-install checks run locally in containers on the oldest and newest supported release, including
@@ -152,8 +156,6 @@ sudo pacman -U zalos.pkg.tar.zst
 ### Snap
 
 Available on the Snap Store for `amd64`, `arm64`, `armhf`, and `riscv64` architectures. The download is ~110–123 MB because the Snap carries more system libraries, and the `riscv64` build may lag behind.
-
-[![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos)
 
 ```bash
 sudo snap install zalos

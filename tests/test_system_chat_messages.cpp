@@ -2019,6 +2019,9 @@ private slots:
         recalled.isRecalled = true;
         recalled.extra.insert(QStringLiteral("recall"), QStringLiteral("undo"));
         add(QStringLiteral("Tin của tôi"), true);
+        MessageItem& photo = add(QStringLiteral("Chú thích mẫu"), false);
+        photo.messageType = QStringLiteral("image");
+        photo.mediaUrl = QStringLiteral("https://example.invalid/anh.jpg");
         client.messageModel()->mergeMessages(QStringLiteral("g-mouse"), items);
         ConversationItem group;
         group.id = QStringLiteral("g-mouse");
@@ -2096,15 +2099,77 @@ private slots:
         QVERIFY(edit != nullptr);
         QCOMPARE(edit->property("text").toString(), QStringLiteral("Dòng chữ mẫu"));
         QCOMPARE(edit->mapToScene(QPointF()), first->mapToScene(first->property("textBox").toRectF().topLeft()));
+        QCOMPARE(edit->property("selectedText").toString(), QStringLiteral("Dòng"));
         auto* composer = window->findChild<QQuickItem*>(QStringLiteral("composerFlick"));
         QVERIFY(composer != nullptr);
         QTest::mouseClick(window, Qt::LeftButton, {}, composer->mapToScene(QPointF(composer->width() / 2, composer->height() / 2)).toPoint());
         QTRY_VERIFY(!first->property("bodyHidden").toBool());
 
+        const auto editIn = [&](QQuickItem* row) {
+            return findIn(row, [](QQuickItem* item) { return item->inherits("QQuickTextEdit"); });
+        };
+        const auto drag = [&](QQuickItem* row, QPointF from, QPointF to) {
+            QTest::mousePress(window, Qt::LeftButton, {}, spot(row, "textBox", from));
+            for (int step = 1; step <= 4; ++step) QTest::mouseMove(window, spot(row, "textBox", from + (to - from) * step / 4.0));
+            QTest::mouseRelease(window, Qt::LeftButton, {}, spot(row, "textBox", to));
+        };
+        const qreal listY = list->property("contentY").toReal();
+        const QRectF firstText = first->property("textBox").toRectF();
+        drag(first, QPointF(1, 8), QPointF(firstText.width() / 2, 8));
+        QTRY_VERIFY(first->property("bodyHidden").toBool());
+        QVERIFY(editIn(first) != nullptr);
+        const QString picked = editIn(first)->property("selectedText").toString();
+        QVERIFY2(!picked.isEmpty() && picked.size() < 12 && QStringLiteral("Dòng chữ mẫu").startsWith(picked), qPrintable(picked));
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text(), picked);
+
+        QSignalSpy pickedMenu(first, SIGNAL(menuClicked(double,double)));
+        QTest::mouseClick(window, Qt::RightButton, {}, spot(first, "textBox", QPointF(10, 8)));
+        QTRY_COMPARE(pickedMenu.count(), 1);
+        QObject* copyRow = nullptr;
+        QTRY_VERIFY((copyRow = window->findChild<QObject*>(QStringLiteral("menuCopyRow"))) != nullptr);
+        const QStringList copyLabels{QStringLiteral("Sao chép đoạn chọn"), QStringLiteral("Copy selection")};
+        QVERIFY(copyLabels.contains(copyRow->property("label").toString()));
+        QGuiApplication::clipboard()->clear();
+        QVERIFY(QMetaObject::invokeMethod(copyRow, "triggered"));
+        QCOMPARE(QGuiApplication::clipboard()->text(), picked);
+        TestSupport::waitForUiSettled(window, 300);
+        QVERIFY(first->property("bodyHidden").toBool());
+        QCOMPARE(editIn(first)->property("selectedText").toString(), picked);
+
+        QQuickItem* own = rowOf(78004);
+        drag(own, QPointF(own->property("textBox").toRectF().width() - 1, 8), QPointF(-40, -40));
+        QTRY_VERIFY(editIn(own) != nullptr);
+        QVERIFY(!editIn(own)->property("selectedText").toString().isEmpty());
+        QCOMPARE(list->property("contentY").toReal(), listY);
+        QTest::mouseClick(window, Qt::LeftButton, {}, spot(first, "textBox", QPointF(10, 8)));
+        QTRY_VERIFY(editIn(own) == nullptr);
+        QTRY_VERIFY(list->hasActiveFocus());
+        QVERIFY(!first->property("bodyHidden").toBool());
+        drag(first, QPointF(1, 8), QPointF(firstText.width() / 2, 8));
+        QTRY_VERIFY(editIn(first) != nullptr);
+        drag(first, QPointF(1, 8), QPointF(firstText.width() - 1, 8));
+        TestSupport::waitForUiSettled(window, 200);
+        QVERIFY(editIn(first) != nullptr);
+        QVERIFY(editIn(first)->property("selectedText").toString().size() > picked.size());
+        QTest::mouseClick(window, Qt::LeftButton, {}, list->mapToScene(QPointF(list->width() / 2, list->height() - 3)).toPoint());
+        QTRY_VERIFY(editIn(first) == nullptr);
+        QTest::mouseDClick(window, Qt::LeftButton, {}, spot(first, "textBox", QPointF(10, 8)));
+        TestSupport::waitForUiSettled(window, 200);
+        QVERIFY(editIn(first) != nullptr);
+
+        QQuickItem* captioned = rowOf(78005);
+        QVERIFY(captioned != nullptr);
+        drag(captioned, QPointF(1, 8), QPointF(captioned->property("textBox").toRectF().width() / 2, 8));
+        QTRY_VERIFY(editIn(captioned) != nullptr);
+        const QString caption = editIn(captioned)->property("selectedText").toString();
+        QVERIFY2(!caption.isEmpty() && QStringLiteral("Chú thích mẫu").startsWith(caption), qPrintable(caption));
+
         QQuickItem* gone = rowOf(78003);
         QSignalSpy goneMenu(gone, SIGNAL(menuClicked(double,double)));
         QTest::mouseClick(window, Qt::RightButton, {}, spot(gone, "textBox", QPointF(10, 8)));
         QTest::mouseDClick(window, Qt::LeftButton, {}, spot(gone, "textBox", QPointF(10, 8)));
+        drag(gone, QPointF(1, 8), QPointF(30, 8));
         TestSupport::waitForUiSettled(window, 200);
         QCOMPARE(goneMenu.count(), 0);
         QVERIFY(!gone->property("bodyHidden").toBool());
@@ -2117,6 +2182,10 @@ private slots:
         QTest::mousePress(window, Qt::LeftButton, {}, spot(linked, "textBox", QPointF(20, 8)));
         QTest::mouseRelease(window, Qt::LeftButton, {}, spot(linked, "bubbleBox", QPointF(2, 2)));
         QCOMPARE(link.count(), 0);
+        drag(linked, QPointF(2, 8), QPointF(60, 8));
+        QCOMPARE(link.count(), 0);
+        QTRY_VERIFY(editIn(linked) != nullptr);
+        QVERIFY(QStringLiteral("https://example.invalid/duong-dan").startsWith(editIn(linked)->property("selectedText").toString()));
 
         QQuickItem* reply = rowOf(78001);
         QSignalSpy quote(reply, SIGNAL(quoteClicked()));

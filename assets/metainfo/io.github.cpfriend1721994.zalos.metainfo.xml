@@ -41,6 +41,12 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.7.5" date="2026-12-27">
+      <description>
+        <p>Drag over the text of a message to copy just the part you need, with Ctrl+C or the right-click menu.</p>
+        <p>Double-clicking a message picks the word under the pointer.</p>
+      </description>
+    </release>
     <release version="1.7.4" date="2026-12-25">
       <description>
         <p>Zalos no longer keeps redrawing the window while you read older messages, so it uses less processor time and battery.</p>

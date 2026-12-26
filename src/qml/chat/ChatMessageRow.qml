@@ -107,6 +107,7 @@ MessageRowItem {
 
     property bool scrolling: false
     property bool selectingText: false
+    property TextEdit selectedBody: null
     onSelectingTextChanged: if (!msgRow.selectingText) msgRow.bodyHidden = false
     property bool quickReactBarOpen: false
     onScrollingChanged: {
@@ -215,8 +216,28 @@ MessageRowItem {
             ZaloClient.scanAndOpenUrl(link);
         }
     }
+    function selectWordAt(x: real, y: real): void {
+        const localX = x - msgRow.textBox.x;
+        const localY = y - msgRow.textBox.y;
+        msgRow.selectingText = true;
+        const edit = msgRow.selectedBody;
+        if (edit === null) return;
+        edit.cursorPosition = edit.positionAt(localX, localY);
+        edit.selectWord();
+    }
+    onTextDragged: function(fromX: real, fromY: real, toX: real, toY: real): void {
+        if (msgRow.selectionMode) return;
+        const left = msgRow.textBox.x;
+        const top = msgRow.textBox.y;
+        msgRow.selectingText = true;
+        const edit = msgRow.selectedBody;
+        if (edit === null) return;
+        edit.cursorPosition = edit.positionAt(fromX - left, fromY - top);
+        edit.moveCursorSelection(edit.positionAt(toX - left, toY - top), TextEdit.SelectCharacters);
+    }
     function menuInfo(): var {
         return { id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
+                                       selection: msgRow.selectedBody !== null ? TextUtils.selectionText(msgRow.selectedBody.selectedText) : "",
                                        messageType: msgRow.messageType,
                                        url: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl };
     }
@@ -227,7 +248,9 @@ MessageRowItem {
         acceptedButtons: Qt.LeftButton
         grabPermissions: PointerHandler.TakeOverForbidden
         onDoubleTapped: function(point: eventPoint): void {
-            if (msgRow.isSelectableAt(point.position.x, point.position.y)) msgRow.selectingText = true;
+            const x = point.position.x;
+            const y = point.position.y;
+            if (msgRow.isSelectableAt(x, y)) msgRow.selectWordAt(x, y);
         }
     }
 
@@ -255,7 +278,8 @@ MessageRowItem {
                 acceptedButtons: Qt.LeftButton
                 grabPermissions: PointerHandler.TakeOverForbidden
                 onLongPressed: {
-                    if (msgRow.isSelectableAt(touchTextTap.point.position.x, touchTextTap.point.position.y)) msgRow.selectingText = true;
+                    if (msgRow.isSelectableAt(touchTextTap.point.position.x, touchTextTap.point.position.y))
+                        msgRow.selectWordAt(touchTextTap.point.position.x, touchTextTap.point.position.y);
                 }
             }
 
@@ -968,7 +992,11 @@ MessageRowItem {
             color: ThemeManager.textColor
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor
-            Component.onCompleted: selectEdit.forceActiveFocus()
+            Component.onCompleted: {
+                msgRow.selectedBody = selectEdit;
+                selectEdit.forceActiveFocus();
+            }
+            Component.onDestruction: if (msgRow.selectedBody === selectEdit) msgRow.selectedBody = null
             onActiveFocusChanged: {
                 if (!selectEdit.activeFocus) msgRow.selectingText = false;
             }

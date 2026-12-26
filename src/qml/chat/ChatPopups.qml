@@ -39,6 +39,7 @@ Item {
     property bool menuMessageIsMine: false
     property string menuMessageType: ""
     property string menuMessageUrl: ""
+    property string menuMessageSelection: ""
 
     property string reactionMsgId: ""
     readonly property ReactionDetailView reactionView: ZaloClient.reactionBoard.detailView(popups.reactionMsgId)
@@ -276,6 +277,7 @@ Item {
         popups.menuMessageIsMine = menuSource.isMine;
         popups.menuMessageType = menuSource.messageType;
         popups.menuMessageUrl = menuSource.url;
+        popups.menuMessageSelection = menuSource.selection;
         menu.canModerate = ZaloClient.canModerateCurrent();
         const p = popups.mappedPoint(item, mx, my);
         popups.placePopup(menu, p.x, p.y);
@@ -438,6 +440,7 @@ Item {
             messageIsMine: popups.menuMessageIsMine
             messageType: popups.menuMessageType
             messageUrl: popups.menuMessageUrl
+            selectedText: popups.menuMessageSelection
             onViewerRequested: function(msgId: string): void { popups.viewerRequested(msgId); }
             onSelectionRequested: function(msgId: string): void { popups.selectionRequested(msgId); }
             onQuickMessageRequested: function(text: string): void { popups.openQuickMessageWithText(text); }

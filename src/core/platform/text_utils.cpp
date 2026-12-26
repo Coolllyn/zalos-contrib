@@ -95,6 +95,15 @@ QString TextUtils::flattenLines(const QString& text) const {
     return Zalos::Core::flattenLineBreaks(text);
 }
 
+QString TextUtils::selectionText(const QString& text) const {
+    QString out = text;
+    out.replace(QChar::ParagraphSeparator, u'\n');
+    out.replace(QChar::LineSeparator, u'\n');
+    out.replace(QChar::Nbsp, u' ');
+    out.remove(QChar::ObjectReplacementCharacter);
+    return out;
+}
+
 QString TextUtils::trimmed(const QString& text) const {
     return text.trimmed();
 }

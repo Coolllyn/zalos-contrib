@@ -266,6 +266,8 @@ signals:
     void quoteClicked();
     void linkClicked(const QString& link);
     void menuClicked(qreal x, qreal y);
+    void textClicked();
+    void textDragged(qreal fromX, qreal fromY, qreal toX, qreal toY);
 
 protected:
     bool ready() const override { return isComponentComplete() && (m_drawn || m_wasDrawn); }
@@ -277,6 +279,8 @@ protected:
     void hoverMoveEvent(QHoverEvent* event) override;
     void hoverLeaveEvent(QHoverEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseUngrabEvent() override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
@@ -302,6 +306,7 @@ private:
     void placeAvatar();
     void setHovered(bool hovered);
     void trackHover(const QPointF& position);
+    void endTextPress();
     void setZone(Zone zone);
     void paintContent(QSGNode* parent, qreal dpr) const;
     void paintDate(QSGNode* parent, qreal dpr) const;
@@ -353,7 +358,11 @@ private:
     qreal m_contentOpacity{1.0};
     Zone m_zone{Zone::None};
     Zone m_pressedZone{Zone::None};
+    QPointF m_textPressPoint;
     bool m_menuPressed{false};
+    bool m_textPressed{false};
+    bool m_textDragging{false};
+    bool m_textPressedTwice{false};
     bool m_footerHosted{false};
     bool m_wasDrawn{false};
     bool m_hovered{false};

@@ -230,7 +230,7 @@ ZPopup {
                 variant: "primary"
                 text: pinDetailText.selectedText !== "" ? I18n.t("Sao chép đoạn chọn", "Copy selection")
                                                              : I18n.t("Sao chép", "Copy")
-                onClicked: pinDetailPopup.copyRequested(pinDetailText.selectedText !== "" ? pinDetailText.selectedText
+                onClicked: pinDetailPopup.copyRequested(pinDetailText.selectedText !== "" ? TextUtils.selectionText(pinDetailText.selectedText)
                                                                                   : pinDetailPopup.fullText)
             }
         }

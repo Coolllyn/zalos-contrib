@@ -7,6 +7,8 @@
 **Ứng dụng Zalo Desktop native cho Linux — thuần Qt 6, hiệu năng cao & siêu nhẹ**
 
 [![CI/CD Pipeline](https://github.com/cpfriend1721994/zalos/actions/workflows/ci.yml/badge.svg)](https://github.com/cpfriend1721994/zalos/actions/workflows/ci.yml)
+[![AppImageHub](https://img.shields.io/badge/AppImageHub-Zalos-1E88E5?logo=appimage&logoColor=white)](https://appimage.github.io/Zalos/)
+[![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
 [![Latest Release](https://img.shields.io/github/v/release/cpfriend1721994/zalos?color=blue)](https://github.com/cpfriend1721994/zalos/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/cpfriend1721994/zalos/total?color=success)](https://github.com/cpfriend1721994/zalos/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/cpfriend1721994/zalos?style=flat&color=yellow)](https://github.com/cpfriend1721994/zalos/stargazers)
@@ -14,7 +16,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-tính-năng)
 [![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64-teal.svg)](#-cài-đặt)
 [![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Arch%20%7C%20Snap%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-cài-đặt)
-[![zalos](https://snapcraft.io/zalos/badge.svg)](https://snapcraft.io/zalos)
+
+<a href="https://snapcraft.io/zalos"><img src="https://snapcraft.io/en/light/install.svg" alt="Get it from the Snap Store" width="182" height="56" /></a>
+<a href="https://unikorn.vn/p/zalos?ref=embed-zalos" target="_blank"><img src="https://unikorn.vn/api/widgets/badge/zalos?theme=light" alt="Zalos trên Unikorn.vn" width="224" height="56" /></a>
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [Trang chủ](https://zalos.pages.dev/)
 
@@ -49,7 +53,7 @@
 - **Tự đổi giao diện sáng/tối, màu nhấn, tỷ lệ & phông chữ** — bám theo màu của desktop theo thời gian thực trên cả GNOME và KDE; chọn màu nhấn bất kỳ; chỉnh tỷ lệ giao diện từ `80%` đến `150%` theo bước `5%`; mặc định dùng phông Noto Sans có sẵn trong Zalos, hoặc chọn theo phông của desktop (tự cập nhật) hay bất kỳ phông nào đã cài có hiển thị được tiếng Việt.
 - **Nhắn tin** — chat đơn và nhóm, Sticker & ảnh GIF động, emoji, 54 cảm xúc Zalo, định dạng chữ (kèm thụt lề), trả lời, chuyển tiếp,
   thẻ ngân hàng, xem trước bản đồ vị trí kèm ghim avatar, hiển thị đủ chiều ngang ảnh rộng, ghim tin nhắn, nhãn hội thoại (nạp tức thì từ cache), bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ), tùy chọn ẩn người lạ khỏi danh sách chính, và tìm kiếm toàn bộ lịch sử (kèm `from:`, `in:`, `has:`, `before:`, `after:`);
-  Ctrl/Shift+nhấp để chọn tới 100 tin, chuyển tiếp hoặc lưu cả album một lần, xem và vẽ lên ảnh trước khi gửi, tạm dừng và tua tin nhắn thoại;
+  kéo chuột để chọn và sao chép một phần tin nhắn, Ctrl/Shift+nhấp để chọn tới 100 tin, chuyển tiếp hoặc lưu cả album một lần, xem và vẽ lên ảnh trước khi gửi, tạm dừng và tua tin nhắn thoại;
   trạng thái đã đọc được đồng bộ với điện thoại và các thiết bị khác (xem **Trạng thái đã đọc** bên dưới để biết phần chưa đồng bộ).
 - **Dịch tin nhắn** — dịch tin nhắn, chú thích ảnh và liên kết sang 12 ngôn ngữ từ menu chuột phải; bản dịch chỉ hiện trên máy bạn. Nội dung được gửi đến Google và chỉ khi bạn đồng ý.
 - **Hẹn giờ gửi tin** — lưu trên máy này và tự gửi khi Zalos đang mở hoặc chạy dưới khay.
@@ -85,7 +89,7 @@
 
 ## 📥 Cài đặt
 
-Phiên bản hiện tại: **v1.7.4**.
+Phiên bản hiện tại: **v1.7.5**.
 
 Chọn gói theo bản phân phối của bạn. Mỗi bản phát hành được build trên bản phân phối **cũ nhất** mà nó hỗ trợ.
 Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ trong container trên bản cũ nhất và mới nhất (kể cả cài tối giản không kèm gói tùy chọn). CI build và phát hành các gói.
@@ -149,8 +153,6 @@ sudo pacman -U zalos.pkg.tar.zst
 
 ### Snap
 Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64`. Dung lượng tải ~110–123 MB vì Snap mang theo nhiều thư viện hệ thống hơn; bản `riscv64` có thể ra chậm hơn.
-
-[![Get it from the Snap Store](https://snapcraft.io/en/dark/install.svg)](https://snapcraft.io/zalos)
 
 ```bash
 sudo snap install zalos

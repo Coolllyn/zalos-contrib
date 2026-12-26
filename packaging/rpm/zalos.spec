@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.7.4
+Version:        1.7.5
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND BSD-2-Clause AND Apache-2.0 AND OFL-1.1 AND LGPL-2.1-or-later AND LGPL-3.0-only AND Unicode-3.0
@@ -97,6 +97,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog
+* Sun Dec 27 2026 Zalos Team <dev@zalos.local> - 1.7.5-1
+- Drag over the text of a message to copy just a part of it; double-click picks a word.
+
 * Fri Dec 25 2026 Zalos Team <dev@zalos.local> - 1.7.4-1
 - Stop redrawing the window without need while reading older messages.
 
