@@ -630,6 +630,8 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/SidebarFilterMenus.qml
         src/qml/sidebar/SidebarSearchHitDelegate.qml
         src/qml/sidebar/SidebarSearchResults.qml
+        src/qml/sidebar/SidebarSearchTabs.qml
+        src/qml/sidebar/SidebarLookupCard.qml
         src/qml/sidebar/ConversationRow.qml
         src/qml/auth/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
@@ -794,6 +796,8 @@ qt_add_qml_module(zalos_app
         src/qml/modals/GroupJoinModal.qml
         src/qml/modals/LabelManageModal.qml
         src/qml/common/UpdateBanner.qml
+        src/qml/common/UndoBar.qml
+        src/qml/common/FriendRequestToast.qml
         src/qml/common/WindowTitleBar.qml
         src/qml/common/WindowResizeFrame.qml
         src/qml/common/I18n.qml

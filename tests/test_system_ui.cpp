@@ -73,8 +73,48 @@ private slots:
         QVERIFY(splash != nullptr);
         QVERIFY(splash->property("item").value<QObject*>() == nullptr);
         for (const char* name : {"selectManyRow", "bulkExitRow", "muteSubMenu", "labelSubMenu", "bulkDeleteConfirm",
-                                 "accountMenu", "snipMenu", "bizMenu", "labelFolderMenu", "labelRemoveConfirm"})
+                                 "accountMenu", "snipMenu", "bizMenu", "labelFolderMenu", "labelRemoveConfirm",
+                                 "undoRecallBar", "undoMessageDeleteBar", "undoDeleteBar", "friendRequestToast",
+                                 "searchTabBar", "sidebarQuickLookupCard"})
             QVERIFY2(window->findChild<QObject*>(QLatin1String(name)) == nullptr, name);
+    }
+
+    void testFriendRequestToastIsBuiltOnDemand() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        const auto toast = [window] { return window->findChild<QQuickItem*>(QStringLiteral("friendRequestToast")); };
+        QVERIFY(toast() == nullptr);
+
+        emit client.friendRequestArrived(QStringLiteral("u-fr-a"), QStringLiteral("Fixture A"), QString(), QStringLiteral("fixture hello"));
+        QVERIFY(toast() != nullptr && toast()->isVisible());
+        QCOMPARE(toast()->property("senderName").toString(), QStringLiteral("Fixture A"));
+        QCOMPARE(toast()->property("requestMessage").toString(), QStringLiteral("fixture hello"));
+        QTest::qWait(50);
+        const QRectF frame = toast()->mapRectToScene(toast()->boundingRect());
+        QVERIFY(frame.width() > 0 && frame.height() > 0 && frame.right() < window->width());
+
+        emit client.friendRequestArrived(QStringLiteral("u-fr-b"), QStringLiteral("Fixture B"), QString(), QString());
+        QCOMPARE(window->findChildren<QQuickItem*>(QStringLiteral("friendRequestToast")).size(), qsizetype(1));
+        QCOMPARE(toast()->property("senderName").toString(), QStringLiteral("Fixture B"));
+
+        auto* view = window->findChild<QQuickItem*>(QStringLiteral("friendToastViewButton"));
+        QVERIFY(view != nullptr);
+        QMetaObject::invokeMethod(view, "click");
+        QCOMPARE(client.currentNavigationTab(), QStringLiteral("contacts"));
+        QTRY_VERIFY(toast() == nullptr);
     }
 
     void testOpenChatObjectCount() {
@@ -1197,7 +1237,7 @@ private slots:
             client.hiddenSearch()->clear();
             QTest::qWait(50);
             QCOMPARE(window->findChild<QObject*>("sidebar")->property("searchTab").toString(), QString("chats"));
-            QVERIFY(!window->findChild<QQuickItem*>("searchTabBar")->isVisible());
+            QTRY_VERIFY(window->findChild<QQuickItem*>("searchTabBar") == nullptr);
             client.requestHiddenFlow("hide", "u-gallery", false);
             QObject* pinPopup = window->findChild<QObject*>("hiddenPinPopup");
             QVERIFY(pinPopup != nullptr);

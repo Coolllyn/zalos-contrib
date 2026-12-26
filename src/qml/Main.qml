@@ -454,100 +454,63 @@ T.ApplicationWindow {
         onActivated: ZaloClient.ui.closeTopModal()
     }
 
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("privacy.antiPeeking")
+    component CommandShortcut: Shortcut {
+        id: commandShortcut
+        required property string command
+        sequences: ZaloClient.shortcuts.keySequences(commandShortcut.command)
         enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking
     }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("chat.next")
-        enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.selectAdjacentConversation(1)
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("chat.previous")
-        enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.selectAdjacentConversation(-1)
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("chat.nextPane")
-        enabled: mainWindow.shortcutsLive && chatAreaLoader.active
-        onActivated: mainWindow.cyclePane()
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("chat.previousPane")
-        enabled: mainWindow.shortcutsLive && chatAreaLoader.active
-        onActivated: mainWindow.cyclePane()
-    }
+    CommandShortcut { command: "privacy.antiPeeking"; onActivated: ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking }
+    CommandShortcut { command: "chat.next"; onActivated: ZaloClient.selectAdjacentConversation(1) }
+    CommandShortcut { command: "chat.previous"; onActivated: ZaloClient.selectAdjacentConversation(-1) }
+    CommandShortcut { command: "chat.nextPane"; enabled: mainWindow.shortcutsLive && chatAreaLoader.active; onActivated: mainWindow.cyclePane() }
+    CommandShortcut { command: "chat.previousPane"; enabled: mainWindow.shortcutsLive && chatAreaLoader.active; onActivated: mainWindow.cyclePane() }
     Repeater {
         model: 5
         delegate: Item {
             id: pinnedShortcut
             required property int index
-            Shortcut {
-                sequences: ZaloClient.shortcuts.keySequences("chat.pinned" + (pinnedShortcut.index + 1))
-                enabled: mainWindow.shortcutsLive
+            CommandShortcut {
+                command: "chat.pinned" + (pinnedShortcut.index + 1)
                 onActivated: ZaloClient.openPinnedConversation(pinnedShortcut.index + 1)
             }
         }
     }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("composer.voice")
+    CommandShortcut {
+        command: "composer.voice"
         enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""
         onActivated: {
             if (ZaloClient.voiceRecorder.recording) ZaloClient.voiceRecorder.stop();
             else ZaloClient.voiceRecorder.start();
         }
     }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.lock")
-        enabled: ZaloClient.appLock.hasPasscode && !ZaloClient.appLock.locked
-        onActivated: ZaloClient.appLock.lock()
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.hide")
+    CommandShortcut { command: "app.lock"; enabled: ZaloClient.appLock.hasPasscode && !ZaloClient.appLock.locked; onActivated: ZaloClient.appLock.lock() }
+    CommandShortcut {
+        command: "app.hide"
+        enabled: true
         onActivated: {
             if (ZaloClient.trayAvailable) mainWindow.hideToTray();
             else mainWindow.showMinimized();
         }
     }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.screenshot")
-        enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.requestScreenshot(false)
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.screenshotWindow")
-        enabled: mainWindow.shortcutsLive
-        onActivated: ZaloClient.screenshot.captureZalosWindow()
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.shortcuts")
+    CommandShortcut { command: "app.screenshot"; onActivated: ZaloClient.requestScreenshot(false) }
+    CommandShortcut { command: "app.screenshotWindow"; onActivated: ZaloClient.screenshot.captureZalosWindow() }
+    CommandShortcut {
+        command: "app.shortcuts"
         enabled: !ZaloClient.appLock.locked && (mainWindow.shortcutsLive || ZaloClient.ui.showShortcutsHelp)
         onActivated: ZaloClient.ui.showShortcutsHelp = !ZaloClient.ui.showShortcutsHelp
     }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.quit")
+    CommandShortcut {
+        command: "app.quit"
+        enabled: true
         onActivated: {
             mainWindow.forceQuit = true;
             Qt.quit();
         }
     }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.zoomIn")
-        enabled: !mainWindow.wheelZoomSuppressed
-        onActivated: mainWindow.applyZoomStep(1)
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.zoomOut")
-        enabled: !mainWindow.wheelZoomSuppressed
-        onActivated: mainWindow.applyZoomStep(-1)
-    }
-    Shortcut {
-        sequences: ZaloClient.shortcuts.keySequences("app.zoomReset")
-        enabled: !mainWindow.wheelZoomSuppressed
-        onActivated: mainWindow.applyZoomStep(0)
-    }
+    CommandShortcut { command: "app.zoomIn"; enabled: !mainWindow.wheelZoomSuppressed; onActivated: mainWindow.applyZoomStep(1) }
+    CommandShortcut { command: "app.zoomOut"; enabled: !mainWindow.wheelZoomSuppressed; onActivated: mainWindow.applyZoomStep(-1) }
+    CommandShortcut { command: "app.zoomReset"; enabled: !mainWindow.wheelZoomSuppressed; onActivated: mainWindow.applyZoomStep(0) }
 
     Connections {
         target: ZaloClient
@@ -561,107 +524,23 @@ T.ApplicationWindow {
             mainWindow.applyZoomStep(delta);
         }
         function onFriendRequestArrived(uid: string, name: string, avatar: string, message: string): void {
-            friendToast.senderName = name;
-            friendToast.requestMessage = message;
-            friendToast.visible = true;
-            friendToastTimer.restart();
+            friendToastLoader.active = true;
+            (friendToastLoader.item as FriendRequestToast).show(name, message);
         }
     }
 
-    Rectangle {
-        id: friendToast
-        objectName: "friendRequestToast"
-        property string senderName: ""
-        property string requestMessage: ""
-        visible: false
+    Loader {
+        id: friendToastLoader
+        active: false
         z: 2502
         anchors.right: mainWindow.contentItem.right
         anchors.rightMargin: Theme.dp(16)
         anchors.top: mainWindow.contentItem.top
         anchors.topMargin: Theme.dp(16)
-        width: Math.min(mainWindow.contentItem.width - Theme.dp(32), Theme.dp(360))
-        height: friendToastRow.implicitHeight + Theme.dp(18)
-        radius: Theme.radiusMedium
-        color: ThemeManager.surfaceColor
-        border.color: Theme.zaloBlue
-        border.width: 1
-
-        RowLayout {
-            id: friendToastRow
-            anchors.fill: parent
-            anchors.leftMargin: Theme.dp(12)
-            anchors.rightMargin: Theme.dp(10)
-            spacing: Theme.dp(10)
-
-            ZIcon {
-                name: "user_add"
-                size: 20
-                color: Theme.zaloBlueTonalText
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.dp(2)
-                ZText {
-                    Layout.fillWidth: true
-                    text: friendToast.senderName !== ""
-                          ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
-                          : I18n.t("Có lời mời kết bạn mới", "New friend request")
-                    font.pixelSize: Theme.fontSmall
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-                ZText {
-                    visible: friendToast.requestMessage !== ""
-                    Layout.fillWidth: true
-                    text: friendToast.requestMessage
-                    font.pixelSize: Theme.fontCaption
-                    color: ThemeManager.secondaryTextColor
-                    elide: Text.ElideRight
-                }
-            }
-            ZButton {
-                objectName: "friendToastViewButton"
-                variant: "tonal"
-                text: I18n.t("Xem", "View")
-                onClicked: {
-                    friendToast.visible = false;
-                    friendToastTimer.stop();
-                    ZaloClient.openFriendRequests();
-                }
-            }
-            ZIconButton {
-                iconName: "close"
-                width: Theme.dp(24)
-                height: Theme.dp(24)
-                iconSize: 14
-                tooltip: I18n.t("Đóng", "Close")
-                onClicked: {
-                    friendToast.visible = false;
-                    friendToastTimer.stop();
-                }
-            }
-        }
-        Timer {
-            id: friendToastTimer
-            interval: 6000
-            onTriggered: friendToast.visible = false
-        }
-    }
-
-    component UndoBar: ZSurface {
-        id: undoBar
-        required property real room
-        default property alias content: undoBarRow.data
-        width: Math.min(undoBar.room, undoBarRow.implicitWidth + Theme.dp(24))
-        height: Theme.dp(44)
-        radius: Theme.dp(8)
-
-        RowLayout {
-            id: undoBarRow
-            anchors.fill: undoBar
-            anchors.leftMargin: Theme.dp(16)
-            anchors.rightMargin: Theme.dp(8)
-            spacing: Theme.dp(12)
+        sourceComponent: FriendRequestToast {
+            objectName: "friendRequestToast"
+            room: mainWindow.contentItem.width - Theme.dp(32)
+            onCloseRequested: friendToastLoader.active = false
         }
     }
 
@@ -674,93 +553,61 @@ T.ApplicationWindow {
         anchors.bottomMargin: Theme.dp(24) + mainWindow.callBarInset
         spacing: Theme.dp(8)
 
-        UndoBar {
-            id: undoRecallBar
-            objectName: "undoRecallBar"
-            property int secondsLeft: 3
-            room: bottomBars.room
+        Loader {
+            active: ZaloClient.removal.pendingRecallMessage !== ""
+            visible: active
             anchors.horizontalCenter: bottomBars.horizontalCenter
-            visible: ZaloClient.removal.pendingRecallMessage !== ""
-            ZText {
-                Layout.fillWidth: true
-                text: (mainWindow.width < Theme.dp(520) ? I18n.t("%1 giây", "%1 s")
-                                                        : I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s"))
-                      .arg(undoRecallBar.secondsLeft)
-                elide: Text.ElideRight
-            }
-            ZButton {
-                objectName: "undoRecallButton"
-                variant: "tonal"
-                text: I18n.t("Hoàn tác", "Undo")
-                onClicked: ZaloClient.removal.undoRecallMessage()
-            }
-            ZButton {
-                objectName: "recallNowButton"
-                variant: "danger"
-                text: I18n.t("Thu hồi ngay", "Recall now")
-                onClicked: ZaloClient.removal.commitPendingRecall()
-            }
-            Timer {
-                interval: 1000
-                repeat: true
-                running: undoRecallBar.visible && undoRecallBar.secondsLeft > 1
-                onTriggered: undoRecallBar.secondsLeft = undoRecallBar.secondsLeft - 1
-            }
-            Connections {
-                target: ZaloClient.removal
-                function onPendingRecallChanged(): void { undoRecallBar.secondsLeft = 3; }
+            sourceComponent: UndoBar {
+                id: undoRecallBar
+                objectName: "undoRecallBar"
+                room: bottomBars.room
+                secondsLeft: 3
+                message: (mainWindow.width < Theme.dp(520) ? I18n.t("%1 giây", "%1 s")
+                                                           : I18n.t("Tin nhắn sẽ được thu hồi sau %1 giây", "Message will be recalled in %1 s"))
+                         .arg(undoRecallBar.secondsLeft)
+                undoName: "undoRecallButton"
+                undoText: I18n.t("Hoàn tác", "Undo")
+                onUndoRequested: ZaloClient.removal.undoRecallMessage()
+                ZButton {
+                    objectName: "recallNowButton"
+                    variant: "danger"
+                    text: I18n.t("Thu hồi ngay", "Recall now")
+                    onClicked: ZaloClient.removal.commitPendingRecall()
+                }
             }
         }
 
-        UndoBar {
-            id: undoMessageDeleteBar
-            objectName: "undoMessageDeleteBar"
-            property int secondsLeft: 5
-            room: bottomBars.room
+        Loader {
+            active: ZaloClient.removal.pendingMessageDeleteCount > 0
+            visible: active
             anchors.horizontalCenter: bottomBars.horizontalCenter
-            visible: ZaloClient.removal.pendingMessageDeleteCount > 0
-            ZText {
-                Layout.fillWidth: true
-                text: ZaloClient.removal.pendingMessageDeleteCount > 1
-                      ? I18n.t("%1 tin nhắn đã xóa", "%1 messages deleted").arg(ZaloClient.removal.pendingMessageDeleteCount)
-                      : I18n.t("1 tin nhắn đã xóa", "1 message deleted")
-                elide: Text.ElideRight
-            }
-            ZButton {
-                objectName: "undoMessageDeleteButton"
-                variant: "tonal"
-                text: I18n.t("Khôi phục (%1)", "Restore (%1)").arg(undoMessageDeleteBar.secondsLeft)
-                onClicked: ZaloClient.removal.undoDeleteMessages()
-            }
-            Timer {
-                interval: 1000
-                repeat: true
-                running: undoMessageDeleteBar.visible && undoMessageDeleteBar.secondsLeft > 1
-                onTriggered: undoMessageDeleteBar.secondsLeft = undoMessageDeleteBar.secondsLeft - 1
-            }
-            Connections {
-                target: ZaloClient.removal
-                function onPendingMessageDeleteChanged(): void { undoMessageDeleteBar.secondsLeft = 5; }
+            sourceComponent: UndoBar {
+                id: undoMessageDeleteBar
+                objectName: "undoMessageDeleteBar"
+                room: bottomBars.room
+                secondsLeft: 5
+                message: ZaloClient.removal.pendingMessageDeleteCount > 1
+                         ? I18n.t("%1 tin nhắn đã xóa", "%1 messages deleted").arg(ZaloClient.removal.pendingMessageDeleteCount)
+                         : I18n.t("1 tin nhắn đã xóa", "1 message deleted")
+                undoName: "undoMessageDeleteButton"
+                undoText: I18n.t("Khôi phục (%1)", "Restore (%1)").arg(undoMessageDeleteBar.secondsLeft)
+                onUndoRequested: ZaloClient.removal.undoDeleteMessages()
             }
         }
 
-        UndoBar {
-            objectName: "undoDeleteBar"
-            room: bottomBars.room
+        Loader {
+            active: ZaloClient.removal.pendingDeleteConversation !== ""
+            visible: active
             anchors.horizontalCenter: bottomBars.horizontalCenter
-            visible: ZaloClient.removal.pendingDeleteConversation !== ""
-            ZText {
-                Layout.fillWidth: true
-                text: ZaloClient.removal.pendingDeleteCount > 1
-                      ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.removal.pendingDeleteCount)
-                      : I18n.t("Đã xóa hội thoại", "Conversation deleted")
-                elide: Text.ElideRight
-            }
-            ZButton {
-                objectName: "undoDeleteButton"
-                variant: "tonal"
-                text: I18n.t("Hoàn tác", "Undo")
-                onClicked: ZaloClient.removal.undoDeleteConversation()
+            sourceComponent: UndoBar {
+                objectName: "undoDeleteBar"
+                room: bottomBars.room
+                message: ZaloClient.removal.pendingDeleteCount > 1
+                         ? I18n.t("Đã xóa %1 hội thoại", "%1 conversations deleted").arg(ZaloClient.removal.pendingDeleteCount)
+                         : I18n.t("Đã xóa hội thoại", "Conversation deleted")
+                undoName: "undoDeleteButton"
+                undoText: I18n.t("Hoàn tác", "Undo")
+                onUndoRequested: ZaloClient.removal.undoDeleteConversation()
             }
         }
 

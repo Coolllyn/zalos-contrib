@@ -1195,20 +1195,21 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1000, 760);
         TestSupport::waitForUiSettled(window, 600);
-        auto* bar = window->findChild<QQuickItem*>(QStringLiteral("undoRecallBar"));
-        auto* undo = window->findChild<QQuickItem*>(QStringLiteral("undoRecallButton"));
-        auto* immediate = window->findChild<QQuickItem*>(QStringLiteral("recallNowButton"));
-        QVERIFY(bar && undo && immediate);
-        QVERIFY(!bar->isVisible());
+        const auto shown = [&](const char* name) -> QQuickItem* {
+            auto* item = window->findChild<QQuickItem*>(QLatin1String(name));
+            return item && item->isVisible() ? item : nullptr;
+        };
+        QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("undoRecallBar")) == nullptr);
         const auto press = [&](QQuickItem* button) {
             QTest::mouseClick(window, Qt::LeftButton, {}, button->mapToScene(button->boundingRect().center()).toPoint());
         };
 
         client.removal()->recallMessage(QStringLiteral("9971"));
-        QTRY_VERIFY(bar->isVisible());
+        QTRY_VERIFY(shown("undoRecallBar"));
         QTest::qWait(50);
-        press(undo);
-        QTRY_VERIFY(!bar->isVisible());
+        QVERIFY(shown("undoRecallButton"));
+        press(shown("undoRecallButton"));
+        QTRY_VERIFY(!shown("undoRecallBar"));
         QCOMPARE(api.count(undoPath), 0);
 
         window->resize(360, 640);
@@ -1216,15 +1217,19 @@ private slots:
         QElapsedTimer clock;
         clock.start();
         client.removal()->recallMessage(QStringLiteral("9972"));
-        QTRY_VERIFY(bar->isVisible());
+        QTRY_VERIFY(shown("undoRecallBar"));
         QTest::qWait(50);
+        auto* bar = shown("undoRecallBar");
+        auto* undo = shown("undoRecallButton");
+        auto* immediate = shown("recallNowButton");
+        QVERIFY(bar && undo && immediate);
         const QRectF frame = bar->mapRectToScene(bar->boundingRect());
         const QRectF first = undo->mapRectToScene(undo->boundingRect());
         const QRectF second = immediate->mapRectToScene(immediate->boundingRect());
         QVERIFY(frame.contains(first) && frame.contains(second) && first.right() <= second.left());
         QVERIFY(frame.width() < window->width() - ScenePaint::dp(32));
         press(immediate);
-        QVERIFY(!bar->isVisible());
+        QVERIFY(!shown("undoRecallBar"));
         QTRY_COMPARE(api.count(undoPath), 1);
         QVERIFY(clock.elapsed() < 3000);
         QTRY_VERIFY(client.messageModel()->message(peer, QStringLiteral("9972")).isRecalled);
@@ -2613,17 +2618,31 @@ private slots:
         loadMainWindow(engine);
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
-        auto* bar = window->findChild<QQuickItem*>(QStringLiteral("undoMessageDeleteBar"));
-        auto* button = window->findChild<QQuickItem*>(QStringLiteral("undoMessageDeleteButton"));
-        QVERIFY(bar != nullptr && button != nullptr);
-        QVERIFY(!bar->isVisible());
+        const auto shown = [&](const char* name) -> QQuickItem* {
+            const auto items = window->findChildren<QQuickItem*>(QLatin1String(name));
+            for (QQuickItem* item : items)
+                if (item->isVisible()) return item;
+            return nullptr;
+        };
+        QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("undoMessageDeleteBar")) == nullptr);
 
         removal->deleteMessageForMe(QStringLiteral("8803"));
-        QTRY_VERIFY(bar->isVisible());
+        QTRY_VERIFY(shown("undoMessageDeleteBar"));
+        QCOMPARE(shown("undoMessageDeleteBar")->property("secondsLeft").toInt(), 5);
         QVERIFY(!messages->contains(peer, QStringLiteral("8803")));
-        QMetaObject::invokeMethod(button, "click");
-        QTRY_VERIFY(!bar->isVisible());
+        QVERIFY(shown("undoMessageDeleteButton"));
+        QMetaObject::invokeMethod(shown("undoMessageDeleteButton"), "click");
+        QTRY_VERIFY(!shown("undoMessageDeleteBar"));
         QVERIFY(messages->contains(peer, QStringLiteral("8803")));
+
+        removal->deleteMessageForMe(QStringLiteral("8801"));
+        QTRY_VERIFY(shown("undoMessageDeleteBar"));
+        QTRY_VERIFY(shown("undoMessageDeleteBar")->property("secondsLeft").toInt() < 5);
+        removal->deleteMessageForMe(QStringLiteral("8802"));
+        QVERIFY(shown("undoMessageDeleteBar"));
+        QCOMPARE(shown("undoMessageDeleteBar")->property("secondsLeft").toInt(), 5);
+        removal->undoDeleteMessages();
+        QTRY_VERIFY(!shown("undoMessageDeleteBar"));
     }
 };
 
