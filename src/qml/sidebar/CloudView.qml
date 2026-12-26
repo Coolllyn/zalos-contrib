@@ -36,20 +36,6 @@ Rectangle {
         return root.tabLabels[index] + " (" + ZaloClient.cloudItems.tabCounts[index] + ")";
     }
 
-    function formatFileSize(bytes: real): string {
-        return TextUtils.fileSize(bytes, I18n.currentLanguage === "en");
-    }
-
-    function iconForType(kind: string): string {
-        if (kind === "file") return "file";
-        if (kind === "link") return "link";
-        if (kind === "map") return "map_google";
-        if (kind === "bank") return "bank";
-        if (kind === "video") return "video";
-        if (kind === "voice") return "mic";
-        return "image";
-    }
-
     CloudItemView {
         id: cloudPick
     }
@@ -68,11 +54,8 @@ Rectangle {
         }
     }
 
-    function itemClicked(index: int, card: Item, mouse: MouseEvent): void {
-        cloudPick.source = ZaloClient.cloudItems.rowAt(index);
-        const msgId = cloudPick.msgId;
-        if (mouse.button === Qt.RightButton) root.showItemMenu(msgId, card, mouse.x, mouse.y);
-        else if ((mouse.modifiers & Qt.ControlModifier) !== 0 || ZaloClient.cloudItems.selectedCount > 0) ZaloClient.cloudItems.toggleSelected(msgId);
+    function itemClicked(index: int, msgId: string): void {
+        if (ZaloClient.cloudItems.selectedCount > 0) ZaloClient.cloudItems.toggleSelected(msgId);
         else root.openCloudItem(index);
     }
 
@@ -274,174 +257,62 @@ Rectangle {
                     }
                 }
 
-                delegate: Rectangle {
+                delegate: TileRowItem {
                     id: itemCard
                     required property string msgId
-                    required property string itemType
                     required property string title
-                    required property string url
                     required property string thumb
-                    required property bool isVideo
                     required property real fileSize
                     required property int binBank
                     required property string label
-                    required property string timeText
-                    required property bool picked
                     required property int index
-                    property bool reusing: false
-                    ListView.onPooled: itemCard.reusing = true
-                    ListView.onReused: itemCard.reusing = false
+                    required itemType
+                    required timeText
+                    required picked
+                    readonly property bool isBank: itemCard.itemType === "bank"
+                    readonly property bool hasThumb: itemCard.thumb !== "" && (itemCard.itemType === "media"
+                                                     || itemCard.itemType === "video" || itemCard.itemType === "map")
 
                     width: cloudList.width
                     height: Theme.dp(62)
-                    radius: Theme.dp(10)
-                    color: itemCard.picked ? ThemeManager.accentTonalColor
-                           : ((cardHover.hovered || (ListView.isCurrentItem && cloudList.activeFocus))
-                              ? ThemeManager.hoverColor : ThemeManager.surfaceColor)
-                    border.color: ThemeManager.borderColor
-                    border.width: 1
-                    HoverHandler { id: cardHover }
+                    card: true
+                    headline: itemCard.label
+                    detail: itemCard.fileSize > 0 ? "• " + TextUtils.fileSize(itemCard.fileSize, I18n.currentLanguage === "en") : ""
+                    fileExt: itemCard.itemType === "file" ? TextUtils.fileExtension(itemCard.title) : ""
+                    fileColor: Theme.fileTypeColor(itemCard.fileExt)
+                    highlighted: itemCard.ListView.isCurrentItem && cloudList.activeFocus
+                    pictureShown: picture.item !== null && (picture.item as Item).visible
+                    onClicked: root.itemClicked(itemCard.index, itemCard.msgId)
+                    onPickRequested: ZaloClient.cloudItems.toggleSelected(itemCard.msgId)
+                    onMenuRequested: function(mx: real, my: real): void { root.showItemMenu(itemCard.msgId, itemCard, mx, my); }
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: Theme.dp(10)
-                        spacing: Theme.dp(12)
+                    Loader {
+                        id: picture
+                        x: Theme.dp(10)
+                        anchors.verticalCenter: itemCard.verticalCenter
+                        width: Theme.dp(42)
+                        height: itemCard.isBank ? Theme.dp(18) : Theme.dp(42)
+                        active: itemCard.isBank || itemCard.hasThumb
+                        sourceComponent: itemCard.isBank ? bankLogo : thumbnail
+                    }
 
-                        Rectangle {
-                            readonly property real thumbWidth: itemCard.itemType === "file" ? Theme.dp(40) : Theme.dp(42)
-                            Layout.preferredWidth: thumbWidth
-                            Layout.minimumWidth: thumbWidth
-                            Layout.maximumWidth: thumbWidth
-                            height: itemCard.itemType === "file" ? Theme.dp(48) : Theme.dp(42)
-                            radius: Theme.dp(8)
-                            color: itemCard.itemType === "file" || itemCard.itemType === "bank" ? ThemeManager.hoverClearColor : ThemeManager.hoverColor
-                            clip: true
-
-                            Image {
-                                id: cloudThumb
-                                anchors.fill: parent
-                                readonly property string sourceText: TextUtils.urlText(source)
-                                readonly property bool shown: status === Image.Ready && sourceText !== ""
-                                visible: shown
-                                source: (itemCard.itemType === "media" || itemCard.itemType === "video" || itemCard.itemType === "map") && itemCard.thumb !== ""
-                                        ? MediaSource.toSource(itemCard.thumb) : ""
-                                sourceSize.width: 84
-                                sourceSize.height: 84
-                                asynchronous: true
-                                fillMode: Image.PreserveAspectCrop
-                            }
-
-                            ZIcon {
-                                anchors.centerIn: parent
-                                visible: !cloudThumb.shown && itemCard.itemType !== "bank" && !fileTypeTile.visible
-                                name: root.iconForType(itemCard.itemType)
-                                size: 20
-                                color: Theme.zaloBlue
-                            }
-
-                            Rectangle {
-                                id: fileTypeTile
-                                anchors.centerIn: parent
-                                visible: itemCard.itemType === "file"
-                                width: Theme.dp(40)
-                                height: Theme.dp(48)
-                                radius: Theme.dp(6)
-                                color: Theme.fileTypeColor(TextUtils.fileExtension(itemCard.title))
-
-                                ZText {
-                                    anchors.centerIn: parent
-                                    width: fileTypeTile.width - Theme.dp(4)
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: TextUtils.substring(TextUtils.upper(TextUtils.fileExtension(itemCard.title) || "file"), 0, 4)
-                                    color: "#FFFFFF"
-                                    font.pixelSize: Theme.fontTiny
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            Item {
-                                anchors.centerIn: parent
-                                width: Theme.dp(18) * 2.6
-                                height: Theme.dp(18)
-                                visible: itemCard.itemType === "bank"
-
-                                BankLogoImage {
-                                    id: bankLogo
-                                    anchors.fill: parent
-                                    bin: itemCard.binBank
-                                    logoHeight: Theme.dp(18)
-                                }
-                            }
-
-                            ZIcon {
-                                visible: itemCard.itemType === "bank" && !bankLogo.visible
-                                anchors.centerIn: parent
-                                name: "bank"
-                                size: 22
-                                color: ThemeManager.accentTonalTextColor
-                            }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Theme.dp(22)
-                                height: Theme.dp(22)
-                                radius: width / 2
-                                color: "#99000000"
-                                visible: itemCard.itemType === "video"
-
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: "play"
-                                    size: 12
-                                    color: "#FFFFFF"
-                                }
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 3
-
-                            ZText {
-                                Layout.fillWidth: true
-                                text: itemCard.label
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideMiddle
-                            }
-
-                            RowLayout {
-                                spacing: 8
-                                ZText {
-                                    text: itemCard.timeText
-                                    font.pixelSize: Theme.fontCaption
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                                ZText {
-                                    visible: itemCard.fileSize > 0
-                                    text: "• " + root.formatFileSize(itemCard.fileSize)
-                                    font.pixelSize: Theme.fontCaption
-                                    color: ThemeManager.secondaryTextColor
-                                }
-                            }
+                    Component {
+                        id: thumbnail
+                        Image {
+                            visible: status === Image.Ready
+                            source: MediaSource.toSource(itemCard.thumb)
+                            sourceSize.width: 84
+                            sourceSize.height: 84
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectCrop
                         }
                     }
 
-                    MouseArea {
-                        id: itemMouse
-                        property bool held: false
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: { itemMouse.held = false; }
-                        onPressAndHold: function(mouse: MouseEvent) {
-                            if (!InputActivity.touchActive) return;
-                            itemMouse.held = true;
-                            root.showItemMenu(itemCard.msgId, itemCard, mouse.x, mouse.y);
-                        }
-                        onClicked: function(mouse: MouseEvent) {
-                            if (!itemMouse.held) root.itemClicked(itemCard.index, itemCard, mouse);
+                    Component {
+                        id: bankLogo
+                        BankLogoImage {
+                            bin: itemCard.binBank
+                            logoHeight: Theme.dp(18)
                         }
                     }
                 }

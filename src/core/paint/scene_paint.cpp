@@ -102,7 +102,7 @@ bool nativeText() {
     return QQuickWindow::textRenderType() == QQuickWindow::NativeTextRendering;
 }
 
-TextLine::TextLine(const QString& text, const QFont& font, qreal maxWidth) {
+TextLine::TextLine(const QString& text, const QFont& font, qreal maxWidth, Qt::TextElideMode elide) {
     QString line = text;
     line.replace(QLatin1Char('\n'), QLatin1Char(' '));
     line.replace(QLatin1Char('\r'), QLatin1Char(' '));
@@ -116,7 +116,7 @@ TextLine::TextLine(const QString& text, const QFont& font, qreal maxWidth) {
     m_width = m_naturalWidth;
     if (maxWidth < 0.0 || m_naturalWidth <= maxWidth) return;
     m_elided = true;
-    m_width = qMin(maxWidth, qreal(qCeil(shape(QFontMetricsF(font).elidedText(line, Qt::ElideRight, maxWidth)))));
+    m_width = qMin(maxWidth, qreal(qCeil(shape(QFontMetricsF(font).elidedText(line, elide, maxWidth)))));
 }
 
 qreal TextLine::shape(const QString& text) {

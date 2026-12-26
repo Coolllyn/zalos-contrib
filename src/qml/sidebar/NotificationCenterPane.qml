@@ -170,103 +170,23 @@ Rectangle {
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 onActivated: function(index: int) { if (index >= 0) root.openItem(index); }
 
-                delegate: Rectangle {
+                delegate: TileRowItem {
                     id: itemCard
                     required property string kind
-                    required property string icon
                     required property string title
                     required property string subtitle
                     required property real time
-                    required property bool seen
                     required property int index
+                    required icon
+                    required seen
 
                     width: centerList.width
                     height: Theme.dp(72)
-                    radius: Theme.radiusMedium
-                    color: itemMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                    MouseArea {
-                        id: itemMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.openItem(itemCard.index)
-                    }
-
-                    Rectangle {
-                        id: kindCircle
-                        anchors.left: itemCard.left
-                        anchors.leftMargin: Theme.dp(12)
-                        anchors.verticalCenter: itemCard.verticalCenter
-                        width: Theme.dp(48)
-                        height: Theme.dp(48)
-                        radius: width / 2
-                        color: Theme.zaloBlueLight
-
-                        ZIcon {
-                            anchors.centerIn: parent
-                            name: itemCard.icon
-                            size: 20
-                            color: Theme.zaloBlue
-                        }
-                    }
-
-                    ColumnLayout {
-                        anchors.left: kindCircle.right
-                        anchors.right: timeLabel.visible ? timeLabel.left : itemCard.right
-                        anchors.verticalCenter: itemCard.verticalCenter
-                        anchors.leftMargin: Theme.dp(12)
-                        anchors.rightMargin: timeLabel.visible ? Theme.dp(8) : Theme.dp(26)
-                        spacing: Theme.dp(2)
-
-                        ZText {
-                            Layout.fillWidth: true
-                            text: root.kindLabel(itemCard.kind)
-                            font.pixelSize: Theme.fontCaption
-                            color: ThemeManager.secondaryTextColor
-                            elide: Text.ElideRight
-                        }
-
-                        ZText {
-                            Layout.fillWidth: true
-                            text: itemCard.title
-                            font.pixelSize: Theme.fontBody
-                            font.weight: itemCard.seen ? Font.Normal : Font.DemiBold
-                            elide: Text.ElideRight
-                        }
-
-                        ZText {
-                            Layout.fillWidth: true
-                            text: itemCard.subtitle
-                            font.pixelSize: Theme.fontCaption
-                            color: ThemeManager.secondaryTextColor
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    ZText {
-                        id: timeLabel
-                        visible: itemCard.time > 0
-                        anchors.right: itemCard.right
-                        anchors.rightMargin: Theme.dp(12)
-                        anchors.top: itemCard.top
-                        anchors.topMargin: Theme.dp(14)
-                        text: TextUtils.dateLabel(itemCard.time, I18n.currentLanguage === "en")
-                        font.pixelSize: Theme.fontTiny
-                        color: ThemeManager.secondaryTextColor
-                    }
-
-                    Rectangle {
-                        visible: !itemCard.seen
-                        anchors.right: itemCard.right
-                        anchors.rightMargin: Theme.dp(14)
-                        anchors.bottom: itemCard.bottom
-                        anchors.bottomMargin: Theme.dp(14)
-                        width: Theme.dp(8)
-                        height: Theme.dp(8)
-                        radius: width / 2
-                        color: Theme.zaloBlue
-                    }
+                    overline: root.kindLabel(itemCard.kind)
+                    headline: itemCard.title
+                    detail: itemCard.subtitle
+                    timeText: TextUtils.dateLabel(itemCard.time, I18n.currentLanguage === "en")
+                    onClicked: root.openItem(itemCard.index)
                 }
             }
 

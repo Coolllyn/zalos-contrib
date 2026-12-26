@@ -25,7 +25,7 @@ struct BoxStyle {
 
 class TextLine {
 public:
-    TextLine(const QString& text, const QFont& font, qreal maxWidth = -1.0);
+    TextLine(const QString& text, const QFont& font, qreal maxWidth = -1.0, Qt::TextElideMode elide = Qt::ElideRight);
 
     qreal width() const { return m_width; }
     qreal height() const { return m_height; }
