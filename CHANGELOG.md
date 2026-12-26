@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scheduled Messages Wait for the Network:** when the connection is down at the chosen time, the message now waits and is sent once Zalos is connected again, instead of failing at once.
 - **Clear Days for Scheduled Times:** the 18:00 and 08:00 buttons now say whether they mean today or tomorrow.
 - **Double-click Picks a Word:** double-clicking the text of a message, or holding a finger on it, now picks the word under it right away.
+- **Lighter My Documents, Notifications and Polls:** the rows of these lists are now drawn directly instead of being built from many small parts. Poll choices look the same in the chat and in the poll window, and the mark lights up wherever you point on the row.
+- **Built Only When Needed:** the undo bars, the friend request notice, and the search tabs and phone lookup card in the sidebar are now created when they appear instead of when Zalos starts.
+- **Tidier Inside:** opening links and suggesting stickers or contact cards while you type now live in their own parts of the code, and all keyboard shortcuts share one definition.
 
 ### Fixed
 
@@ -28,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Locking Zalos Pauses Sound:** a voice message or video that is playing now pauses when Zalos locks, and the media keys cannot start it again until you unlock.
 - **Steady Ringing Tone:** muting the microphone or speaker while a call is ringing no longer restarts the tone.
 - **Line Breaks Stay When Copying From a Pinned Message:** copying a picked part of a pinned message or note now puts normal line breaks on the clipboard, so other apps show them correctly.
+- **No Late Results After Signing Out:** a profile opened from a QR link, or a contact card looked up while you typed, no longer shows up if the answer arrives after you signed out.
 
 ## [1.7.4] - 2026-12-25
 
