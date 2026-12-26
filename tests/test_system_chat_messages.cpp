@@ -382,7 +382,15 @@ private slots:
     }
 
     void testPollMessageRendersInChat() {
-        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatPollBlock|PollVoteDialog|bound component")));
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatPollBlock|PollVoteDialog|ZPollOptionRow|bound component")));
+        const QJsonObject detail{{"poll_id", 8801}, {"question", "Fixture poll question"}, {"creator", "u-voter"}, {"num_vote", 1},
+                                 {"options", QJsonArray{
+                                     QJsonObject{{"option_id", 1}, {"content", "Option A"}, {"votes", 1}, {"voted", false}, {"voters", QJsonArray{"u-voter"}}},
+                                     QJsonObject{{"option_id", 2}, {"content", "Option B"}, {"votes", 0}, {"voted", false}, {"voters", QJsonArray{}}}}}};
+        TestSupport::LoopbackApi api([detail](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/poll/detail"))) return TestSupport::jsonEnvelope(0, detail);
+            return TestSupport::jsonEnvelope(0, QJsonArray{});
+        });
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
@@ -391,6 +399,7 @@ private slots:
         client.setGroupForTesting(QStringLiteral("g-poll-ui"), QStringLiteral("Fixture Poll Group"), QString());
         client.setUserForTesting(QStringLiteral("u-voter"), QStringLiteral("Fixture Voter"), QString());
         auto* session = client.apiClient()->session();
+        session->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
         const QJsonObject params{{"pollId", 8801}, {"question", "Fixture poll question"},
                                  {"msg", QJsonObject{{"vi", QString::fromUtf8("%1$s tham gia cuộc bình chọn %2$s")},
                                                      {"en", "%1$s voted in the poll %2$s"}}}};
@@ -418,6 +427,20 @@ private slots:
         window->resize(1280, 800);
         TestSupport::waitForUiSettled(window, 800);
         QCOMPARE(client.messageModel()->rowCount(), 2);
+        QList<QQuickItem*> options;
+        QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+            options.clear();
+            findVisual(window->contentItem(), QStringLiteral("pollCardOption"), options);
+            return options.size();
+        }()), 2, 3000);
+        TestSupport::waitForUiSettled(window, 300);
+        QCOMPARE(options.at(0)->property("text").toString(), QStringLiteral("Option A"));
+        QCOMPARE(options.at(0)->height(), qreal(Zalos::Core::Paint::ScenePaint::dp(36)));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          options.at(1)->mapToScene(QPointF(options.at(1)->width() / 2.0, options.at(1)->height() / 2.0)).toPoint());
+        QTRY_VERIFY(options.at(1)->property("checked").toBool());
+        QVERIFY(!options.at(0)->property("checked").toBool());
+        QCOMPARE(client.polls()->dialogId(), 0);
         window->grabWindow().save(QStringLiteral("test_poll_chat.png"));
         client.polls()->openDialog(8801, QStringLiteral("g-poll-ui"));
         TestSupport::waitForUiSettled(window, 300);

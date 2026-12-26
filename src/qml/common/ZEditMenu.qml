@@ -34,10 +34,6 @@ ZPopupMenu {
         menu.open();
     }
 
-    function openFormatSubMenu(): void {
-        formatParentRow.openSubmenu();
-    }
-
     function applyFormatStyle(st: string): void {
         menu.close();
         menu.formatStyleRequested(st);
@@ -121,7 +117,6 @@ ZPopupMenu {
             visible: menu.formattingEnabled && menu.editable
         }
         ZSubMenuRow {
-            id: formatParentRow
             objectName: "editMenuFormatting"
             owner: menu
             visible: menu.formattingEnabled && menu.editable

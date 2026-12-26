@@ -1330,7 +1330,10 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(menu->property("opened").toBool(), 2000);
         QVERIFY(window->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu")) == nullptr);
 
-        QVERIFY(QMetaObject::invokeMethod(menu, "openFormatSubMenu"));
+        auto* formatRow = window->findChild<QQuickItem*>(QStringLiteral("editMenuFormatting"));
+        QVERIFY(formatRow != nullptr && formatRow->isVisible());
+        const QPointF rowCenter = formatRow->mapToScene(QPointF(formatRow->width() / 2, formatRow->height() / 2));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rowCenter.toPoint());
         QObject* submenu = window->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu"));
         QVERIFY(submenu != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(submenu->property("opened").toBool(), 2000);

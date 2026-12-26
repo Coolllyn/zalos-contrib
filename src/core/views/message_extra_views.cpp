@@ -368,7 +368,6 @@ void MessageExtraView::buildWave(QString& text, QVariantList& mentions) const {
 void MessageExtraView::refresh() {
     const QVariantMap& map = m_map;
     m_animatedUrl = textOf(map, QStringLiteral("animatedUrl"));
-    m_hasAnimatedUrl = flagOf(map, QStringLiteral("animatedUrl"));
     m_hasReminderEvent = flagOf(map, QStringLiteral("reminderEventId"));
     m_reminderEventId = textOf(map, QStringLiteral("reminderEventId"));
     m_urgency = static_cast<int>(numberOf(map, QStringLiteral("urgency")));

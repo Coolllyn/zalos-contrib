@@ -80,7 +80,7 @@ void ToggleItem::paintBack(QSGNode* parent, qreal dpr) const {
         return;
     }
     if (m_kind == Radio) {
-        paintRadio(parent, dpr);
+        paintRing(parent, window(), boundingRect(), {.checked = m_checked, .hovered = hovered()}, dpr);
         return;
     }
     const int side = ScenePaint::dp(kBox);
@@ -111,16 +111,16 @@ void ToggleItem::paintSwitch(QSGNode* parent, qreal dpr) const {
                        {.fill = Qt::white, .radius = knob / 2.0, .border = QColor(0, 0, 0, 0x14), .borderWidth = 1.0}, dpr);
 }
 
-void ToggleItem::paintRadio(QSGNode* parent, qreal dpr) const {
+void ToggleItem::paintRing(QSGNode* parent, QQuickWindow* window, const QRectF& slot, const CheckLook& look, qreal dpr) {
     const auto* theme = ThemeManager::s_instance;
     const QSizeF ring(ScenePaint::dp(kRing), ScenePaint::dp(kRing));
-    const QRectF area(ScenePaint::centered(boundingRect(), ring), ring);
-    ScenePaint::addBox(parent, window(), area,
+    const QRectF area(ScenePaint::centered(slot, ring), ring);
+    ScenePaint::addBox(parent, window, area,
                        {.fill = Qt::transparent, .radius = ring.width() / 2.0,
-                        .border = m_checked || hovered() ? theme->uiAccentColor() : theme->inactiveSubtleColor(), .borderWidth = kThinRing}, dpr);
-    if (!m_checked) return;
+                        .border = look.checked || look.hovered ? theme->uiAccentColor() : theme->inactiveSubtleColor(), .borderWidth = kThinRing}, dpr);
+    if (!look.checked) return;
     const QSizeF dot(ScenePaint::dp(kRingDot), ScenePaint::dp(kRingDot));
-    ScenePaint::addBox(parent, window(), QRectF(ScenePaint::centered(area, dot), dot), {.fill = theme->uiAccentColor(), .radius = dot.width() / 2.0}, dpr);
+    ScenePaint::addBox(parent, window, QRectF(ScenePaint::centered(area, dot), dot), {.fill = theme->uiAccentColor(), .radius = dot.width() / 2.0}, dpr);
 }
 
 void ToggleItem::paintCheck(QSGNode* parent, QQuickWindow* window, const QRectF& box, const CheckLook& look, qreal dpr) {

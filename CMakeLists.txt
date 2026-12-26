@@ -568,6 +568,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/welcome_art_item.cpp
     src/core/paint/person_row_item.h
     src/core/paint/person_row_item.cpp
+    src/core/paint/poll_option_item.h
+    src/core/paint/poll_option_item.cpp
     src/core/paint/settings_row_item.h
     src/core/paint/settings_row_item.cpp
     src/core/paint/menu_row_item.h
@@ -769,6 +771,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZModalCard.qml
         src/qml/common/ZSearchField.qml
         src/qml/common/ZPickRow.qml
+        src/qml/common/ZPollOptionRow.qml
         src/qml/common/ZEmptyState.qml
         src/qml/settings/ShortcutsDialog.qml
         src/qml/common/ZTextField.qml

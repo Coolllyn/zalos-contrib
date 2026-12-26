@@ -2,6 +2,7 @@
 #include "test_settle.h"
 #include "media/media_utils.h"
 #include "paint/avatar_item.h"
+#include "paint/poll_option_item.h"
 #include "views/conversation_info_view.h"
 #include "views/media_views.h"
 #include "views/notification_center_views.h"
@@ -2810,6 +2811,17 @@ private slots:
                 QVERIFY(share != nullptr && share->isVisible());
                 QVERIFY(share->mapToItem(card, QPointF()).y() < 50);
                 QVERIFY(qAbs(actions->mapToItem(card, QPointF(actions->width() / 2, 0)).x() - card->width() / 2) <= 1.5);
+                QList<QQuickItem*> rows;
+                findVisual(window->contentItem(), QStringLiteral("pollDialogOption"), rows);
+                QCOMPARE(rows.size(), 2);
+                QCOMPARE(rows.at(0)->property("text").toString(), QStringLiteral("Option A"));
+                QCOMPARE(rows.at(0)->height(), 42.0);
+                for (const int picked : {0, 1}) {
+                    const QPointF middle(rows.at(picked)->width() / 2.0, rows.at(picked)->height() / 2.0);
+                    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rows.at(picked)->mapToScene(middle).toPoint());
+                    QTRY_VERIFY(rows.at(picked)->property("checked").toBool());
+                    QVERIFY(!rows.at(1 - picked)->property("checked").toBool());
+                }
             }
             auto* openBadge = window->findChild<QQuickItem*>(QStringLiteral("modalTitleBadge"));
             QVERIFY(openBadge != nullptr && !openBadge->isVisible());
@@ -2826,6 +2838,113 @@ private slots:
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_poll_closed.png"));
         client.polls()->closeDialog();
         QTest::qWait(100);
+    }
+
+    void testPollOptionRowMarksResultsAndClicks() {
+        using Zalos::Core::Paint::PollOptionItem;
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    id: page
+    width: 400; height: 400
+    property var log: []
+    function note(what) { log = log.concat([what]); }
+    MouseArea { anchors.fill: parent; onClicked: page.note("behind") }
+    ZPollOptionRow { objectName: "card"; x: 10; y: 10; width: 300; compact: true; text: "Alpha"; checked: true
+        showResult: true; weight: 0.5; votes: 3; onClicked: page.note("card") }
+    ZPollOptionRow { objectName: "radio"; x: 10; y: 80; width: 300; mark: PollOptionItem.Radio; text: "Beta"
+        showResult: true; weight: 0.4; votes: 2; percent: 40; onClicked: page.note("radio") }
+    ZPollOptionRow { id: fresh; objectName: "added"; x: 10; y: 160; width: 300; added: true; mark: PollOptionItem.CheckBox; text: "Gamma"
+        trailingWidth: 40; onClicked: page.note("added")
+        ZIconButton { objectName: "remove"; anchors.right: fresh.right; anchors.rightMargin: 6; anchors.verticalCenter: fresh.verticalCenter
+            width: 26; height: 26; iconName: "close"; onClicked: page.note("remove") } }
+    ZPollOptionRow { objectName: "locked"; x: 10; y: 240; width: 300; enabled: false; text: "Delta"; onClicked: page.note("locked") }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/PollOptionRows.qml")));
+        std::unique_ptr<QObject> object(comp.create());
+        QVERIFY2(object, qPrintable(comp.errorString()));
+        auto* root = qobject_cast<QQuickItem*>(object.get());
+        QQuickWindow window;
+        window.resize(400, 400);
+        root->setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        const auto item = [root](const char* name) { return root->findChild<QQuickItem*>(QLatin1String(name)); };
+        const auto row = [&item](const char* name) { return qobject_cast<PollOptionItem*>(item(name)); };
+        const auto clicked = [&](const char* name, const QPointF& point) {
+            root->setProperty("log", QVariantList());
+            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, item(name)->mapToScene(point).toPoint());
+            return root->property("log").toStringList().join(QLatin1Char('|'));
+        };
+
+        QCOMPARE(row("card")->height(), 36.0);
+        for (const char* name : {"radio", "added", "locked"}) QCOMPARE(row(name)->height(), 42.0);
+        QCOMPARE(row("card")->resultText(), QStringLiteral("3"));
+        QCOMPARE(row("radio")->resultText(), QStringLiteral("2 · 40%"));
+
+        QCOMPARE(clicked("card", QPointF(150, 18)), QStringLiteral("card"));
+        QCOMPARE(clicked("radio", QPointF(150, 21)), QStringLiteral("radio"));
+        QCOMPARE(clicked("radio", row("radio")->layoutParts().mark.center()), QStringLiteral("radio"));
+        QCOMPARE(clicked("added", QPointF(150, 21)), QStringLiteral("behind"));
+        QCOMPARE(clicked("added", row("added")->layoutParts().mark.center()), QStringLiteral("added"));
+        QCOMPARE(clicked("remove", QPointF(13, 13)), QStringLiteral("remove"));
+        QCOMPARE(clicked("locked", QPointF(150, 21)), QStringLiteral("behind"));
+        QVERIFY(row("added")->activeFocusOnTab());
+        QVERIFY(!row("radio")->activeFocusOnTab());
+        QVERIFY(!row("card")->activeFocusOnTab());
+        root->setProperty("log", QVariantList());
+        row("added")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(&window, Qt::Key_Space);
+        QCOMPARE(root->property("log").toStringList(), QStringList{QStringLiteral("added")});
+
+        PollOptionItem* card = row("card");
+        const auto shownFaces = [card] {
+            QList<QQuickItem*> faces;
+            findVisual(card, QStringLiteral("pollVoterAvatar"), faces);
+            return faces.size();
+        };
+        QCOMPARE(card->findChildren<Zalos::Core::Paint::AvatarItem*>().size(), 0);
+        card->setFaces({QVariantMap{{"name", "Fixture A"}, {"avatar", QString()}}, QVariantMap{{"name", "Fixture B"}, {"avatar", QString()}}});
+        QCOMPARE(shownFaces(), 2);
+        const PollOptionItem::Parts full = card->layoutParts();
+        QCOMPARE(full.faces.width(), 34.0);
+        QCOMPARE(full.result.right(), 290.0);
+        QVERIFY(full.text.left() == 10.0 && full.text.right() < full.mark.left());
+        QVERIFY(full.mark.right() < full.faces.left() && full.faces.right() < full.result.left());
+        card->setAnonymous(true);
+        QCOMPARE(shownFaces(), 0);
+        QVERIFY(card->layoutParts().faces.isEmpty() && !card->layoutParts().result.isEmpty());
+
+        const auto barDrawn = [&] {
+            TestSupport::waitForUiSettled(&window, 300);
+            const QImage shot = window.grabWindow();
+            const qreal ratio = shot.width() / qreal(window.width());
+            return shot.pixel((QPointF(150, 42) * ratio).toPoint()) != shot.pixel((QPointF(170, 42) * ratio).toPoint());
+        };
+        QVERIFY(barDrawn());
+        card->setShowResult(false);
+        QVERIFY(!barDrawn());
+        QVERIFY(card->layoutParts().result.isEmpty());
+        QCOMPARE(card->layoutParts().mark.right(), 290.0);
+        card->setChecked(false);
+        QCOMPARE(card->layoutParts().text.right(), 290.0);
+
+        themeMgr.setInterfaceScalePercent(150);
+        QTRY_COMPARE(card->height(), 54.0);
+        QCOMPARE(row("radio")->height(), 63.0);
+        QCOMPARE(row("radio")->layoutParts().mark.width(), 36.0);
     }
 
     void testCreatePollSwitchRowsToggleOnce() {

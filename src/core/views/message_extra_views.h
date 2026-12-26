@@ -194,7 +194,6 @@ class MessageExtraView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList fallbackStickers READ fallbackStickers WRITE setFallbackStickers NOTIFY changed FINAL)
-    Q_PROPERTY(bool hasAnimatedUrl READ hasAnimatedUrl NOTIFY changed FINAL)
     Q_PROPERTY(QString animatedUrl READ animatedUrl NOTIFY changed FINAL)
     Q_PROPERTY(bool hasReminderEvent READ hasReminderEvent NOTIFY changed FINAL)
     Q_PROPERTY(QString reminderEventId READ reminderEventId NOTIFY changed FINAL)
@@ -250,7 +249,6 @@ public:
     void setSource(const QVariant& value);
     QVariantList fallbackStickers() const { return m_fallbackStickers; }
     void setFallbackStickers(const QVariantList& value);
-    bool hasAnimatedUrl() const { return m_hasAnimatedUrl; }
     QString animatedUrl() const { return m_animatedUrl; }
     bool hasReminderEvent() const { return m_hasReminderEvent; }
     QString reminderEventId() const { return m_reminderEventId; }
@@ -311,7 +309,6 @@ private:
 
     QVariant m_source;
     QVariantList m_fallbackStickers;
-    bool m_hasAnimatedUrl{false};
     QString m_animatedUrl;
     bool m_hasReminderEvent{false};
     QString m_reminderEventId;

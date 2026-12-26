@@ -1799,12 +1799,6 @@ private slots:
         const QVariantList reloadedRecent = reloadedSections.first().toMap().value(QStringLiteral("items")).toList();
         QCOMPARE(reloadedRecent.at(0).toMap().value(QStringLiteral("glyph")).toString(), QStringLiteral("🚀"));
 
-        const QVariantList rows = reloaded.flatRows(8);
-        QVERIFY(rows.size() > reloadedSections.size());
-        QVERIFY(rows.first().toMap().value(QStringLiteral("isHeader")).toBool());
-        QVERIFY(!rows.at(1).toMap().value(QStringLiteral("isHeader")).toBool());
-        QVERIFY(rows.at(1).toMap().value(QStringLiteral("items")).toList().size() <= 8);
-
         reloaded.recordRecent(QStringLiteral(":))"));
         const QVariantMap recentCode = reloaded.sections().first().toMap().value(QStringLiteral("items")).toList().first().toMap();
         QCOMPARE(recentCode.value(QStringLiteral("insert")).toString(), QStringLiteral(":))"));
@@ -1819,7 +1813,14 @@ private slots:
         rowModel.setColumns(8);
         rowModel.setCatalog(&reloaded);
         QVERIFY(!rowModel.empty());
-        QCOMPARE(rowModel.rowCount(), reloaded.flatRows(8).size());
+        qsizetype expectedRows = 0;
+        const QVariantList rowSections = reloaded.sections();
+        for (const QVariant& section : rowSections) {
+            const qsizetype cells = section.toMap().value(QStringLiteral("items")).toList().size();
+            expectedRows += 1 + (cells + 7) / 8;
+        }
+        QCOMPARE(qsizetype(rowModel.rowCount()), expectedRows);
+        QVERIFY(rowModel.rowCount() > rowSections.size());
         QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::IsHeaderRole).toBool(), true);
         QCOMPARE(rowModel.data(rowModel.index(0), EmojiRowModel::NameEnRole).toString(), QStringLiteral("Recent"));
         QCOMPARE(rowModel.cellCountAt(0), 0);
