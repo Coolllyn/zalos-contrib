@@ -371,11 +371,12 @@ void ZaloClient::wireServices() {
     });
 
     m_scheduler = new MessageScheduler(this);
-    m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
+    m_scheduler->setReadyCheck([this]() { return m_isLoggedIn && m_isConnected; });
     m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
-                                  std::function<void(bool, const QString&)> done) {
-        sendPlainChain(convId, isGroup, Models::MessageSplitter::split(text, isGroup ? mentions : QJsonArray(), {}),
-                       std::move(done));
+                                  int skipParts, MessageScheduler::Done done) {
+        QVector<Models::MessagePiece> parts = Models::MessageSplitter::split(text, isGroup ? mentions : QJsonArray(), {});
+        parts.remove(0, qMin<qsizetype>(skipParts, parts.size()));
+        sendPlainChain(convId, isGroup, std::move(parts), std::move(done), skipParts);
     });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {
@@ -736,6 +737,7 @@ void ZaloClient::wireVoiceRecorder() {
     });
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, [this]() {
         if (m_appLock->locked()) m_voiceRecorder->cancel();
+        m_voicePlayback->setLocked(m_appLock->locked());
     });
     connect(this, &ZaloClient::loginStateChanged, this, [this]() {
         if (!m_isLoggedIn) m_voiceRecorder->cancel();

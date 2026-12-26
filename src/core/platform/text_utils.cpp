@@ -151,12 +151,26 @@ double TextUtils::nowMs() const {
     return double(QDateTime::currentMSecsSinceEpoch());
 }
 
+static QDateTime nextHourAfter(int hour, const QDateTime& now) {
+    const QDateTime when(now.date(), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
+    return when > now ? when : QDateTime(now.date().addDays(1), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
+}
+
 double TextUtils::nextHourMs(int hour) const {
     if (hour < 0 || hour > 23) return -1;
-    const QDateTime now = QDateTime::currentDateTime();
-    QDateTime when(now.date(), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
-    if (when <= now) when = QDateTime(now.date().addDays(1), QTime(hour, 0), QTimeZone(QTimeZone::LocalTime));
-    return double(when.toMSecsSinceEpoch());
+    return double(nextHourAfter(hour, QDateTime::currentDateTime()).toMSecsSinceEpoch());
+}
+
+QString TextUtils::nextHourLabel(int hour, double nowMs, bool english) const {
+    if (hour < 0 || hour > 23) return {};
+    const QDateTime now = QDateTime::fromMSecsSinceEpoch(qint64(nowMs));
+    const QDateTime when = nextHourAfter(hour, now);
+    const bool today = when.date() == now.date();
+    if (english) {
+        return QLocale::c().toString(when.time(), QStringLiteral("h:mm AP"))
+               + (today ? QStringLiteral(" today") : QStringLiteral(" tomorrow"));
+    }
+    return when.toString(QStringLiteral("HH:mm")) + (today ? QStringLiteral(" hôm nay") : QStringLiteral(" ngày mai"));
 }
 
 QString TextUtils::urlEncode(const QString& text) const {

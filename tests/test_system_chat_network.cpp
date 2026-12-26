@@ -79,9 +79,9 @@ private slots:
         MessageScheduler scheduler;
         bool ready = false;
         QStringList sent;
-        std::function<void(bool, const QString&)> pendingDone;
+        MessageScheduler::Done pendingDone;
         scheduler.setReadyCheck([&ready]() { return ready; });
-        scheduler.setSender([&](const QString& convId, bool, const QString& text, const QJsonArray&, std::function<void(bool, const QString&)> done) {
+        scheduler.setSender([&](const QString& convId, bool, const QString& text, const QJsonArray&, int, MessageScheduler::Done done) {
             sent << convId + ":" + text;
             pendingDone = done;
         });
@@ -99,7 +99,7 @@ private slots:
         scheduler.runDue(at + 1);
         QCOMPARE(sent, QStringList({QString::fromUtf8("c1:hẹn")}));
         QSignalSpy failed(&scheduler, &MessageScheduler::sendFailed);
-        pendingDone(false, "mạng lỗi");
+        pendingDone(false, "mạng lỗi", 0);
         QCOMPARE(failed.count(), 1);
         QCOMPARE(scheduler.entriesFor("c1").first().toMap().value("state").toString(), QString("failed"));
         scheduler.cancel(scheduler.entriesFor("c1").first().toMap().value("id").toString());
@@ -110,7 +110,7 @@ private slots:
             MessageScheduler s1;
             s1.setAccount(QStringLiteral("u-sched-crash"));
             s1.setReadyCheck([]() { return true; });
-            s1.setSender([](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) {});
+            s1.setSender([](const QString&, bool, const QString&, const QJsonArray&, int, MessageScheduler::Done) {});
             QVERIFY(s1.schedule("c1", false, "in-flight", at));
             s1.runDue(at + 1);
         }
@@ -119,7 +119,7 @@ private slots:
             s2.setAccount(QStringLiteral("u-sched-crash"));
             int resent = 0;
             s2.setReadyCheck([]() { return true; });
-            s2.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) { ++resent; });
+            s2.setSender([&](const QString&, bool, const QString&, const QJsonArray&, int, MessageScheduler::Done) { ++resent; });
             const QVariantList recovered = s2.entriesFor("c1");
             QCOMPARE(recovered.size(), 1);
             QCOMPARE(recovered.first().toMap().value("state").toString(), QString("failed"));
@@ -134,15 +134,15 @@ private slots:
         {
             MessageScheduler s3;
             s3.setAccount(QStringLiteral("u-sched-logout"));
-            std::function<void(bool, const QString&)> inFlight;
+            MessageScheduler::Done inFlight;
             s3.setReadyCheck([]() { return true; });
-            s3.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)> done) { inFlight = done; });
+            s3.setSender([&](const QString&, bool, const QString&, const QJsonArray&, int, MessageScheduler::Done done) { inFlight = done; });
             QVERIFY(s3.schedule("c1", false, "dang-gui", at));
             QVERIFY(s3.schedule("c2", false, "cho-sau", at + 7200000));
             s3.runDue(at + 1);
             QVERIFY(inFlight);
             s3.clear();
-            inFlight(false, QStringLiteral("not_logged_in"));
+            inFlight(false, QStringLiteral("not_logged_in"), 0);
             QCOMPARE(s3.entriesFor("c2").size(), 0);
         }
         {
@@ -152,6 +152,58 @@ private slots:
             QCOMPARE(s4.entriesFor("c1").size(), 1);
         }
         QSettings().remove(QStringLiteral("scheduler/u-sched-logout"));
+    }
+
+    void testFailedScheduledMessageCanBeResent() {
+        using Zalos::Core::Network::MessageScheduler;
+        const QString uid = QStringLiteral("u-sched-retry");
+        QSettings().remove(QStringLiteral("scheduler/") + uid);
+        const qint64 at = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        const auto stateOf = [](const MessageScheduler& scheduler) {
+            return scheduler.entriesFor(QStringLiteral("c1")).value(0).toMap().value(QStringLiteral("state")).toString();
+        };
+        QString id;
+        {
+            MessageScheduler scheduler;
+            scheduler.setAccount(uid);
+            bool online = false;
+            QList<int> skipped;
+            MessageScheduler::Done done;
+            scheduler.setReadyCheck([&online]() { return online; });
+            scheduler.setSender([&](const QString&, bool, const QString&, const QJsonArray&, int skipParts, MessageScheduler::Done next) {
+                skipped << skipParts;
+                done = std::move(next);
+            });
+            QVERIFY(scheduler.schedule("c1", false, "Fixture later", at));
+            QCOMPARE(stateOf(scheduler), QStringLiteral("pending"));
+            scheduler.runDue(at + 1);
+            QVERIFY(skipped.isEmpty());
+            QCOMPARE(stateOf(scheduler), QStringLiteral("waiting"));
+            online = true;
+            scheduler.runDue(at + 2);
+            QCOMPARE(skipped, QList<int>({0}));
+            QCOMPARE(stateOf(scheduler), QStringLiteral("sending"));
+            id = scheduler.entriesFor("c1").first().toMap().value("id").toString();
+            scheduler.retry(id);
+            QCOMPARE(skipped.size(), 1);
+            done(false, QStringLiteral("Fixture error"), 2);
+            QCOMPARE(stateOf(scheduler), QStringLiteral("failed"));
+        }
+        MessageScheduler restarted;
+        restarted.setAccount(uid);
+        QList<int> skipped;
+        MessageScheduler::Done done;
+        restarted.setSender([&](const QString&, bool, const QString&, const QJsonArray&, int skipParts, MessageScheduler::Done next) {
+            skipped << skipParts;
+            done = std::move(next);
+        });
+        restarted.runDue(at + 3);
+        QVERIFY(skipped.isEmpty());
+        restarted.retry(id);
+        QCOMPARE(skipped, QList<int>({2}));
+        done(true, QString(), 3);
+        QVERIFY(restarted.entriesFor("c1").isEmpty());
+        QSettings().remove(QStringLiteral("scheduler/") + uid);
     }
 
     void testScheduledMessagesKeepMentions() {
@@ -171,7 +223,7 @@ private slots:
         loaded.setAccount(uid);
         QHash<QString, QJsonArray> sent;
         loaded.setSender([&sent](const QString& convId, bool, const QString&, const QJsonArray& tags,
-                                 std::function<void(bool, const QString&)>) { sent.insert(convId, tags); });
+                                 int, MessageScheduler::Done) { sent.insert(convId, tags); });
         loaded.runDue(at + 1);
         QCOMPARE(sent.size(), 2);
         QCOMPARE(sent.value(QStringLiteral("g1")), mentions);

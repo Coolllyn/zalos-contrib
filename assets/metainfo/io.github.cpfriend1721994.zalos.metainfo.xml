@@ -45,6 +45,9 @@
       <description>
         <p>Drag over the text of a message to copy just the part you need, with Ctrl+C or the right-click menu.</p>
         <p>Double-clicking a message picks the word under the pointer.</p>
+        <p>Scheduled messages wait for the network and can be sent again when they fail.</p>
+        <p>Unsent pictures and files stay in their chat when you switch, and table cells paste as text.</p>
+        <p>Voice messages and videos pause when Zalos is locked.</p>
       </description>
     </release>
     <release version="1.7.4" date="2026-12-25">

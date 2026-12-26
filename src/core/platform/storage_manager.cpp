@@ -280,28 +280,29 @@ void StorageManager::cleanTemporaryFiles() {
     const uint selfUid = uint(::getuid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
-    constexpr qint64 kStagingMaxAgeMs = 24 * 60 * 60 * 1000;
-    auto stale = [&](const QFileInfo& fi) {
-        return fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs;
+    constexpr qint64 kDayMaxAgeMs = 24 * 60 * 60 * 1000;
+    const auto stale = [&](const QFileInfo& fi, qint64 maxAgeMs) {
+        return fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > maxAgeMs;
     };
     for (const QString& tempDir : {privateTempDir(), QStandardPaths::writableLocation(QStandardPaths::TempLocation)}) {
         if (tempDir.isEmpty()) continue;
         QDir dir(tempDir);
-        const QStringList filters = {"zalos_paste_*", "zalos_annotated_*", "zalos_print_*", "zalos_shot_*"};
-        for (const QFileInfo& fi : dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks)) {
-            if (stale(fi)) QFile::remove(fi.absoluteFilePath());
+        for (const QFileInfo& fi : dir.entryInfoList({QStringLiteral("zalos_print_*")}, QDir::Files | QDir::NoSymLinks)) {
+            if (stale(fi, kMaxAgeMs)) QFile::remove(fi.absoluteFilePath());
+        }
+        const QStringList draftPictures{QStringLiteral("zalos_paste_*"), QStringLiteral("zalos_annotated_*"), QStringLiteral("zalos_shot_*")};
+        for (const QFileInfo& fi : dir.entryInfoList(draftPictures, QDir::Files | QDir::NoSymLinks)) {
+            if (stale(fi, kDayMaxAgeMs)) QFile::remove(fi.absoluteFilePath());
         }
         const QFileInfoList dirs = dir.entryInfoList({QStringLiteral("zalos_fwd_*")},
                                                      QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
         for (const QFileInfo& fi : dirs) {
-            if (stale(fi)) QDir(fi.absoluteFilePath()).removeRecursively();
+            if (stale(fi, kMaxAgeMs)) QDir(fi.absoluteFilePath()).removeRecursively();
         }
         const QFileInfoList staging = dir.entryInfoList({QStringLiteral("zbak-*"), QStringLiteral("zlzip-*")},
                                                         QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
         for (const QFileInfo& fi : staging) {
-            if (fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > kStagingMaxAgeMs) {
-                QDir(fi.absoluteFilePath()).removeRecursively();
-            }
+            if (stale(fi, kDayMaxAgeMs)) QDir(fi.absoluteFilePath()).removeRecursively();
         }
     }
 }

@@ -798,21 +798,21 @@ void ZaloClient::sendTextChain(const QString& convId, bool isGroup, QVector<Pend
 }
 
 void ZaloClient::sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
-                                std::function<void(bool, const QString&)> done) {
+                                std::function<void(bool, const QString&, int)> done, int sentParts) {
     if (parts.isEmpty()) {
-        if (done) done(true, QString());
+        if (done) done(true, QString(), sentParts);
         return;
     }
     const Models::MessagePiece head = parts.takeFirst();
     m_lastClientId = qMax(QDateTime::currentMSecsSinceEpoch(), m_lastClientId + 1);
     QPointer<ZaloClient> self(this);
-    const auto next = [self, convId, isGroup, parts, done](bool ok, const QJsonValue&, const QString& error, int code) {
+    const auto next = [self, convId, isGroup, parts, done, sentParts](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!self) return;
         if (!ok) {
-            if (done) done(false, self->friendlyError(error, code));
+            if (done) done(false, self->friendlyError(error, code), sentParts);
             return;
         }
-        self->sendPlainChain(convId, isGroup, parts, done);
+        self->sendPlainChain(convId, isGroup, parts, done, sentParts + 1);
     };
     const QString cliMsgId = QString::number(m_lastClientId);
     if (isGroup && !head.mentions.isEmpty()) {
@@ -1068,6 +1068,10 @@ void ZaloClient::applyAliases(const QHash<QString, QString>& complete) {
 
 void ZaloClient::cancelScheduledMessage(const QString& id) {
     m_scheduler->cancel(id);
+}
+
+void ZaloClient::retryScheduledMessage(const QString& id) {
+    m_scheduler->retry(id);
 }
 
 }

@@ -12,13 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Copy Part of a Message:** drag over the text of a message to pick just the part you need, then press Ctrl+C or right-click and choose "Sao chép đoạn chọn". Captions of photos and videos work too. Before, you had to double-click the message first, and the right-click menu always copied all of it (#104).
+- **Send a Scheduled Message Again:** a scheduled message that failed now has a "Gửi lại" button. If it was long and part of it had already gone out, only the rest is sent.
 
 ### Changed
 
+- **Scheduled Messages Wait for the Network:** when the connection is down at the chosen time, the message now waits and is sent once Zalos is connected again, instead of failing at once.
+- **Clear Days for Scheduled Times:** the 18:00 and 08:00 buttons now say whether they mean today or tomorrow.
 - **Double-click Picks a Word:** double-clicking the text of a message, or holding a finger on it, now picks the word under it right away.
 
 ### Fixed
 
+- **Spreadsheet Cells Paste as Text:** pasting something that was copied as both text and a picture, such as cells of a table, now puts the text in the message box instead of a picture.
+- **Waiting Pictures and Files Stay in Their Chat:** switching to another chat no longer drops the pictures and files you had not sent yet. They are there again when you come back, until you close Zalos.
+- **Pasted Pictures Are Kept Longer:** a pasted picture or screenshot that waited more than 15 minutes in the message box could be cleaned up before you sent it. It is now kept for a day.
+- **Locking Zalos Pauses Sound:** a voice message or video that is playing now pauses when Zalos locks, and the media keys cannot start it again until you unlock.
+- **Steady Ringing Tone:** muting the microphone or speaker while a call is ringing no longer restarts the tone.
 - **Line Breaks Stay When Copying From a Pinned Message:** copying a picked part of a pinned message or note now puts normal line breaks on the clipboard, so other apps show them correctly.
 
 ## [1.7.4] - 2026-12-25

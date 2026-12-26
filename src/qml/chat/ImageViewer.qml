@@ -181,6 +181,10 @@ Rectangle {
             animPhoto.source = root.currentUrl;
         }
     }
+    function startVideo(): void {
+        if (ZaloClient.appLock.locked) videoPlayer.pause();
+        else videoPlayer.play();
+    }
     function stopVideo(): void { if (videoPlayer) videoPlayer.stop(); }
     function releaseVideo(): void {
         videoFetching = false;
@@ -205,7 +209,7 @@ Rectangle {
         if (!videoPlayer) videoPlayer = videoPlayerComponent.createObject(root) as MediaPlayer;
         if (!videoPlayer) return;
         videoPlayer.source = sourceUrl;
-        videoPlayer.play();
+        root.startVideo();
     }
 
     onCurrentUrlChanged: {
@@ -273,7 +277,14 @@ Rectangle {
             if (!root.videoPlayer) root.videoPlayer = videoPlayerComponent.createObject(root) as MediaPlayer;
             if (!root.videoPlayer) return;
             root.videoPlayer.source = localFileUrl;
-            root.videoPlayer.play();
+            root.startVideo();
+        }
+    }
+
+    Connections {
+        target: ZaloClient.appLock
+        function onLockedChanged(): void {
+            if (ZaloClient.appLock.locked && root.videoPlaying) root.videoPlayer.pause();
         }
     }
 

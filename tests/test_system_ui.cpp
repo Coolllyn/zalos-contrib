@@ -456,10 +456,24 @@ private slots:
 
         voice.seekVoiceTo(-1.0);
         QTRY_VERIFY(voice.voiceProgress() < 0.5);
+        voice.setLocked(true);
+        QTRY_VERIFY(voice.voicePaused());
+        voice.toggleVoice(id, clip);
+        QTest::qWait(100);
+        QVERIFY(voice.voicePaused());
+        voice.setLocked(false);
+        QVERIFY(voice.voicePaused());
+        voice.toggleVoice(id, clip);
+        QTRY_VERIFY(!voice.voicePaused());
         voice.reset();
         QVERIFY(voice.playingVoiceId().isEmpty());
         voice.toggleVoice(id, clip);
         voice.toggleVoice(id, clip);
+        QTest::qWait(300);
+        QVERIFY(voice.playingVoiceId().isEmpty() || voice.voicePaused());
+        voice.reset();
+        voice.toggleVoice(id, clip);
+        voice.setLocked(true);
         QTest::qWait(300);
         QVERIFY(voice.playingVoiceId().isEmpty() || voice.voicePaused());
     }

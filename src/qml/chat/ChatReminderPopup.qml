@@ -8,7 +8,9 @@ ZPopup {
     id: reminderPopup
     required property Item host
     required property ZTextArea input
+    property real openedAt: TextUtils.nowMs()
     onAboutToShow: {
+        reminderPopup.openedAt = TextUtils.nowMs();
         scheduleContentInput.text = reminderPopup.input.text;
         ZaloClient.composer.beginMentionCopy(scheduleContentInput.text);
     }
@@ -37,8 +39,8 @@ ZPopup {
         id: schedPresets
         ListElement { vi: "Sau 15 phút"; en: "In 15 minutes"; offset: 900000; hour: -1 }
         ListElement { vi: "Sau 1 giờ"; en: "In 1 hour"; offset: 3600000; hour: -1 }
-        ListElement { vi: "18:00"; en: "6:00 PM"; offset: 0; hour: 18 }
-        ListElement { vi: "08:00 sáng"; en: "8:00 AM"; offset: 0; hour: 8 }
+        ListElement { vi: ""; en: ""; offset: 0; hour: 18 }
+        ListElement { vi: ""; en: ""; offset: 0; hour: 8 }
     }
 
     contentItem: Flickable {
@@ -106,7 +108,9 @@ ZPopup {
 
                     ZText {
                         anchors.centerIn: parent
-                        text: I18n.t(schedPresetRow.vi, schedPresetRow.en)
+                        text: schedPresetRow.hour >= 0
+                              ? TextUtils.nextHourLabel(schedPresetRow.hour, reminderPopup.openedAt, I18n.currentLanguage === "en")
+                              : I18n.t(schedPresetRow.vi, schedPresetRow.en)
                         font.pixelSize: Theme.fontCaption
                     }
 

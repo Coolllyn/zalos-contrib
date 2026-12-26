@@ -41,6 +41,7 @@ public:
     Q_INVOKABLE QString clockText(double seconds) const;
     Q_INVOKABLE double nowMs() const;
     Q_INVOKABLE double nextHourMs(int hour) const;
+    Q_INVOKABLE QString nextHourLabel(int hour, double nowMs, bool english) const;
     Q_INVOKABLE QString urlEncode(const QString& text) const;
     Q_INVOKABLE QString urlText(const QVariant& url) const;
     Q_INVOKABLE QVariantList sliceList(const QVariantList& list, int from, int to) const;

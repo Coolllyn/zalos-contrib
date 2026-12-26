@@ -51,6 +51,20 @@ void VoicePlayback::reset() {
     emit changed();
 }
 
+void VoicePlayback::setLocked(bool locked) {
+    if (m_locked == locked) return;
+    m_locked = locked;
+    if (locked && m_player && !m_playingVoiceId.isEmpty() && m_player->playbackState() == QMediaPlayer::StoppedState) {
+        m_startedId.clear();
+        m_playingVoiceId.clear();
+        m_player->stop();
+        releaseFinishedSource();
+    } else if (locked) {
+        pauseVoice();
+    }
+    emit changed();
+}
+
 void VoicePlayback::seekVoice(qint64 positionMs) {
     if (m_player && !m_playingVoiceId.isEmpty()) {
         m_player->setPosition(qMax<qint64>(0, positionMs));
@@ -67,7 +81,7 @@ void VoicePlayback::pauseVoice() {
 }
 
 void VoicePlayback::resumeVoice() {
-    if (!m_player || m_playingVoiceId.isEmpty() || m_player->playbackState() != QMediaPlayer::PausedState) return;
+    if (m_locked || !m_player || m_playingVoiceId.isEmpty() || m_player->playbackState() != QMediaPlayer::PausedState) return;
     m_player->play();
 }
 
@@ -97,7 +111,7 @@ void VoicePlayback::syncMediaControls() {
     if (!m_mediaControls) return;
     using Status = Platform::MediaControls::Status;
     Status status = Status::Stopped;
-    if (!m_playingVoiceId.isEmpty()) status = voicePaused() ? Status::Paused : Status::Playing;
+    if (!m_locked && !m_playingVoiceId.isEmpty()) status = voicePaused() ? Status::Paused : Status::Playing;
     const QString title = status == Status::Stopped ? QString() : localized("Tin nhắn thoại", "Voice message");
     m_mediaControls->update(status, title, voiceDuration(), voicePosition());
 }
@@ -144,7 +158,7 @@ void VoicePlayback::ensurePlayer() {
         const QString id = next.value(QStringLiteral("id")).toString();
         const QString url = next.value(QStringLiteral("url")).toString();
         QTimer::singleShot(250, this, [this, id, url]() {
-            if (m_playingVoiceId.isEmpty()) toggleVoice(id, url);
+            if (!m_locked && m_playingVoiceId.isEmpty()) toggleVoice(id, url);
         });
     });
     connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString& err) {

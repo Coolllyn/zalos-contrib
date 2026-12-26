@@ -60,6 +60,7 @@ void MessageScheduler::setAccount(const QString& uid) {
             e.mentions = o.value("mentions").toArray();
             e.sendAt = o.value("sendAt").toVariant().toLongLong();
             e.state = o.value("state").toString("pending");
+            e.sentParts = qMax(0, o.value("sentParts").toInt());
             if (e.state == QLatin1String("sending")) {
                 e.state = QStringLiteral("failed");
                 recovered = true;
@@ -119,29 +120,60 @@ void MessageScheduler::cancel(const QString& id) {
     }
 }
 
+void MessageScheduler::retry(const QString& id) {
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    for (Entry& e : m_entries) {
+        if (e.id != id || e.state != QLatin1String("failed")) continue;
+        e.state = QStringLiteral("pending");
+        e.sendAt = qMin(e.sendAt, nowMs);
+        save();
+        updateTimer();
+        emit changed();
+        runDue(nowMs);
+        return;
+    }
+}
+
+void MessageScheduler::markWaiting(qint64 nowMs) {
+    bool marked = false;
+    for (Entry& e : m_entries) {
+        if (e.waiting || e.state != QLatin1String("pending") || e.sendAt > nowMs) continue;
+        e.waiting = true;
+        marked = true;
+    }
+    if (marked) emit changed();
+}
+
 QVariantList MessageScheduler::entriesFor(const QString& convId) const {
     QVariantList out;
     for (const auto& e : m_entries) {
         if (e.convId != convId || e.state == "sent" || e.state == "cancelled") continue;
-        out.append(QVariantMap{{"id", e.id}, {"text", e.text}, {"sendAt", e.sendAt}, {"state", e.state}});
+        out.append(QVariantMap{{"id", e.id}, {"text", e.text}, {"sendAt", e.sendAt},
+                               {"state", e.waiting ? QStringLiteral("waiting") : e.state}});
     }
     return out;
 }
 
 void MessageScheduler::runDue(qint64 nowMs) {
-    if (!m_sender || (m_ready && !m_ready())) return;
+    if (!m_sender) return;
+    if (m_ready && !m_ready()) {
+        markWaiting(nowMs);
+        return;
+    }
     struct DueItem {
         QString id;
         QString convId;
         bool isGroup{false};
         QString text;
         QJsonArray mentions;
+        int skipParts{0};
     };
     QVector<DueItem> due;
     for (auto& e : m_entries) {
         if (e.state != "pending" || e.sendAt > nowMs) continue;
         e.state = QStringLiteral("sending");
-        due.append({e.id, e.convId, e.isGroup, e.text, e.mentions});
+        e.waiting = false;
+        due.append({e.id, e.convId, e.isGroup, e.text, e.mentions, e.sentParts});
     }
     if (due.isEmpty()) {
         updateTimer();
@@ -154,7 +186,8 @@ void MessageScheduler::runDue(qint64 nowMs) {
     for (const auto& item : due) {
         if (!self) return;
         const QString id = item.id;
-        m_sender(item.convId, item.isGroup, item.text, item.mentions, [self, id, gen, remaining](bool ok, const QString& error) {
+        m_sender(item.convId, item.isGroup, item.text, item.mentions, item.skipParts,
+                 [self, id, gen, remaining](bool ok, const QString& error, int sentParts) {
             if (!self || self->m_gen != gen) return;
             for (qsizetype i = 0; i < self->m_entries.size(); ++i) {
                 if (self->m_entries.at(i).id != id) continue;
@@ -162,6 +195,7 @@ void MessageScheduler::runDue(qint64 nowMs) {
                     self->m_entries.removeAt(i);
                 } else {
                     self->m_entries[i].state = QStringLiteral("failed");
+                    self->m_entries[i].sentParts = qMax(self->m_entries[i].sentParts, sentParts);
                     emit self->sendFailed(error);
                 }
                 break;
@@ -185,6 +219,7 @@ void MessageScheduler::save() const {
         QJsonObject row{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
                         {"sendAt", e.sendAt}, {"state", e.state}};
         if (!e.mentions.isEmpty()) row.insert("mentions", e.mentions);
+        if (e.sentParts > 0) row.insert("sentParts", e.sentParts);
         arr.append(row);
     }
     Zalos::Core::AppSettings::writeString(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));

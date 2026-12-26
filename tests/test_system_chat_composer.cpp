@@ -1167,9 +1167,15 @@ private slots:
         drafts.removeAt(0);
         QCOMPARE(drafts.count(), 1);
         QCOMPARE(drafts.urlAt(0), QStringLiteral("file:///synthetic/b.pdf"));
-        drafts.clear();
+        const QVariantList taken = drafts.takeRows();
         QCOMPARE(drafts.count(), 0);
         QCOMPARE(countSpy.count(), 4);
+        QCOMPARE(taken.size(), 1);
+        drafts.addRows(taken);
+        QCOMPARE(drafts.data(drafts.index(0), DraftAttachmentModel::FileSizeRole).toLongLong(), 99);
+        QCOMPARE(drafts.data(drafts.index(0), DraftAttachmentModel::NameRole).toString(), QStringLiteral("b.pdf"));
+        drafts.clear();
+        QCOMPARE(drafts.count(), 0);
     }
 
     void testComposerCapsAtNineLinesAndScrolls() {
@@ -1381,6 +1387,15 @@ private slots:
         };
 
         emit client.clipboardAttachmentsReady(QVariantList{client.fileInfoForUrl(original)});
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 1, 2000);
+        client.setUserForTesting(QStringLiteral("u-other"), QStringLiteral("Fixture Other"), QString());
+        client.selectConversation(QStringLiteral("u-other"), QStringLiteral("Fixture Other"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 0, 2000);
+        client.selectConversation(QStringLiteral("u-draft"), QStringLiteral("Fixture Draft"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 1, 2000);
+        client.openWelcomeScreen();
+        QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 0, 2000);
+        client.selectConversation(QStringLiteral("u-draft"), QStringLiteral("Fixture Draft"), QString());
         QTRY_COMPARE_WITH_TIMEOUT(chips().size(), 1, 2000);
         TestSupport::waitForUiSettled(window, 300);
         click(chips().first());

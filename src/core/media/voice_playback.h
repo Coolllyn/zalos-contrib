@@ -40,6 +40,7 @@ public:
     void setLocalPathLookup(LocalPathLookup lookup) { m_localPath = std::move(lookup); }
     void setLocalizer(Localizer localizer) { m_localize = std::move(localizer); }
     void reset();
+    void setLocked(bool locked);
 
     QString playingVoiceId() const { return m_playingVoiceId; }
     qint64 voicePosition() const;
@@ -75,6 +76,7 @@ private:
     QString m_playingVoiceId;
     QString m_startedId;
     qreal m_playbackRate{1.0};
+    bool m_locked{false};
     BoundedSet<QString> m_errors;
 };
 

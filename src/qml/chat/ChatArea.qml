@@ -317,7 +317,10 @@ Rectangle {
 
     Component.onCompleted: {
         ZaloClient.screenshot.registerChatItem(root);
-        if (ZaloClient.currentConversationId !== "") composerBox.loadDraft();
+        if (ZaloClient.currentConversationId !== "") {
+            composerBox.loadDraft();
+            draftAttachments.restore(root.draftConvId);
+        }
         draftAttachments.drainPending();
     }
 
@@ -328,6 +331,7 @@ Rectangle {
     Component.onDestruction: {
         ZaloClient.screenshot.registerChatItem(null);
         composerBox.flushDraft();
+        draftAttachments.park(root.draftConvId);
     }
 
     ChatDraftAttachments {
@@ -417,9 +421,10 @@ Rectangle {
             root.closeSearch();
             selection.exit();
             composerBox.closeSuggestions();
-            draftAttachments.clear();
+            draftAttachments.park(root.draftConvId);
             switchSource.source = ZaloClient.chatController.switchConversation(root.draftConvId, composerBox.input.text);
             composerBox.loadDraft();
+            draftAttachments.restore(root.draftConvId);
             pinBar.expanded = false;
             root.convSwitchAt = TextUtils.nowMs();
             scrollPolicy.beginConversation(switchSource.stickToBottom);

@@ -121,6 +121,7 @@
 #include "core/platform/window_frame.h"
 #include "core/network/qr_encoder.h"
 #include <QClipboard>
+#include <QMimeData>
 #include <QJSEngine>
 #include <QNetworkInformation>
 #include <QStyleHints>

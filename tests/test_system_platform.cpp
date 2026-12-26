@@ -3076,6 +3076,12 @@ private slots:
 
     void testTextUtilsNextHourMs() {
         Zalos::Core::Platform::TextUtils utils;
+        const auto at = [](int hour, int minute) { return double(QDateTime(QDate(2026, 5, 4), QTime(hour, minute)).toMSecsSinceEpoch()); };
+        QCOMPARE(utils.nextHourLabel(18, at(10, 30), false), QStringLiteral("18:00 hôm nay"));
+        QCOMPARE(utils.nextHourLabel(18, at(18, 0), false), QStringLiteral("18:00 ngày mai"));
+        QCOMPARE(utils.nextHourLabel(8, at(10, 30), true), QStringLiteral("8:00 AM tomorrow"));
+        QCOMPARE(utils.nextHourLabel(18, at(10, 30), true), QStringLiteral("6:00 PM today"));
+        QVERIFY(utils.nextHourLabel(24, at(10, 30), true).isEmpty());
         QCOMPARE(utils.nextHourMs(-1), -1.0);
         QCOMPARE(utils.nextHourMs(24), -1.0);
         for (const int hour : {0, 8, 18, 23}) {

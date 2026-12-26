@@ -39,6 +39,48 @@ private slots:
         QCOMPARE(client.draftFor(QStringLiteral("u-ctl-a")), QStringLiteral("Fixture draft"));
     }
 
+    void testWaitingAttachmentsStayWithTheirChat() {
+        ZaloClient client;
+        const QVariantList rows{QVariantMap{{QStringLiteral("url"), QStringLiteral("file:///synthetic/a.png")}}};
+        client.parkDraftAttachments(QStringLiteral("u-ctl-a"), rows);
+        QVERIFY(client.takeParkedAttachments(QStringLiteral("u-ctl-a")).isEmpty());
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-ctl-me"));
+        client.parkDraftAttachments(QStringLiteral("u-ctl-a"), rows);
+        QVERIFY(client.takeParkedAttachments(QStringLiteral("u-ctl-b")).isEmpty());
+        QCOMPARE(client.takeParkedAttachments(QStringLiteral("u-ctl-a")), rows);
+        QVERIFY(client.takeParkedAttachments(QStringLiteral("u-ctl-a")).isEmpty());
+        client.parkDraftAttachments(QStringLiteral("u-ctl-a"), rows);
+        client.logout(false);
+        QVERIFY(client.takeParkedAttachments(QStringLiteral("u-ctl-a")).isEmpty());
+    }
+
+    void testPastedTableStaysText() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-ctl-me"));
+        client.selectConversation(QStringLiteral("u-ctl-b"), QStringLiteral("Fixture Controller B"), QString());
+        QSignalSpy ready(&client, &ZaloClient::clipboardAttachmentsReady);
+        QImage picture(8, 8, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        const auto copy = [&picture](const QString& text) {
+            auto* mime = new QMimeData;
+            mime->setImageData(picture);
+            if (!text.isEmpty()) mime->setText(text);
+            QGuiApplication::clipboard()->setMimeData(mime);
+        };
+        copy(QStringLiteral("A\tB\n1\t2\n"));
+        QVERIFY(!client.pasteClipboardToDraft());
+        copy(QStringLiteral("42"));
+        QVERIFY(!client.pasteClipboardToDraft());
+        copy(QString());
+        QVERIFY(client.pasteClipboardToDraft());
+        QTRY_COMPARE(ready.count(), 1);
+        copy(QStringLiteral("https://example.invalid/a.png"));
+        QVERIFY(client.pasteClipboardToDraft());
+        QTRY_COMPARE(ready.count(), 2);
+    }
+
     void testMenuInfoForUnknownMessageHasNoMenu() {
         ZaloClient client;
         const QVariantMap info = client.chatController()->menuInfoFor(QStringLiteral("u-ctl-missing"));

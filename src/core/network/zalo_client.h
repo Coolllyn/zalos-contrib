@@ -422,6 +422,8 @@ public:
 
     Q_INVOKABLE bool pasteClipboardToDraft();
     Q_INVOKABLE QVariantList takePendingDraftAttachments();
+    Q_INVOKABLE void parkDraftAttachments(const QString& convId, const QVariantList& rows);
+    Q_INVOKABLE QVariantList takeParkedAttachments(const QString& convId);
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
     Q_INVOKABLE QVariantList fileInfosForUrls(const QVariantList& fileUrls);
 
@@ -712,6 +714,7 @@ public:
 
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
+    Q_INVOKABLE void retryScheduledMessage(const QString& id);
 
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit trayAvailableChanged(); }
     void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
@@ -979,7 +982,7 @@ private:
                     const QVariantMap& quoteView = QVariantMap(), int urgency = -1);
     void sendTextChain(const QString& convId, bool isGroup, QVector<PendingText> queue);
     void sendPlainChain(const QString& convId, bool isGroup, QVector<Models::MessagePiece> parts,
-                        std::function<void(bool, const QString&)> done);
+                        std::function<void(bool, const QString&, int)> done, int sentParts = 0);
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,
                      const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray(),

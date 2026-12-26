@@ -99,6 +99,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %changelog
 * Sun Dec 27 2026 Zalos Team <dev@zalos.local> - 1.7.5-1
 - Drag over the text of a message to copy just a part of it; double-click picks a word.
+- Scheduled messages wait for the network and can be sent again when they fail.
+- Keep unsent pictures and files with their chat; paste table cells as text; pause sound when locked.
 
 * Fri Dec 25 2026 Zalos Team <dev@zalos.local> - 1.7.4-1
 - Stop redrawing the window without need while reading older messages.

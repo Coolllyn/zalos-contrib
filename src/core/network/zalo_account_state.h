@@ -136,6 +136,7 @@ struct AccountState {
     QHash<QString, QString> m_scrollAnchors;
     QStringList m_scrollAnchorOrder;
     QVariantList m_pendingDraftAttachments;
+    QHash<QString, QVariantList> m_parkedAttachments;
     bool m_showSyncPrompt{false};
     bool m_syncPromptDismissedThisSession{false};
     QString m_voiceTarget;
