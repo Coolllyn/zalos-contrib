@@ -20,20 +20,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scheduled Messages Wait for the Network:** when the connection is down at the chosen time, the message now waits and is sent once Zalos is connected again, instead of failing at once.
 - **Clear Days for Scheduled Times:** the 18:00 and 08:00 buttons now say whether they mean today or tomorrow.
 - **Double-click Picks a Word:** double-clicking the text of a message, or holding a finger on it, now picks the word under it right away.
+- **Tidier Inside:** opening links and suggesting stickers or contact cards while you type now live in their own parts of the code, and all keyboard shortcuts share one definition.
+- **Cleaner Internal Layout:** oversized source files across messages, themes, tray, pictures, backups, and calling were split into smaller, focused files without changing how Zalos looks or works.
+- **Unified Screenshot Preview:** capturing the Zalos window or chat area now opens directly in the photo and video viewer instead of a separate popup, keeping blur, crop, styled frame, drawing tools, color swatches, zoom, copy, save, add to composer, and send in one simpler interface.
+
+### Optimized
+
 - **Lighter My Documents, Notifications and Polls:** the rows of these lists are now drawn directly instead of being built from many small parts. Poll choices look the same in the chat and in the poll window, and the mark lights up wherever you point on the row.
 - **Lighter Lists of People:** the names suggested after @, the people who reacted to a message, the groups you share with someone and the choice of a new group owner are now drawn directly. In the reaction list you can click anywhere on a row to open the profile, not only on the name.
 - **Lighter Welcome Screen:** the row of dots is now drawn in one piece, and the buttons under each picture arrange themselves without hidden copies for measuring. The dots also grow with the interface size.
 - **Built Only When Needed:** the undo bars, the friend request notice, and the search tabs and phone lookup card in the sidebar are now created when they appear instead of when Zalos starts.
-- **Tidier Inside:** opening links and suggesting stickers or contact cards while you type now live in their own parts of the code, and all keyboard shortcuts share one definition.
 - **Lighter and Faster Under Load:** large message histories, shared media lists, emojis, system tray handling, and call screens now use less memory, do less work when messages arrive, and load popups and panels only when opened.
 - **Drawn Emoji Grid & On-Demand Dialogs:** the emoji picker rows are now drawn directly instead of building dozens of small items per row, and dialogs in Data settings, Security settings, My Documents, the profile QR view, and the add-friend menu are created only when opened.
 - **Lower Idle & Minimized Memory Use:** the voice message player releases its audio backend shortly after playback finishes, and hiding or minimizing Zalos trims cached boards, polls, translations, GIF results, reactions, business tool lists, and screen-share previews.
 - **Faster Saves, Backups & Lookups:** saving unchanged messages skips extra search indexing, merging Zalo PC backups avoids duplicate lookups, auto-saved media lookups reuse a background database reader, font listing avoids repeated scans, and file uploads no longer hold sent chunks in memory while waiting for confirmation.
-- **Cleaner Internal Layout:** oversized source files across messages, themes, tray, pictures, backups, and calling were split into smaller, focused files without changing how Zalos looks or works.
-- **Unified Screenshot Preview:** capturing the Zalos window or chat area now opens directly in the photo and video viewer instead of a separate popup, keeping blur, crop, styled frame, drawing tools, color swatches, zoom, copy, save, add to composer, and send in one simpler interface.
+- **Lighter Shared Media, Calls and Popups:** shared media and My Documents no longer copy every row into a general-purpose table, pictures uploaded to the graphics card are released once nothing shows them, and popups are all built the same way, only when opened.
 
 ### Fixed
 
+- **Sharp Emoticons on Scaled Screens:** emoticons drawn in messages are no longer blurry at 125% or 200% display scaling.
+- **Drawings Stay on the Picture:** lines drawn on a photo keep their place when you zoom, resize or rotate the view, and "try again" on a picture that failed to load works.
+- **Screen Picker Frees Its Previews:** closing the screen sharing picker now releases the previews of your screens and windows.
+- **Message Box Stays Usable:** a group whose member list has not arrived yet no longer locks the message box.
+- **Microphone Stays Off on Hold:** your microphone now stays off for the whole time a call is on hold, and call recordings keep the other person's voice when your microphone is silent.
+- **Safer Backups:** an export that fails no longer destroys your previous backup, exports say how many attachments were skipped, and hidden chats leave no trace in them.
+- **Honest Phone Sync:** when messages are missing after a sync from your phone, Zalos now says so, and syncing again gets the rest.
+- **Saved Photos and Files Are Retried:** downloads that failed are tried again automatically, and an interrupted import of photos and files can be completed by importing again.
+- **Deleting a Chat Elsewhere:** removing history on another device no longer takes newer messages with it on this computer.
+- **Lists Stay Visible:** group request lists, blocked lists and reminders are no longer emptied when a refresh fails.
+- **Start Hidden When Maximized:** Zalos set to start hidden no longer opens its window because it was maximized last time.
+- **Typing Indicator:** a chat no longer keeps saying someone is typing after Zalos frees memory in the background.
+- **Contacts Search in Narrow Windows:** the search box in Contacts now works when the window is narrow.
 - **Spreadsheet Cells Paste as Text:** pasting something that was copied as both text and a picture, such as cells of a table, now puts the text in the message box instead of a picture.
 - **Waiting Pictures and Files Stay in Their Chat:** switching to another chat no longer drops the pictures and files you had not sent yet. They are there again when you come back, until you close Zalos.
 - **Pasted Pictures Are Kept Longer:** a pasted picture or screenshot that waited more than 15 minutes in the message box could be cleaned up before you sent it. It is now kept for a day.
@@ -43,7 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Pictures in Search Results:** groups without a picture of their own now show their members' pictures in the search results, as they do in the chat list, instead of a plain group icon.
 - **Quicker Search by Date:** searching inside a chat with both a start and an end date could take a second or more in a long chat. It now answers right away.
 - **Ringing Stops When a Group Call Fails:** the ringing tone now stops as soon as Zalos says the group call could not start, instead of going on for three more seconds.
-- **No Late Results After Signing Out:** a profile opened from a QR link, or a contact card looked up while you typed, no longer shows up if the answer arrives after you signed out.
+- **No Late Results After Signing Out:** a profile opened from a QR link, a contact card looked up while you typed, or a late reply about pinning, muting, archiving or privacy settings no longer shows up or changes anything after you signed out.
 - **Open Chat Stays Loaded in the Background:** trimming memory in the background no longer clears the messages of the chat you currently have open, and sticker categories keep their links intact.
 - **Call Recording & Background Safety Fixes:** ending a call while recording now closes the audio file properly, recalled messages always stay scrubbed from search when replayed, and late group-action or member-lookup replies after signing out are ignored.
 

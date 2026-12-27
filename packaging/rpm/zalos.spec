@@ -101,6 +101,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Drag over the text of a message to copy just a part of it; double-click picks a word.
 - Scheduled messages wait for the network and can be sent again when they fail.
 - Keep unsent pictures and files with their chat; paste table cells as text; pause sound when locked.
+- Keep the microphone off on hold; safer backups and clearer phone sync results.
 
 * Fri Dec 25 2026 Zalos Team <dev@zalos.local> - 1.7.4-1
 - Stop redrawing the window without need while reading older messages.
