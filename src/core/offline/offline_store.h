@@ -194,6 +194,7 @@ public:
                                          int incomingLimit);
     static bool deleteMessagesUpToAt(const QString& dbPath, const QString& convId, const QString& lastMsgId,
                                      bool wholeConversation);
+    bool dropEmptyConversation(const QString& convId);
     static QVector<SearchHit> searchMessagesAt(const QString& dbPath, const QString& query, const QString& convId, int limit,
                                                bool ftsUsable);
     static QVector<SearchHit> searchMessagesOn(const Db::Database& db, const QString& query, const QString& convId, int limit,

@@ -192,9 +192,7 @@ void ZaloClient::openSendCardPicker() {
 
 QVariantList ZaloClient::friendsForCard(const QString& query, const QString& excludeGroupId) const {
     const QStringList terms = foldTerms(query.trimmed());
-    QSet<QString> exclude;
-    if (const auto roster = m_groupRosters.constFind(excludeGroupId); !excludeGroupId.isEmpty() && roster != m_groupRosters.cend())
-        exclude = QSet<QString>(roster->members.cbegin(), roster->members.cend());
+    const GroupRoster exclude = m_groupRosters.value(excludeGroupId);
     struct Row {
         QCollatorSortKey key;
         QVariantMap map;
@@ -205,7 +203,7 @@ QVariantList ZaloClient::friendsForCard(const QString& query, const QString& exc
     for (const QString& id : m_friendIds) {
         const QString name = displayNameOf(id);
         if (name.isEmpty()) continue;
-        if (exclude.contains(id)) continue;
+        if (exclude.hasMember(id)) continue;
         if (!terms.isEmpty() && !containsAllTerms(foldForSearch(name), terms)) continue;
         rows.append(Row{collator.sortKey(name), QVariantMap{{"id", id}, {"name", name}, {"avatar", m_users.value(id).avatar}}});
     }

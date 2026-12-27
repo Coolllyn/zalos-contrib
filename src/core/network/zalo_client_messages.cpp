@@ -522,28 +522,25 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
     session->fetchCloudHistory(convId, isMyCloud, cursor, 50,
         [guard, this, convId, isGroup, isMyCloud, session, cursor, useOld, initialOpen, allowOldFollowup, gen](
             bool ok, const QJsonValue& data, const QString&, int errorCode) {
-            if (!guard) return;
-            if (gen != guard->m_logoutGen) {
-                guard->m_loadingHistory = false;
-                emit guard->historyLoadingChanged();
-                return;
-            }
-            const bool current = convId == m_currentConvId;
+            if (!guard || gen != guard->m_logoutGen) return;
+            const auto finishLoading = [this, &convId]() {
+                if (convId != m_currentConvId) return;
+                m_loadingHistory = false;
+                emit historyLoadingChanged();
+            };
             if (!ok) {
                 if (errorCode == -69) {
                     m_historyExhausted.insert(convId);
-                    m_loadingHistory = false;
-                    emit historyLoadingChanged();
+                    finishLoading();
                     return;
                 }
-                m_loadingHistory = false;
-                emit historyLoadingChanged();
+                finishLoading();
                 if (initialOpen) {
                     m_historyLoaded.remove(convId);
                     return;
                 }
                 m_cloudPageState[convId].cloudFailed = true;
-                if (!current || loadOlderFromCache(convId)) return;
+                if (convId != m_currentConvId || loadOlderFromCache(convId)) return;
                 if (session->isRealtimeConnected()) {
                     session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
                 }
@@ -587,8 +584,7 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 return;
             }
 
-            m_loadingHistory = false;
-            emit historyLoadingChanged();
+            finishLoading();
         },
         useOld);
 }

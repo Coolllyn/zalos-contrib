@@ -76,10 +76,13 @@ private:
     Db::Database m_db;
 };
 
-inline bool execInChunks(const Db::Database& db, const QString& prefixSql, const QString& suffixSql,
-                         const QStringList& values, const QString& fixedBind = QString(), int chunkSize = 500) {
-    for (int start = 0; start < values.size(); start += chunkSize) {
-        const int end = qMin(start + chunkSize, static_cast<int>(values.size()));
+constexpr int kInChunkValues = 500;
+
+template <typename OnRow>
+bool selectInChunks(const Db::Database& db, const QString& prefixSql, const QString& suffixSql, const QStringList& values,
+                    OnRow onRow, const QString& fixedBind = QString()) {
+    for (int start = 0; start < values.size(); start += kInChunkValues) {
+        const int end = qMin(start + kInChunkValues, static_cast<int>(values.size()));
         const int count = end - start;
         QStringList marks;
         marks.reserve(count);
@@ -89,8 +92,14 @@ inline bool execInChunks(const Db::Database& db, const QString& prefixSql, const
         if (!fixedBind.isEmpty()) q.addBindValue(fixedBind);
         for (int i = start; i < end; ++i) q.addBindValue(values.at(i));
         if (!q.exec()) return false;
+        while (q.next()) onRow(q);
     }
     return true;
+}
+
+inline bool execInChunks(const Db::Database& db, const QString& prefixSql, const QString& suffixSql,
+                         const QStringList& values, const QString& fixedBind = QString()) {
+    return selectInChunks(db, prefixSql, suffixSql, values, [](const Db::Query&) {}, fixedBind);
 }
 
 inline QStringList mergeSeenUids(const QStringList& existing, const QStringList& incoming) {

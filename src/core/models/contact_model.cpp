@@ -4,6 +4,7 @@
 #include "base/text_fold.h"
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 namespace Zalos::Core::Models {
 
@@ -264,7 +265,7 @@ bool ContactModel::sameContacts(const QVector<ContactItem>& items) const {
     return true;
 }
 
-QVector<ContactItem> ContactModel::sortedByName(const QVector<ContactItem>& items) {
+QVector<ContactItem> ContactModel::sortedByName(const QVector<ContactItem>& items) const {
     QVector<int> order(items.size());
     for (int i = 0; i < order.size(); ++i) order[i] = i;
     std::stable_sort(order.begin(), order.end(), [&items](int a, int b) {
@@ -275,7 +276,11 @@ QVector<ContactItem> ContactModel::sortedByName(const QVector<ContactItem>& item
     sorted.reserve(items.size());
     for (int idx : std::as_const(order)) {
         ContactItem item = items.at(idx);
-        if (item.foldedName.isEmpty()) item.foldedName = foldForSearch(item.name);
+        if (item.foldedName.isEmpty()) {
+            const int known = denseValue(m_index, item.id, -1);
+            const bool sameName = known >= 0 && m_allItems.at(known).name == item.name;
+            item.foldedName = sameName ? m_allItems.at(known).foldedName : foldForSearch(item.name);
+        }
         sorted.append(std::move(item));
     }
     return sorted;
@@ -283,8 +288,7 @@ QVector<ContactItem> ContactModel::sortedByName(const QVector<ContactItem>& item
 
 void ContactModel::setContacts(const QVector<ContactItem>& items) {
     if (sameContacts(items)) return;
-    const QVector<ContactItem> prevAll = std::move(m_allItems);
-    m_allItems = sortedByName(items);
+    const QVector<ContactItem> prevAll = std::exchange(m_allItems, sortedByName(items));
     reindex();
     recomputeCounts();
     applyFilter(&prevAll);
@@ -300,19 +304,10 @@ void ContactModel::setOnlineIds(const QSet<QString>& ids) {
             changedAll[i] = true;
         }
     }
-    int runStart = -1;
     const QList<int> roles{IsOnlineRole};
-    for (int row = 0; row < m_filteredIndices.size(); ++row) {
-        if (changedAll[m_filteredIndices.at(row)]) {
-            if (runStart < 0) runStart = row;
-        } else if (runStart >= 0) {
-            emit dataChanged(index(runStart), index(row - 1), roles);
-            runStart = -1;
-        }
-    }
-    if (runStart >= 0) {
-        emit dataChanged(index(runStart), index(m_filteredIndices.size() - 1), roles);
-    }
+    forEachMarkedRun(
+        m_filteredIndices.size(), [&](int row) { return changedAll.at(m_filteredIndices.at(row)); },
+        [&](int first, int last) { emit dataChanged(index(first), index(last), roles); });
 }
 
 void ContactModel::setOnline(const QString& id, bool online) {

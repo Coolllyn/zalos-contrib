@@ -9,7 +9,9 @@
 #include <QVariantMap>
 #include <QVector>
 
+#include <algorithm>
 #include <functional>
+#include <utility>
 
 #include "base/bounded_hash.h"
 #include "network/in_flight_keys.h"
@@ -45,8 +47,20 @@ struct AccountState {
 
     struct GroupRoster {
         QStringList members;
+        QVector<size_t> memberKeys;
         QSet<QString> admins;
         QString creator;
+
+        void indexMembers() {
+            memberKeys.clear();
+            memberKeys.reserve(members.size());
+            for (const QString& id : std::as_const(members)) memberKeys.append(qHash(id));
+            std::sort(memberKeys.begin(), memberKeys.end());
+        }
+        bool hasMember(const QString& id) const {
+            return std::binary_search(memberKeys.cbegin(), memberKeys.cend(), qHash(id));
+        }
+        bool isManagedBy(const QString& id) const { return creator == id || admins.contains(id); }
     };
 
     struct CloudPageState {

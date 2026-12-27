@@ -866,6 +866,7 @@ private:
     void handleGroupControl(const QString& act, const QJsonObject& data);
     void markThreadReadOnly(const QString& id, const QString& reason, qint64 ts);
     bool isGroupChatDeleted(const QString& id) const { return m_readOnlyThreads.value(id) == QLatin1String("deleted"); }
+    void forgetConversation(const QString& id);
     void purgeConversation(const QString& id, std::function<void(bool)> done);
     void deleteLeftGroupChat(const QString& groupId);
     void restoreDeletedGroupChat(const QString& groupId);
@@ -880,6 +881,7 @@ private:
     void syncFriendContext();
     QString ttlText(qint64 ttlMs) const;
     void handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup);
+    void clearThreadUpTo(const QString& threadId, const QString& lastMsgId);
     void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts,
                          const QVariantMap& extra = {});
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
@@ -963,6 +965,7 @@ private:
                      std::function<void()> next = {});
     void noticeTextTooLong();
     void loadGroupInfo(const QStringList& groupIds);
+    void requestGroupRoster(const QString& groupId);
     void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
                      std::function<void(bool ok)> done = {}, bool share = false);
     void rememberSharedOrigin(const QString& serverId, const QVariantMap& origin);

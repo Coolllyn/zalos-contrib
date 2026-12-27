@@ -12,6 +12,7 @@
 #include "core/network/message_parser.h"
 #include <openssl/evp.h>
 #include "core/network/file_transfers.h"
+#include "core/network/friend_requests.h"
 #include "core/fs/file_utils.h"
 #include "core/network/group_admin.h"
 #include "core/network/incoming_batch.h"
@@ -2607,8 +2608,147 @@ private slots:
             {"msgType", "chat.delete"}, {"ts", ts},
             {"content", QJsonArray{QJsonObject{{"uidFrom", "u-me"}, {"uidTo", "u-sync"}, {"globalDelMsgId", "8001"}, {"type", 2}}}}}},
             false, false);
-        QVERIFY(!convs->contains("u-sync"));
+        QTRY_VERIFY(!convs->contains("u-sync"));
 
+    }
+
+    void testRemoteDeleteKeepsNewerStoredMessages() {
+        const QString me = QStringLiteral("u-rd-me");
+        {
+            ZaloOfflineStore owner;
+            owner.clearCache();
+            owner.bindOwner(me);
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting(me);
+        client.setMyUidForTesting(me);
+        auto* session = client.apiClient()->session();
+        auto* convs = client.conversationModel();
+        auto* store = client.offlineStore();
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 100000;
+        const auto msg = [&](const QString& peer, int id) {
+            return QJsonObject{{"msgId", QString::number(id)}, {"cliMsgId", QString::number(id)}, {"uidFrom", peer}, {"idTo", me},
+                               {"msgType", "webchat"}, {"content", "fixture remote"}, {"ts", QString::number(base + id)}};
+        };
+        const auto wipe = [&](const QString& peer, int upTo) {
+            return QJsonObject{{"msgId", QString::number(90000 + upTo)}, {"uidFrom", me}, {"idTo", peer}, {"msgType", "chat.delete"},
+                               {"ts", QString::number(base + 50000)},
+                               {"content", QJsonArray{QJsonObject{{"uidFrom", me}, {"uidTo", peer},
+                                                                  {"globalDelMsgId", QString::number(upTo)}, {"type", 2}}}}};
+        };
+        const auto stored = [store](const QString& peer) {
+            QStringList ids;
+            for (const MessageItem& m : store->loadMessages(peer)) ids << m.id;
+            return ids;
+        };
+        emit session->messagesReceived(QJsonArray{msg("u-rd-part", 8101), msg("u-rd-part", 8102), msg("u-rd-part", 8103),
+                                                  msg("u-rd-all", 8111), msg("u-rd-all", 8112), msg("u-rd-late", 8121)}, false, true);
+        QCOMPARE(client.messageModel()->threadSize("u-rd-part"), 0);
+        QCOMPARE(stored("u-rd-part").size(), 3);
+
+        emit session->messagesReceived(QJsonArray{wipe("u-rd-part", 8102), wipe("u-rd-all", 8119), wipe("u-rd-late", 8121)}, false, false);
+        emit session->messagesReceived(QJsonArray{msg("u-rd-late", 8122)}, false, true);
+        QTRY_VERIFY_WITH_TIMEOUT(!convs->contains("u-rd-all"), 5000);
+        QVERIFY(QThreadPool::globalInstance()->waitForDone(30000));
+        QCoreApplication::processEvents();
+        QVERIFY(stored("u-rd-all").isEmpty());
+        QCOMPARE(stored("u-rd-part"), QStringList{"8103"});
+        QVERIFY(convs->contains("u-rd-part"));
+        QCOMPARE(stored("u-rd-late"), QStringList{"8122"});
+        QVERIFY(convs->contains("u-rd-late"));
+        store->clearCache();
+    }
+
+    void testTrimmedRostersKeepRightsAndAreNotRefetched() {
+        const QString me = QStringLiteral("u-rt-me");
+        QJsonObject versions;
+        QJsonObject infos;
+        for (const QString& id : {QStringLiteral("g-rt-run"), QStringLiteral("g-rt-plain")}) {
+            versions.insert(id, QStringLiteral("1"));
+            infos.insert(id, QJsonObject{{"name", "Fixture " + id}, {"totalMember", 3}, {"creatorId", "u-rt-owner"},
+                                         {"avt", "https://example.invalid/g.jpg"},
+                                         {"adminIds", id == QLatin1String("g-rt-run") ? QJsonArray{me} : QJsonArray{}},
+                                         {"memVerList", QJsonArray{"u-rt-owner_0", me + "_0", "u-rt-peer_0"}},
+                                         {"setting", QJsonObject{{"lockSendMsg", 1}}}});
+        }
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (r.target.contains(QStringLiteral("/api/group/getlg/v4")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"gridVerMap", versions}});
+            if (r.target.contains(QStringLiteral("/api/group/getmg-v2")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"gridInfoMap", infos}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setAppLanguage("vi");
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(me);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(me));
+        emit client.friendRequests()->groupJoined();
+        QTRY_COMPARE_WITH_TIMEOUT(client.myGroupRole("g-rt-run"), QString("admin"), 5000);
+        QCOMPARE(api.count("/api/group/getmg-v2"), 1);
+
+        client.trimMemoryForBackground();
+        QCOMPARE(client.myGroupRole("g-rt-run"), QString("admin"));
+        QCOMPARE(client.myGroupRole("g-rt-plain"), QString("member"));
+        QVERIFY(client.composerLockReasonFor("g-rt-run").isEmpty());
+        QVERIFY(!client.composerLockReasonFor("g-rt-plain").isEmpty());
+        client.setDraft("g-rt-run", "fixture kept draft");
+        QCOMPARE(client.draftFor("g-rt-run"), QString("fixture kept draft"));
+        client.setDraft("g-rt-run", QString());
+        const QVariantList invites = client.groupsForInvite("u-rt-peer");
+        QCOMPARE(invites.size(), 2);
+        for (const QVariant& row : invites) QVERIFY(row.toMap().value("isMember").toBool());
+        QVERIFY(!client.groupsForInvite("u-rt-stranger").first().toMap().value("isMember").toBool());
+
+        const int listed = api.count("/api/group/getlg/v4");
+        emit client.friendRequests()->groupJoined();
+        QTRY_COMPARE_WITH_TIMEOUT(api.count("/api/group/getlg/v4"), listed + 1, 5000);
+        QTest::qWait(200);
+        QCOMPARE(api.count("/api/group/getmg-v2"), 1);
+
+        QVERIFY(client.groupMembers("g-rt-run").isEmpty());
+        QVERIFY(client.groupMembers("g-rt-run").isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(client.groupMembers("g-rt-run").size(), 3, 5000);
+        QCOMPARE(api.count("/api/group/getmg-v2"), 2);
+    }
+
+    void testUnknownRosterNeverLocksTheComposer() {
+        ZaloClient client;
+        client.setMyUidForTesting("u-ur-me");
+        client.setGroupForTesting("g-ur", "Fixture Unknown", {});
+        client.groupAdmin()->rememberSettings("g-ur", QJsonObject{{"lockSendMsg", 1}});
+        client.selectConversation("g-ur", "Fixture Unknown", {});
+        QVERIFY(client.composerLockReason().isEmpty());
+        client.setDraft("g-ur", "fixture early draft");
+        QCOMPARE(client.draftFor("g-ur"), QString("fixture early draft"));
+        QSignalSpy composer(&client, &ZaloClient::composerStateChanged);
+        client.applyGroupInfoForTesting(QJsonObject{{"g-ur", QJsonObject{{"name", "Fixture Unknown"}, {"totalMember", 3},
+            {"creatorId", "u-ur-owner"}, {"setting", QJsonObject{{"lockSendMsg", 1}}}}}});
+        QVERIFY(composer.count() >= 1);
+        QVERIFY(!client.composerLockReason().isEmpty());
+        QVERIFY(client.draftFor("g-ur").isEmpty());
+    }
+
+    void testLateHistoryReplyLeavesTheOpenChatLoading() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QStringLiteral("/api/cm/getrecentv2")) ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setMyUidForTesting("u-lh-me");
+        client.setGroupForTesting("g-lh-a", "Fixture A", {});
+        client.setGroupForTesting("g-lh-b", "Fixture B", {});
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-lh-me")));
+        client.setLoggedInForTesting(true);
+        client.selectConversation("g-lh-a", "Fixture A", {});
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 5000);
+        client.selectConversation("g-lh-b", "Fixture B", {});
+        QVERIFY(client.isLoadingHistory());
+        api.answerHeld(TestSupport::jsonEnvelope(1));
+        QTRY_VERIFY_WITH_TIMEOUT(!client.historyRequestedForTesting("g-lh-a"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 5000);
+        QVERIFY(client.isLoadingHistory());
+        api.answerHeld(TestSupport::jsonEnvelope(1));
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 5000);
     }
 
     void testPhoneImportRefreshesOpenConversation() {

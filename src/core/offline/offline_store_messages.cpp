@@ -171,8 +171,7 @@ int ZaloOfflineStore::isMineMessage(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return -1;
     Db::Query& q = Db::cached(m_isMineMessageQuery, m_db, QStringLiteral("SELECT is_mine FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
-    if (!q.exec() || !q.next()) return -1;
-    return static_cast<int>(q.int64At(0)) != 0 ? 1 : 0;
+    return Db::firstRowOr(q, -1, [](const Db::Query& row) { return row.int64At(0) != 0 ? 1 : 0; });
 }
 
 QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const {
@@ -182,58 +181,33 @@ QString ZaloOfflineStore::resolveMessageIdByCliId(const QString& convId, const Q
         : Db::cached(m_idByConvAndCliIdQuery, m_db, QString::fromLatin1(kSqlIdByConvAndCliId));
     if (!convId.isEmpty()) q.bindValue(QStringLiteral(":c"), convId);
     q.bindValue(QStringLiteral(":cli"), cliMsgId);
-    if (!q.exec() || !q.next()) return {};
-    return q.textAt(0);
+    return Db::firstRowOr(q, QString(), [](const Db::Query& row) { return row.textAt(0); });
 }
 
 QString ZaloOfflineStore::messageText(const QString& msgId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return {};
     Db::Query& q = Db::cached(m_messageTextQuery, m_db, QStringLiteral("SELECT text FROM messages WHERE id = :id;"));
     q.bindValue(QStringLiteral(":id"), msgId);
-    if (!q.exec() || !q.next()) return {};
-    return q.textAt(0);
+    return Db::firstRowOr(q, QString(), [](const Db::Query& row) { return row.textAt(0); });
 }
 
 QHash<QString, QString> ZaloOfflineStore::savedMessageSenders(const QStringList& ids) const {
-    constexpr int kChunk = 500;
     QHash<QString, QString> out;
     if (!m_db.isOpen()) return out;
-    for (int i = 0; i < ids.size(); i += kChunk) {
-        const QStringList chunk = ids.mid(i, kChunk);
-        QStringList marks;
-        marks.reserve(chunk.size());
-        for (int j = 0; j < chunk.size(); ++j) marks << QStringLiteral("?");
-        Db::Query q(m_db);
-        q.prepare(QStringLiteral("SELECT id, sender_id FROM messages WHERE id IN (%1);").arg(marks.join(',')));
-        for (const QString& id : chunk) q.addBindValue(id);
-        if (q.exec()) {
-            while (q.next()) out.insert(q.textAt(0), q.textAt(1));
-        }
-    }
+    selectInChunks(m_db, QStringLiteral("SELECT id, sender_id FROM messages WHERE id IN ("), QStringLiteral(");"), ids,
+                   [&out](const Db::Query& row) { out.insert(row.textAt(0), row.textAt(1)); });
     return out;
 }
 
 ZaloOfflineStore::ServerCopyMap ZaloOfflineStore::serverCopiesFor(const QString& convId, const QStringList& cliIds) {
     ServerCopyMap out;
     if (!m_db.isOpen() || convId.isEmpty() || cliIds.isEmpty()) return out;
-    constexpr int kChunk = 500;
-    for (int start = 0; start < cliIds.size(); start += kChunk) {
-        const QStringList chunk = cliIds.mid(start, kChunk);
-        QStringList marks;
-        marks.reserve(chunk.size());
-        for (int i = 0; i < chunk.size(); ++i) marks.append(QStringLiteral("?"));
-        Db::Query q(m_db);
-        q.prepare(QStringLiteral("SELECT cli_msg_id, id, is_mine, sender_id FROM messages WHERE conv_id = ? AND cli_msg_id IN (%1) "
-                                 "AND cli_msg_id <> '' AND instr(id, '_') = 0;")
-                      .arg(marks.join(QLatin1Char(','))));
-        q.addBindValue(convId);
-        for (const QString& cli : chunk) q.addBindValue(cli);
-        if (!q.exec()) continue;
-        while (q.next()) {
-            out[q.textAt(0)].append(ServerCopyCandidate{q.textAt(1), static_cast<int>(q.int64At(2)) == 1,
-                                                                  q.textAt(3)});
-        }
-    }
+    selectInChunks(m_db, QStringLiteral("SELECT cli_msg_id, id, is_mine, sender_id FROM messages WHERE conv_id = ? AND cli_msg_id IN ("),
+                   QStringLiteral(") AND cli_msg_id <> '' AND instr(id, '_') = 0;"), cliIds,
+                   [&out](const Db::Query& row) {
+                       out[row.textAt(0)].append(ServerCopyCandidate{row.textAt(1), row.int64At(2) == 1, row.textAt(3)});
+                   },
+                   convId);
     return out;
 }
 
@@ -303,14 +277,13 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         }
     }
 
-    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids, rowid, text FROM messages WHERE id = ?1;"));
+    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids, text FROM messages WHERE id = ?1;"));
     bindNullableText(*m_messageExistsQuery, 1, item.id);
     const bool found = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
     Models::MessageItem stored;
     bool storedRecalled = false;
     QString storedSender;
     QString storedSeenUids;
-    qint64 storedRowid = -1;
     QString storedText;
     if (found) {
         stored.mediaUrl = m_messageExistsQuery->textAt(0);
@@ -319,8 +292,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         storedRecalled = m_messageExistsQuery->int64At(3) != 0;
         storedSender = m_messageExistsQuery->textAt(4);
         storedSeenUids = m_messageExistsQuery->textAt(5);
-        storedRowid = m_messageExistsQuery->int64At(6);
-        storedText = m_messageExistsQuery->textAt(7);
+        storedText = m_messageExistsQuery->textAt(6);
     }
     m_messageExistsQuery->finish();
     const bool replacePlaceholder = storedRecalled && !item.isRecalled && !storedSender.isEmpty()
@@ -413,14 +385,14 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     }
     if (existed) ++m_saveStats.updated;
     else ++m_saveStats.inserted;
-    const qint64 rowid = existed ? storedRowid : q.lastInsertId().toLongLong();
+    const qint64 newRowid = existed ? -1 : q.lastInsertId().toLongLong();
     if (recalled && (kept || (existed && encoded.isEmpty()))) scrubRecalled(item.id);
     if (recalled && !item.isRecalled) {
         Models::MessageItem scrubbed = item;
         scrubbed.isRecalled = true;
-        indexMessage(item.id, scrubbed, rowid);
+        indexMessage(item.id, scrubbed, newRowid);
     } else if (!existed || storedRecalled != recalled || storedText != item.text) {
-        indexMessage(item.id, item, rowid);
+        indexMessage(item.id, item, newRowid);
     }
     return true;
 }

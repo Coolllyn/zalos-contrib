@@ -58,9 +58,12 @@ void ZaloClient::backfillReceipts() {
         const bool isGroup = isGroupThread(convId);
         QStringList members;
         if (isGroup) {
-            const auto roster = m_groupRosters.constFind(convId);
-            if (roster == m_groupRosters.constEnd()) continue;
-            for (const QString& uid : roster->members) {
+            const QStringList roster = m_groupRosters.value(convId).members;
+            if (roster.isEmpty()) {
+                requestGroupRoster(convId);
+                continue;
+            }
+            for (const QString& uid : roster) {
                 if (!uid.isEmpty() && uid != m_myUid) members.append(uid);
             }
         }
@@ -117,14 +120,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
         if ((type == 2 || type == 4) && !ownActor) continue;
         changed = true;
         if (type == 2 || type == 4) {
-            m_messageModel->removeMessagesUpTo(thread, target);
-            deleteLocalHistoryAsync(thread, target, false, [](bool) {});
-            if (m_messageModel->threadSize(thread) == 0) {
-                if (thread == m_currentConvId) openWelcomeScreen();
-                m_conversationModel->removeConversation(thread);
-                m_cacheMerged.remove(thread);
-                deleteLocalHistoryAsync(thread, QString(), true, [](bool) {});
-            }
+            clearThreadUpTo(thread, target);
         } else {
             m_messageModel->removeMessage(thread, target);
             m_rawMessages.remove(target);
@@ -136,6 +132,21 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
         revalidateReplyTarget();
         m_reactionBoard->refreshUnread();
     }
+}
+
+void ZaloClient::clearThreadUpTo(const QString& threadId, const QString& lastMsgId) {
+    m_messageModel->removeMessagesUpTo(threadId, lastMsgId);
+    deleteLocalHistoryAsync(threadId, lastMsgId, false, [this, threadId, gen = m_logoutGen](bool ok) {
+        if (!ok || gen != m_logoutGen) return;
+        const auto& shown = m_messageModel->threadOf(threadId);
+        const bool keeps = std::any_of(shown.cbegin(), shown.cend(), [](const Models::MessageItem& item) {
+            return !item.id.startsWith(QLatin1String("sys-"));
+        });
+        if (keeps || (m_offlineStore && !m_offlineStore->dropEmptyConversation(threadId))) return;
+        forgetConversation(threadId);
+        m_cacheMerged.remove(threadId);
+        m_reactionBoard->refreshUnread();
+    });
 }
 
 void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data) {
@@ -349,7 +360,7 @@ QString ZaloClient::composerLockReasonFor(const QString& convId) const {
     if (!isGroupThread(convId)) return {};
     if (m_groupAdmin->settingsOf(convId).value("lockSendMsg").toVariant().toInt() != 1) return {};
     const auto roster = m_groupRosters.constFind(convId);
-    if (roster != m_groupRosters.cend() && (roster->creator == m_myUid || roster->admins.contains(m_myUid))) return {};
+    if (roster == m_groupRosters.cend() || roster->memberKeys.isEmpty() || roster->isManagedBy(m_myUid)) return {};
     return L("Nhóm không cho phép thành viên gửi tin nhắn", "Only admins can send messages in this group");
 }
 

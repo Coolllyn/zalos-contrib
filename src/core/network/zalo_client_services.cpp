@@ -152,7 +152,7 @@ void ZaloClient::wirePolls() {
     hooks.myUid = [this]() { return m_myUid; };
     hooks.managesGroup = [this](const QString& groupId) {
         const auto roster = m_groupRosters.constFind(groupId);
-        return roster != m_groupRosters.cend() && (roster->creator == m_myUid || roster->admins.contains(m_myUid));
+        return roster != m_groupRosters.cend() && roster->isManagedBy(m_myUid);
     };
     hooks.person = [this](const QString& uid) {
         return uid == m_myUid ? qMakePair(m_userName, m_userAvatar) : qMakePair(displayNameOf(uid), avatarOf(uid));

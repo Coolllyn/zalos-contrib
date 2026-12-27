@@ -53,13 +53,15 @@ bool endSavepoint(const Db::Database& db, const char* name, bool ok) {
 
 bool deleteMessagesChunked(const Db::Database& db, const QString& convId, const QString& lastMsgId) {
     const bool bounded = !lastMsgId.isEmpty();
+    const qint64 lastTs = bounded ? messageTsOn(db, lastMsgId, nullptr) : 0;
     if (bounded) {
         bool numeric = false;
         lastMsgId.toLongLong(&numeric);
         if (!numeric) return false;
     }
     const QString bound = bounded
-        ? QStringLiteral(" AND id NOT GLOB '*[^0-9]*' AND length(id) > 0 AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER)")
+        ? QStringLiteral(" AND ((id NOT GLOB '*[^0-9]*' AND length(id) > 0 AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER)) "
+                         "OR (instr(id, '_') > 0 AND ts <= :last_ts))")
         : QString();
     const QString selectSql = QStringLiteral("SELECT rowid, id FROM messages WHERE conv_id = :conv%1 LIMIT %2;")
                                   .arg(bound).arg(kDeleteChunkRows);
@@ -70,7 +72,10 @@ bool deleteMessagesChunked(const Db::Database& db, const QString& convId, const 
             Db::Query read(db);
             if (!read.prepare(selectSql)) return false;
             read.bindValue(QStringLiteral(":conv"), convId);
-            if (bounded) read.bindValue(QStringLiteral(":last"), lastMsgId);
+            if (bounded) {
+                read.bindValue(QStringLiteral(":last"), lastMsgId);
+                read.bindValue(QStringLiteral(":last_ts"), lastTs);
+            }
             if (!read.exec()) return false;
             while (read.next()) {
                 rowids.append(read.int64At(0));
@@ -81,9 +86,9 @@ bool deleteMessagesChunked(const Db::Database& db, const QString& convId, const 
         Db::Query savepoint(db);
         if (!savepoint.exec(QStringLiteral("SAVEPOINT offline_delete_chunk;"))) return false;
         bool ok = execInChunks(db, QStringLiteral("DELETE FROM reaction_events WHERE msg_id IN ("),
-                               QStringLiteral(");"), ids, QString(), kDeleteChunkRows)
+                               QStringLiteral(");"), ids)
                   && execInChunks(db, QStringLiteral("DELETE FROM unread_reactions WHERE conv_id = ? AND msg_id IN ("),
-                                  QStringLiteral(");"), ids, convId, kDeleteChunkRows);
+                                  QStringLiteral(");"), ids, convId);
         if (ok) {
             QStringList marks;
             marks.reserve(rowids.size());
@@ -132,6 +137,17 @@ bool ZaloOfflineStore::deleteMessagesUpToAt(const QString& dbPath, const QString
     bool ok = deleteMessagesChunked(conn.db(), convId, lastMsgId);
     if (wholeConversation) ok = deleteConversationRows(conn.db(), convId) && ok;
     return ok;
+}
+
+bool ZaloOfflineStore::dropEmptyConversation(const QString& convId) {
+    if (!m_db.isOpen() || convId.isEmpty()) return false;
+    BatchScope batch(this);
+    Db::Query left(m_db);
+    if (!left.prepare(QStringLiteral("SELECT 1 FROM messages WHERE conv_id = ?1 AND id NOT GLOB 'sys-*' LIMIT 1;"))) return false;
+    bindNullableText(left, 1, convId);
+    if (!left.exec() || left.next()) return false;
+    left.finish();
+    return deleteConversationRows(m_db, convId);
 }
 
 QVector<QPair<QString, QString>> ZaloOfflineStore::purgeExpired(qint64 now) {

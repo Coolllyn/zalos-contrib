@@ -377,6 +377,7 @@ void ZaloClient::logout(bool clearMedia) {
     emit restoringSessionChanged();
     if (old.m_isOfflineMode) emit offlineModeChanged();
     if (old.m_syncing) emit syncStateChanged();
+    if (old.m_loadingHistory) emit historyLoadingChanged();
     if (old.m_showSyncPrompt) emit syncPromptChanged();
     m_business->reset();
     m_ui->reset();
@@ -560,8 +561,7 @@ void ZaloClient::loadAccountData(bool silent) {
                 restoreDeletedGroupChat(id);
                 m_groupIds.insert(id);
                 const QString ver = it.value().toVariant().toString();
-                if (ver.isEmpty() || !m_groups.contains(id) || !m_groupRosters.contains(id)
-                    || m_groupVersions.value(id) != ver) {
+                if (ver.isEmpty() || !m_groups.contains(id) || m_groupVersions.value(id) != ver) {
                     changedIds << id;
                     if (!ver.isEmpty()) m_groupVersions.insert(id, ver);
                 }
@@ -688,6 +688,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         roster.creator = idOf(g.value("creatorId"));
         if (!roster.creator.isEmpty() && !roster.members.contains(roster.creator)) roster.members.prepend(roster.creator);
         if (!roster.members.isEmpty()) {
+            roster.indexMembers();
             m_groupRosters.insert(it.key(), roster);
             m_groupMembersCache.remove(it.key());
             emit groupMembersChanged(it.key());
@@ -701,14 +702,22 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
     rebuildContacts();
 }
 
+void ZaloClient::requestGroupRoster(const QString& groupId) {
+    if (!m_isLoggedIn || m_groupLookupInFlight.contains(groupId)) return;
+    m_groupLookupInFlight.insert(groupId);
+    loadGroupInfo({groupId});
+}
+
 void ZaloClient::updateGroupComposite(const QString& groupId) {
     if (!m_groups.value(groupId).avatar.isEmpty()) {
         m_conversationModel->setMemberAvatars(groupId, {});
         return;
     }
+    const QStringList roster = m_groupRosters.value(groupId).members;
+    if (roster.isEmpty()) return;
     QVariantList members;
     bool missing = false;
-    for (const QString& id : m_groupRosters.value(groupId).members) {
+    for (const QString& id : roster) {
         const bool isMe = !m_myUid.isEmpty() && id == m_myUid;
         const QString avatar = isMe ? m_userAvatar : m_users.value(id).avatar;
         const QString name = isMe ? m_userName : displayNameOf(id);
@@ -806,12 +815,12 @@ void ZaloClient::lookupCompositeMembers() {
 
 QVariantList ZaloClient::groupMembers(const QString& groupId) {
     if (groupId.isEmpty()) return {};
-    if (!m_groupRosters.contains(groupId)) {
-        if (m_isLoggedIn) loadGroupInfo({groupId});
+    const GroupRoster roster = m_groupRosters.value(groupId);
+    if (roster.members.isEmpty()) {
+        requestGroupRoster(groupId);
         return {};
     }
     if (const QVariantList* cached = m_groupMembersCache.object(groupId)) return *cached;
-    const GroupRoster& roster = m_groupRosters[groupId];
     QVariantList owner, admins, members;
     bool missing = false;
     for (const QString& id : roster.members) {
@@ -838,7 +847,7 @@ QString ZaloClient::myGroupRole(const QString& groupId) const {
     if (it == m_groupRosters.cend() || m_myUid.isEmpty()) return {};
     if (it->creator == m_myUid) return QStringLiteral("owner");
     if (it->admins.contains(m_myUid)) return QStringLiteral("admin");
-    return it->members.contains(m_myUid) ? QStringLiteral("member") : QString();
+    return it->hasMember(m_myUid) ? QStringLiteral("member") : QString();
 }
 
 void ZaloClient::resolveGroupMembers(const QString& groupId) {
@@ -889,7 +898,7 @@ QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
         const Profile p = m_groups.value(id);
         if (p.name.isEmpty()) continue;
         const auto roster = m_groupRosters.constFind(id);
-        const bool isMember = roster != m_groupRosters.cend() && roster->members.contains(userId);
+        const bool isMember = roster != m_groupRosters.cend() && roster->hasMember(userId);
         rows.append(Row{collator.sortKey(p.name), QVariantMap{{"id", id}, {"name", p.name}, {"avatar", p.avatar}, {"memberCount", p.memberCount}, {"isMember", isMember}}});
     }
     std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.key < b.key; });

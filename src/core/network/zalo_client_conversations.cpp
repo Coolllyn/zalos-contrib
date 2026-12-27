@@ -236,14 +236,7 @@ void ZaloClient::deleteConversation(const QString& id) {
             if (partial) {
                 if (staged) m_conversationModel->upsertConversation(*staged);
             } else {
-                if (id == m_currentConvId) openWelcomeScreen();
-                m_messageModel->clearThread(id);
-                m_conversationModel->removeConversation(id);
-                m_historyLoaded.remove(id);
-                m_historyExhausted.remove(id);
-                m_cloudPageState.remove(id);
-                m_readState->forgetMark(id);
-                if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
+                forgetConversation(id);
             }
             deleteLocalHistoryAsync(id, lastId, !partial, [this, id, undoFlow](bool localOk) {
                 m_removal->finishDelete(id);
@@ -257,7 +250,7 @@ void ZaloClient::deleteConversation(const QString& id) {
         });
 }
 
-void ZaloClient::purgeConversation(const QString& id, std::function<void(bool)> done) {
+void ZaloClient::forgetConversation(const QString& id) {
     if (id == m_currentConvId) openWelcomeScreen();
     m_messageModel->clearThread(id);
     m_conversationModel->removeConversation(id);
@@ -265,13 +258,17 @@ void ZaloClient::purgeConversation(const QString& id, std::function<void(bool)> 
     m_historyExhausted.remove(id);
     m_cloudPageState.remove(id);
     m_readState->forgetMark(id);
+    if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
+}
+
+void ZaloClient::purgeConversation(const QString& id, std::function<void(bool)> done) {
+    forgetConversation(id);
     m_groupIds.remove(id);
     m_groups.remove(id);
     m_groupVersions.remove(id);
     m_groupRosters.remove(id);
     m_groupMembersCache.remove(id);
     deleteLocalHistoryAsync(id, QString(), true, std::move(done));
-    if (m_mediaArchive) m_mediaArchive->removeForConversation(id);
     rebuildContacts();
 }
 

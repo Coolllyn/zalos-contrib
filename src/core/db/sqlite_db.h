@@ -136,6 +136,14 @@ inline Query& cached(std::unique_ptr<Query>& slot, const Database& db, QStringVi
     return *slot;
 }
 
+template <typename Value, typename Read>
+Value firstRowOr(Query& query, Value fallback, Read read)
+{
+    if (query.exec() && query.next()) fallback = read(query);
+    query.finish();
+    return fallback;
+}
+
 QString sqliteVersion();
 bool hasFts5();
 

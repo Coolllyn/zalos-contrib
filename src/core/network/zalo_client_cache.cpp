@@ -633,13 +633,10 @@ void ZaloClient::trimMemoryForBackground() {
         evictColdThreads(m_currentConvId.isEmpty() ? 0 : 1);
     }
     m_groupMembersCache.clear();
-    if (m_currentConvId.isEmpty()) {
-        m_groupRosters.clear();
-    } else {
-        for (auto it = m_groupRosters.begin(); it != m_groupRosters.end();) {
-            if (it.key() != m_currentConvId) it = m_groupRosters.erase(it);
-            else ++it;
-        }
+    const bool compositesPending = m_compositeLookupInFlight || !m_compositeLookups.isEmpty();
+    for (auto it = m_groupRosters.begin(); it != m_groupRosters.end(); ++it) {
+        if (it.key() == m_currentConvId || (compositesPending && m_groups.value(it.key()).avatar.isEmpty())) continue;
+        it->members = QStringList();
     }
     m_suggestions->trimMemory();
     m_sharedMedia->clear();

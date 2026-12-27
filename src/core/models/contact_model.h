@@ -82,7 +82,7 @@ signals:
 
 private:
     bool sameContacts(const QVector<ContactItem>& items) const;
-    QVector<ContactItem> sortedByName(const QVector<ContactItem>& items);
+    QVector<ContactItem> sortedByName(const QVector<ContactItem>& items) const;
     void reindex();
     void reindexFilteredRows(int first, int last);
     void resetFiltered(QVector<int>&& value);

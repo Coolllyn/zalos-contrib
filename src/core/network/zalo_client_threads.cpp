@@ -363,13 +363,13 @@ void ZaloClient::saveComposerDraft(const QString& convId, const QString& text) {
 }
 
 QVariantList ZaloClient::currentMembersOnly(const QString& convId, const QVariantList& mentions) const {
-    const QStringList members = m_groupRosters.value(convId).members;
+    const GroupRoster roster = m_groupRosters.value(convId);
     const int total = m_groups.value(convId).memberCount;
-    if (mentions.isEmpty() || total <= 0 || members.size() < total) return mentions;
+    if (mentions.isEmpty() || total <= 0 || roster.memberKeys.size() < total) return mentions;
     QVariantList out;
     for (const QVariant& v : mentions) {
         const QString uid = v.toMap().value(QStringLiteral("uid")).toString();
-        if (uid == QLatin1String("-1") || members.contains(uid)) out.append(v);
+        if (uid == QLatin1String("-1") || roster.hasMember(uid)) out.append(v);
     }
     return out;
 }

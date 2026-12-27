@@ -1342,6 +1342,18 @@ private slots:
         }
     }
 
+    void testConversationsReplacedInsideABatchAreShown() {
+        ConversationModel model;
+        ConversationItem item;
+        item.id = QStringLiteral("u-batch");
+        item.name = QStringLiteral("Fixture Batch");
+        model.beginBatch();
+        model.setConversations({item});
+        QCOMPARE(model.rowCount(), 0);
+        model.endBatch();
+        QCOMPARE(model.rowCount(), 1);
+    }
+
     void testRemoveMessagesUpToRemovesPrefixWithoutReset() {
         MessageModel model;
         model.loadConversation("t");

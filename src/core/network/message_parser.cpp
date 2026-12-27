@@ -23,28 +23,6 @@ using namespace Detail;
 
 namespace {
 
-qint64 jsonInt64(const QJsonValue& v, qint64 fallback = 0) {
-    if (v.isDouble()) return v.toInteger(fallback);
-    if (v.isString()) {
-        bool ok = false;
-        const qint64 n = v.toString().toLongLong(&ok);
-        return ok ? n : fallback;
-    }
-    if (v.isBool()) return v.toBool() ? 1 : 0;
-    return fallback;
-}
-
-int parseJsonInt(const QJsonValue& v, int fallback = 0) {
-    return static_cast<int>(jsonInt64(v, fallback));
-}
-
-QString jsonStr(const QJsonValue& v) {
-    if (v.isString()) return v.toString();
-    if (v.isDouble()) return jsonIdText(v);
-    if (v.isBool()) return v.toBool() ? QStringLiteral("true") : QStringLiteral("false");
-    return {};
-}
-
 QString formatHourMinute(qint64 epochMs) {
     if (epochMs < kMinPlausibleEpochMs) return {};
     const time_t secs = static_cast<time_t>(epochMs / 1000);
@@ -348,9 +326,9 @@ void MessageParser::parseQuote() {
 }
 
 void MessageParser::parseUrgency() {
-    int urgency = parseJsonInt(msg.value("urgency"));
-    if (urgency == 0) urgency = parseJsonInt(parseNestedJsonObject(msg.value("metaData")).value("urgency"));
-    if (urgency == 0) urgency = parseJsonInt(propertyExt.value("urgency"));
+    int urgency = jsonInt32(msg.value("urgency"));
+    if (urgency == 0) urgency = jsonInt32(parseNestedJsonObject(msg.value("metaData")).value("urgency"));
+    if (urgency == 0) urgency = jsonInt32(propertyExt.value("urgency"));
     if (urgency == 1 || urgency == 2) item.extra.insert(QStringLiteral("urgency"), urgency);
 }
 
@@ -430,8 +408,8 @@ bool MessageParser::applyStyles(const QJsonObject& props) {
     QVariantList styles;
     for (const QJsonValue& v : rawStyles) {
         const QJsonObject o = v.toObject();
-        const int start = o.contains(QLatin1String("start")) ? parseJsonInt(o.value(QLatin1String("start")), -1) : -1;
-        const int len = parseJsonInt(o.value(QLatin1String("len")));
+        const int start = o.contains(QLatin1String("start")) ? jsonInt32(o.value(QLatin1String("start")), -1) : -1;
+        const int len = jsonInt32(o.value(QLatin1String("len")));
         if (start < 0 || len <= 0 || start + len > item.text.size()) continue;
         styles.append(QVariantMap{{"start", start}, {"len", len}, {"st", o.value(QLatin1String("st")).toString()}});
     }
@@ -730,7 +708,7 @@ bool MessageParser::handleWebContent() {
     if (localized.isEmpty()) localized = customMsg.value("vi").toString();
     w.localized = localizedServerNotice(fillHighlights(localized, w.custom.value("highLightsV2").toArray()), english);
     w.templateId = objParams.value("item").toObject().value("zinstantdata_id").toString();
-    w.webType = parseJsonInt(objParams.value("type"));
+    w.webType = jsonInt32(objParams.value("type"));
     const QJsonObject mainBody = mainContentOf();
     w.mainTitle = firstStringOf(mainBody, {"title"});
     w.mainDesc = firstStringOf(mainBody, {"description"});

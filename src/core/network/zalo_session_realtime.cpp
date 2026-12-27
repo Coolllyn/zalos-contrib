@@ -25,28 +25,6 @@ constexpr int kWsAuthCooldownFirstMs = 30000;
 constexpr int kWsAuthCooldownMaxMs = 300000;
 constexpr int kWsReconnectMaxShift = 3;
 constexpr int kWsAuthCooldownMaxShift = 4;
-
-qint64 jsonInt64(const QJsonValue& v, qint64 fallback = 0) {
-    if (v.isDouble()) return v.toInteger(fallback);
-    if (v.isString()) {
-        bool ok = false;
-        const qint64 n = v.toString().toLongLong(&ok);
-        return ok ? n : fallback;
-    }
-    if (v.isBool()) return v.toBool() ? 1 : 0;
-    return fallback;
-}
-
-int jsonInt(const QJsonValue& v, int fallback = 0) {
-    return static_cast<int>(jsonInt64(v, fallback));
-}
-
-QString jsonStr(const QJsonValue& v) {
-    if (v.isString()) return v.toString();
-    if (v.isDouble()) return jsonIdText(v);
-    if (v.isBool()) return v.toBool() ? QStringLiteral("true") : QStringLiteral("false");
-    return {};
-}
 }
 
 bool ZaloSession::isWsAuthRefusalCode(int code) {
@@ -466,8 +444,8 @@ bool ZaloSession::inAppLinkReplyOf(const QJsonObject& body, QString* reqId, int*
     if (id.isEmpty()) return false;
     const QJsonValue nested = inner.value(QStringLiteral("data"));
     const QJsonObject result = nested.isObject() ? nested.toObject() : inner;
-    int code = jsonInt(result.value(QStringLiteral("err")));
-    if (code == 0) code = jsonInt(body.value(QStringLiteral("error_code")));
+    int code = jsonInt32(result.value(QStringLiteral("err")));
+    if (code == 0) code = jsonInt32(body.value(QStringLiteral("error_code")));
     if (reqId) *reqId = id;
     if (err) *err = code;
     if (url) *url = code == 0 ? result.value(QStringLiteral("domain")).toString() : QString();
@@ -475,7 +453,7 @@ bool ZaloSession::inAppLinkReplyOf(const QJsonObject& body, QString* reqId, int*
 }
 
 int ZaloSession::inAppLinkTimeoutMs() const {
-    const int configured = jsonInt(m_serverSettings.value(QStringLiteral("features")).toObject()
+    const int configured = jsonInt32(m_serverSettings.value(QStringLiteral("features")).toObject()
                                        .value(QStringLiteral("inapp_payment")).toObject()
                                        .value(QStringLiteral("action_timeout")));
     return configured >= 1000 ? qMin(configured, 30000) : 2000;

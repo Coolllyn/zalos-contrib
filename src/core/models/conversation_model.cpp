@@ -442,10 +442,6 @@ void ConversationModel::setConversations(const QVector<ConversationItem>& items)
         stampFolded(item);
     }
     reindex();
-    if (m_batchDepth > 0) {
-        m_resetPending = true;
-        return;
-    }
     m_resetPending = true;
     applyFilter();
     emitUnreadChanged();
@@ -752,19 +748,10 @@ void ConversationModel::applyLabels(const QHash<QString, QVariantMap>& labels) {
             changedAll[i] = true;
         }
     }
-    int runStart = -1;
     const QList<int> roles{TagRole, TagColorRole, LabelIdRole};
-    for (int row = 0; row < m_filteredIndices.size(); ++row) {
-        if (changedAll[m_filteredIndices[row]]) {
-            if (runStart < 0) runStart = row;
-        } else if (runStart >= 0) {
-            emit dataChanged(index(runStart), index(row - 1), roles);
-            runStart = -1;
-        }
-    }
-    if (runStart >= 0) {
-        emit dataChanged(index(runStart), index(m_filteredIndices.size() - 1), roles);
-    }
+    forEachMarkedRun(
+        m_filteredIndices.size(), [&](int row) { return changedAll.at(m_filteredIndices.at(row)); },
+        [&](int first, int last) { emit dataChanged(index(first), index(last), roles); });
     if (m_labelFilter > 0) applyFilter();
 }
 
@@ -778,19 +765,10 @@ void ConversationModel::setOnlineIds(const QSet<QString>& ids) {
             changedAll[i] = true;
         }
     }
-    int runStart = -1;
     const QList<int> roles{IsOnlineRole};
-    for (int row = 0; row < m_filteredIndices.size(); ++row) {
-        if (changedAll[m_filteredIndices[row]]) {
-            if (runStart < 0) runStart = row;
-        } else if (runStart >= 0) {
-            emit dataChanged(index(runStart), index(row - 1), roles);
-            runStart = -1;
-        }
-    }
-    if (runStart >= 0) {
-        emit dataChanged(index(runStart), index(m_filteredIndices.size() - 1), roles);
-    }
+    forEachMarkedRun(
+        m_filteredIndices.size(), [&](int row) { return changedAll.at(m_filteredIndices.at(row)); },
+        [&](int first, int last) { emit dataChanged(index(first), index(last), roles); });
 }
 
 void ConversationModel::setOnline(const QString& convId, bool online) {
