@@ -35,10 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lower Idle & Minimized Memory Use:** the voice message player releases its audio backend shortly after playback finishes, and hiding or minimizing Zalos trims cached boards, polls, translations, GIF results, reactions, business tool lists, and screen-share previews.
 - **Faster Saves, Backups & Lookups:** saving unchanged messages skips extra search indexing, merging Zalo PC backups avoids duplicate lookups, auto-saved media lookups reuse a background database reader, font listing avoids repeated scans, and file uploads no longer hold sent chunks in memory while waiting for confirmation.
 - **Lighter Shared Media, Calls and Popups:** shared media and My Documents no longer copy every row into a general-purpose table, pictures uploaded to the graphics card are released once nothing shows them, and popups are all built the same way, only when opened.
-- **Smaller Bundle & Lazy System Kerberos Loading:** unused QtQuick Shapes files are no longer bundled in the AppImage, and the system Kerberos library is now loaded only when a Kerberos proxy is actually used (reducing startup memory by ~3.6 MiB on Ubuntu and avoiding OpenSSL 4 loading on Fedora).
-- **Smaller Release Binary (`--icf=all`):** release builds linked with `mold` now fold identical generated QML/template functions, shrinking the `zalos` binary by 2.2 MB and the AppImage by ~0.8 MB.
-- **Removed `Qt6::QuickTemplates2`:** replaced `QtQuick.Templates` controls with lean native `ZOverlay`/`ZPopupBase`/`ZScroll` primitives and Z-kit QML controls, cutting bundled Qt and AppImage size and reducing startup memory.
-- **Removed `Qt6::Multimedia`:** replaced Qt Multimedia with single-header `miniaudio` (audio playback/capture/device listing), lazy `dlopen` slim FFmpeg 9.1 (voice/video decode and AAC voice recording, zero hard `DT_NEEDED`), and native Linux V4L2 camera capture — shrinking the AppImage by ~1.3 MB (to 38.3 MiB / 39M) with zero `QtMultimedia` plugins or `libpulse`/`libva` hard dependencies.
+- **Smaller AppImage & Lower Startup Memory:** dropped unused bundled Qt files and loaded system Kerberos only when a Kerberos proxy is actually used.
+- **Smaller Release Binary:** release builds now merge identical generated code to reduce package size.
+- **Lighter Controls:** replaced `QtQuick.Templates` with Zalos's own lightweight controls and overlays for a smaller bundle and lower startup memory.
+- **Simpler Audio, Video & Camera:** replaced `Qt6::Multimedia` with built-in lightweight audio, on-demand video/voice playback and recording, and direct Linux camera support, trimming bundle size and runtime dependencies.
 
 ### Fixed
 
