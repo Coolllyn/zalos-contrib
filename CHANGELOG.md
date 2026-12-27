@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.8.0] - 2026-12-27
+## [1.8.0] - 2026-12-28
 
 ### Added
 
@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Cleaner Internal Layout:** oversized source files across messages, themes, tray, pictures, backups, and calling were split into smaller, focused files without changing how Zalos looks or works.
 - **Unified Screenshot Preview:** capturing the Zalos window or chat area now opens directly in the photo and video viewer instead of a separate popup, keeping blur, crop, styled frame, drawing tools, color swatches, zoom, copy, save, add to composer, and send in one simpler interface.
 - **Flat Conversation Info Panel:** replaced horizontal divider lines in the conversation info panel with grouped flat tonal cards for disappearing messages and reminders, group members, and shared media/files/links.
+- **Cross-Platform Layer Separation:** isolated Linux desktop, keyring, camera, screen-share, and call-audio integrations behind platform interfaces with a clean non-Linux stub backend to simplify porting Zalos to macOS, Windows, and Android.
 
 ### Optimized
 

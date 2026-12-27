@@ -50,6 +50,8 @@ can find the right place for a change. Build and test steps are in [CONTRIBUTING
   and in the documentation.
 - **Containerised builds.** Builds and tests run inside Docker or Podman containers, so results do not depend on the
   host distribution.
+- **Portability.** Linux-specific integrations live under `src/core/platform/linux/` and `src/core/call/linux/`,
+  paired with minimal `stub/` backends (`-DZALOS_PLATFORM_BACKEND=stub`). See [PORTING.md](PORTING.md).
 
 ## Release flow
 
