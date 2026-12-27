@@ -73,6 +73,29 @@ Rectangle {
         }
     }
 
+    component InfoCard: Rectangle {
+        id: card
+        default property alias content: cardColumn.data
+        property alias contentSpacing: cardColumn.spacing
+
+        Layout.fillWidth: true
+        Layout.leftMargin: Theme.dp(10)
+        Layout.rightMargin: Theme.dp(10)
+        implicitHeight: cardColumn.implicitHeight + Theme.dp(12)
+        radius: Theme.radiusMedium
+        color: ThemeManager.cardBackgroundColor
+
+        ColumnLayout {
+            id: cardColumn
+            anchors.left: card.left
+            anchors.right: card.right
+            anchors.verticalCenter: card.verticalCenter
+            anchors.leftMargin: Theme.dp(6)
+            anchors.rightMargin: Theme.dp(6)
+            spacing: Theme.dp(4)
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -89,7 +112,7 @@ Rectangle {
 
             ColumnLayout {
                 width: bodyScroll.width
-                spacing: Theme.dp(16)
+                spacing: Theme.dp(10)
 
                 RowLayout {
                     visible: root.compactWindow
@@ -239,6 +262,7 @@ Rectangle {
                     objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: Theme.dp(8)
+                    Layout.bottomMargin: Theme.dp(4)
                     columns: infoView.actionColumns
                     rowSpacing: Theme.dp(8)
                     columnSpacing: Theme.dp(6)
@@ -353,114 +377,99 @@ Rectangle {
                     }
                 }
 
-                ZDivider {
-                    visible: infoView.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                }
+                InfoCard {
+                    visible: infoView.hasConversation
+                    contentSpacing: Theme.dp(6)
 
-                RowLayout {
-                    objectName: "autoDeleteSection"
-                    visible: infoView.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(16)
-                    Layout.rightMargin: Theme.dp(16)
-                    spacing: Theme.dp(8)
-
-                    ZIcon { name: "timer"; size: 16; color: Theme.zaloBlue }
-                    ZText {
+                    RowLayout {
+                        objectName: "autoDeleteSection"
+                        visible: infoView.hasConversation && !ZaloClient.currentConversationIsCloud && !ZaloClient.currentConversationIsOfficial
                         Layout.fillWidth: true
-                        text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.Wrap
-                        Layout.minimumWidth: Theme.dp(90)
-                    }
-                    ZComboBox {
-                        objectName: "ttlCombo"
-                        chromeMinimumWidth: Theme.dp(72)
-                        model: root.ttlLabels
-                        currentIndex: infoView.ttlIndex
-                        onActivated: function(idx: int): void { infoView.setTtlIndex(idx); }
-                    }
-                }
+                        Layout.leftMargin: Theme.dp(4)
+                        Layout.rightMargin: Theme.dp(4)
+                        Layout.topMargin: Theme.dp(2)
+                        Layout.bottomMargin: Theme.dp(2)
+                        spacing: Theme.dp(8)
 
-                ZDivider {
-                    visible: infoView.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                }
-
-                ColumnLayout {
-                    visible: infoView.hasConversation
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(12)
-                    Layout.rightMargin: Theme.dp(12)
-                    spacing: Theme.dp(6)
-
-                    InfoSectionHeader {
-                        objectName: "infoSectionReminders"
-                        iconName: "reminder"
-                        title: I18n.t("Nhắc hẹn", "Reminders")
-                        count: ZaloClient.reminderBoard.items.length
-                        showAdd: true
-                        addTip: I18n.t("Thêm nhắc hẹn", "Add reminder")
-                        onActivated: infoView.detailSection = "reminders"
-                        onAddRequested: popups.openReminderEditor("", "", "", 0, 0)
-                    }
-
-                    Repeater {
-                        model: VariantRowModel { rows: TextUtils.sliceList(ZaloClient.reminderBoard.items, 0, 3) }
-                        delegate: InfoReminderRow {
-                            id: remRow
-                            required property string title
-                            required property real startTime
-                            required property string id
+                        ZIcon { name: "timer"; size: 16; color: Theme.zaloBlue }
+                        ZText {
                             Layout.fillWidth: true
-                            reminderId: remRow.id
-                            reminderTitle: remRow.title
-                            reminderTime: remRow.startTime
-                            showTip: true
-                            onRemoveRequested: popups.confirmRemoveReminder(remRow.id)
+                            text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                            Layout.minimumWidth: Theme.dp(90)
+                        }
+                        ZComboBox {
+                            objectName: "ttlCombo"
+                            chromeMinimumWidth: Theme.dp(72)
+                            model: root.ttlLabels
+                            currentIndex: infoView.ttlIndex
+                            onActivated: function(idx: int): void { infoView.setTtlIndex(idx); }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: infoView.hasConversation
+                        Layout.fillWidth: true
+                        spacing: Theme.dp(4)
+
+                        InfoSectionHeader {
+                            objectName: "infoSectionReminders"
+                            iconName: "reminder"
+                            title: I18n.t("Nhắc hẹn", "Reminders")
+                            count: ZaloClient.reminderBoard.items.length
+                            showAdd: true
+                            addTip: I18n.t("Thêm nhắc hẹn", "Add reminder")
+                            onActivated: infoView.detailSection = "reminders"
+                            onAddRequested: popups.openReminderEditor("", "", "", 0, 0)
+                        }
+
+                        Repeater {
+                            model: VariantRowModel { rows: TextUtils.sliceList(ZaloClient.reminderBoard.items, 0, 3) }
+                            delegate: InfoReminderRow {
+                                id: remRow
+                                required property string title
+                                required property real startTime
+                                required property string id
+                                Layout.fillWidth: true
+                                reminderId: remRow.id
+                                reminderTitle: remRow.title
+                                reminderTime: remRow.startTime
+                                showTip: true
+                                onRemoveRequested: popups.confirmRemoveReminder(remRow.id)
+                            }
                         }
                     }
                 }
 
-                ZDivider {
+                InfoCard {
                     visible: ZaloClient.currentConversationIsGroup && infoView.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
-                }
 
-                InfoMembersSection {
-                    visible: ZaloClient.currentConversationIsGroup && infoView.hasConversation
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.dp(12)
-                    Layout.rightMargin: Theme.dp(12)
-                    memberPreview: infoView.memberPreview
-                    membersCount: infoView.membersCount
-                    myRole: infoView.myRole
-                    menuOpenFor: popups.openMemberMenuFor
-                    onDetailRequested: infoView.detailSection = "members"
-                    onMemberMenuRequested: function(anchor: Item, id: string, name: string, role: string): void {
-                        popups.openMemberMenu(anchor, id, name, role);
+                    InfoMembersSection {
+                        Layout.fillWidth: true
+                        memberPreview: infoView.memberPreview
+                        membersCount: infoView.membersCount
+                        myRole: infoView.myRole
+                        menuOpenFor: popups.openMemberMenuFor
+                        onDetailRequested: infoView.detailSection = "members"
+                        onMemberMenuRequested: function(anchor: Item, id: string, name: string, role: string): void {
+                            popups.openMemberMenu(anchor, id, name, role);
+                        }
                     }
                 }
 
-                ZDivider {
+                InfoCard {
                     visible: infoView.hasConversation
-                    Layout.leftMargin: Theme.dp(8)
-                    Layout.rightMargin: Theme.dp(8)
+
+                    InfoSharedPreviews {
+                        Layout.fillWidth: true
+                        info: infoView
+                        onSectionRequested: function(section: string): void { infoView.detailSection = section; }
+                        onOpenViewerRequested: function(msgId: string): void { infoView.openViewer(msgId); }
+                    }
                 }
 
-                InfoSharedPreviews {
-                    visible: infoView.hasConversation
-                    Layout.fillWidth: true
-                    info: infoView
-                    onSectionRequested: function(section: string): void { infoView.detailSection = section; }
-                    onOpenViewerRequested: function(msgId: string): void { infoView.openViewer(msgId); }
-                }
-
-                Item { Layout.preferredHeight: 12 }
+                Item { Layout.preferredHeight: Theme.dp(12) }
             }
         }
 

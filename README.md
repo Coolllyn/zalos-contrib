@@ -32,7 +32,7 @@
 with a lean, purpose-built architecture:
 
 - **Self-contained & lightweight:** Compact packages (`~27 MB` `.deb` / `.rpm`, `~32 MB` `.pkg.tar.zst`, `~37 MB` `AppImage`) bundling their own Qt 6.12.1 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
-- **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled Twemoji fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 9.1 LGPL playback (H.264/AAC/MP3).
+- **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DZALOS_QML_AOT=ON`), full color emojis (bundled Twemoji fallback) & smooth rounded image shaping, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 9.1 LGPL playback (H.264/AAC/MP3).
 - **Linux native:** Wayland & X11 support with system theme synchronization (light/dark), native desktop notifications, and Fcitx5 / IBus Vietnamese input.
 
 ### ⚡ Performance & Resource Benchmark
@@ -49,7 +49,7 @@ with a lean, purpose-built architecture:
 
 ## ✨ Features
 
-- **High performance & QML AOT** — sub-second startup (<0.5s), 60 FPS QML AOT-compiled UI on bundled Qt 6.12.1, built-in `MultiEffect` + color emoji fallback, and minimal RAM usage (~40–65 MB).
+- **High performance & QML AOT** — sub-second startup (<0.5s), 60 FPS QML AOT-compiled UI on bundled Qt 6.12.1, built-in color emoji fallback, and minimal RAM usage (~40–65 MB).
 - **Wayland & X11** — runs on both, with native window controls on GNOME and KDE. Rendering uses software by default for stability; GPU acceleration can be turned on in Settings (with a choice of OpenGL or Vulkan; when Vulkan cannot be used, Settings tells you why) and falls back to software automatically if the graphics driver fails.
 - **Automatic light/dark theme, accent colour, interface scale & font choice** — follows your system colour scheme in real time across GNOME and KDE (every button type, including disabled ones, takes the system palette with guaranteed contrast); lets you pick any accent colour; scales the interface smoothly from `80%` to `150%` in `5%` steps; and uses the built-in Noto Sans by default, or the desktop font or any installed font that displays Vietnamese.
 - **Messaging** — one-to-one and group chats, animated Stickers & GIFs, emoji, 54 Zalo reactions, rich formatting (with indent), replies,
@@ -206,7 +206,8 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 ## 🧩 Third-party
 
 * Qt 6.12.1 LTS ([LGPLv3](https://www.gnu.org/licenses/lgpl-3.0.html)): bundled in the AppImage, `.deb`, `.rpm` and `.pkg.tar.zst`; source at https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ (see [Qt and FFmpeg: replace the libraries](#qt-and-ffmpeg-replace-the-libraries))
-* FFmpeg 9.1, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): media playback, bundled with Qt Multimedia; source at https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+* FFmpeg 9.1, slim LGPL build ([LGPL](https://ffmpeg.org/legal.html)): loaded lazily at runtime for voice/video decoding and AAC voice recording; source at https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+* miniaudio 0.11.26 ([MIT-0 / Public Domain](https://github.com/mackron/miniaudio/blob/master/LICENSE)): header-only audio playback and capture (`third_party/miniaudio/`)
 * OpenSSL 3 ([Apache License 2.0](https://www.openssl.org/source/license.html)): system library, loaded at runtime
 * zlib ([zlib License](https://zlib.net/zlib_license.html)): system library
 * libcurl ([curl License](https://curl.se/docs/copyright.html)): downloads pictures, files and link previews; system library, loaded at runtime (the Snap ships it)
@@ -221,12 +222,11 @@ The AppImage is written to `dist/`. The `.deb`, `.rpm`, `.pkg.tar.zst`, Snap and
 * KDE kimageformats 6.33.0, JPEG XL plugin `kimg_jxl` ([BSD 2-Clause](https://invent.kde.org/frameworks/kimageformats)): built against Qt 6.12.1, loaded by Qt's image reader; the only JPEG XL library file in the AppImage, `.deb`, `.rpm` and `.pkg.tar.zst`
 * libjxl dependencies: Highway ([Apache 2.0](https://github.com/google/highway/blob/master/LICENSE)), Brotli ([MIT](https://github.com/google/brotli/blob/master/LICENSE)), skcms ([BSD 3-Clause](https://github.com/google/skcms/blob/master/LICENSE)); Highway 1.4.0, Brotli 1.2.1 and skcms are built into the plugin
 * OpenH264 ([BSD 2-Clause](https://github.com/cisco/openh264/blob/master/LICENSE)): video calls; not bundled in the `.deb`, `.rpm`, `.pkg.tar.zst` or AppImage (the system copy is used), while the Snap ships `libopenh264-8`
-* libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded at runtime
+* libpulse ([LGPL 2.1 or later](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/master/LICENSE)): audio I/O, loaded dynamically at runtime via `miniaudio` (with ALSA fallback) and the call engine
 * Noto Sans ([SIL Open Font License 1.1](https://openfontlicense.org/)): interface font, `assets/fonts/`
 * Twemoji ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): emoji art of the colour emoji fallback `assets/fonts/TwemojiMozilla.ttf` (Twemoji 17.0.3 from jdecked/twemoji, COLR v0 built with Mozilla's twemoji-colr tooling)
 * ICU 73 (`libicu*.so.73`, shipped by Qt 6.12.1): [Unicode-3.0 / ICU license](https://www.unicode.org/license.txt)
-* libva 2.20 and libva-drm (MIT): used by Qt Multimedia, bundled; libdrm is required from the system
-* libxcb, xcb-util and libXext modules (MIT), GLib gthread (LGPL-2.1 or later): bundled with Qt; `x86_64` packages ship the full GLib 2.90.3
+* libxcb, xcb-util and libXext modules (MIT): bundled with Qt; `x86_64` packages ship GLib 2.90.3 (`libglib-2.0`, `libgthread-2.0`, LGPL-2.1 or later)
 * All third-party components, their versions and full license texts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The license texts are installed in `/usr/share/licenses/zalos/`.
 
 ### Qt and FFmpeg: replace the libraries

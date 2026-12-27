@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tidier Inside:** opening links and suggesting stickers or contact cards while you type now live in their own parts of the code, and all keyboard shortcuts share one definition.
 - **Cleaner Internal Layout:** oversized source files across messages, themes, tray, pictures, backups, and calling were split into smaller, focused files without changing how Zalos looks or works.
 - **Unified Screenshot Preview:** capturing the Zalos window or chat area now opens directly in the photo and video viewer instead of a separate popup, keeping blur, crop, styled frame, drawing tools, color swatches, zoom, copy, save, add to composer, and send in one simpler interface.
+- **Flat Conversation Info Panel:** replaced horizontal divider lines in the conversation info panel with grouped flat tonal cards for disappearing messages and reminders, group members, and shared media/files/links.
 
 ### Optimized
 

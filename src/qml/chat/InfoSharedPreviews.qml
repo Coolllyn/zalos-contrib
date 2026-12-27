@@ -8,12 +8,10 @@ ColumnLayout {
     required property ConversationInfoView info
     signal sectionRequested(string section)
     signal openViewerRequested(string msgId)
-    spacing: 8
+    spacing: Theme.dp(4)
 
     InfoSectionHeader {
         objectName: "infoSectionMedia"
-        Layout.leftMargin: Theme.dp(12)
-        Layout.rightMargin: Theme.dp(12)
         iconName: "image"
         title: I18n.t("Ảnh/Video", "Photos/Videos")
         count: previews.info.sharedMediaCount
@@ -22,8 +20,9 @@ ColumnLayout {
     GridLayout {
         visible: previews.info.sharedMediaCount > 0
         Layout.fillWidth: true
-        Layout.leftMargin: Theme.dp(16)
-        Layout.rightMargin: Theme.dp(16)
+        Layout.leftMargin: Theme.dp(4)
+        Layout.rightMargin: Theme.dp(4)
+        Layout.bottomMargin: Theme.dp(4)
         columns: 4
         columnSpacing: 4
         rowSpacing: 4
@@ -39,7 +38,7 @@ ColumnLayout {
                 Rectangle {
                     anchors.fill: parent
                     radius: 4
-                    color: Theme.mediaPlaceholder
+                    color: ThemeManager.isDarkMode ? ThemeManager.surfaceColor : Theme.mediaPlaceholder
                     ZIcon {
                         objectName: "sharedMediaGlyph"
                         anchors.centerIn: parent
@@ -75,17 +74,9 @@ ColumnLayout {
         }
     }
 
-    ZDivider {
-        Layout.leftMargin: Theme.dp(8)
-        Layout.rightMargin: Theme.dp(8)
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
-    }
-
     InfoSectionHeader {
         objectName: "infoSectionFiles"
-        Layout.leftMargin: Theme.dp(12)
-        Layout.rightMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp(4)
         iconName: "file"
         title: I18n.t("File", "Files")
         count: previews.info.sharedFilesCount
@@ -93,35 +84,39 @@ ColumnLayout {
     }
     Repeater {
         model: previews.info.filePreview
-        delegate: ZText {
-            id: fileLine
+        delegate: Rectangle {
+            id: fileRow
             required property string title
             required property string url
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(16)
-            Layout.rightMargin: Theme.dp(16)
-            text: fileLine.title
-            elide: Text.ElideMiddle
-            font.pixelSize: Theme.fontSmall
+            implicitHeight: Theme.dp(28)
+            radius: Theme.radiusSmall
+            color: fileHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+
+            HoverHandler { id: fileHover }
+
             MouseArea {
-                anchors.fill: parent
+                anchors.fill: fileRow
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.files.open(fileLine.url, fileLine.title)
+                onClicked: ZaloClient.files.open(fileRow.url, fileRow.title)
+            }
+
+            ZText {
+                anchors.left: fileRow.left
+                anchors.right: fileRow.right
+                anchors.verticalCenter: fileRow.verticalCenter
+                anchors.leftMargin: Theme.dp(6)
+                anchors.rightMargin: Theme.dp(6)
+                text: fileRow.title
+                elide: Text.ElideMiddle
+                font.pixelSize: Theme.fontSmall
             }
         }
     }
 
-    ZDivider {
-        Layout.leftMargin: Theme.dp(8)
-        Layout.rightMargin: Theme.dp(8)
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
-    }
-
     InfoSectionHeader {
         objectName: "infoSectionLinks"
-        Layout.leftMargin: Theme.dp(12)
-        Layout.rightMargin: Theme.dp(12)
+        Layout.topMargin: Theme.dp(4)
         iconName: "link"
         title: I18n.t("Link", "Links")
         count: previews.info.sharedLinksCount
@@ -129,21 +124,33 @@ ColumnLayout {
     }
     Repeater {
         model: previews.info.linkPreview
-        delegate: ZText {
-            id: linkLine
+        delegate: Rectangle {
+            id: linkRow
             required property string title
             required property string url
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.dp(16)
-            Layout.rightMargin: Theme.dp(16)
-            text: linkLine.title
-            elide: Text.ElideRight
-            font.pixelSize: Theme.fontSmall
-            color: Theme.linkColor
+            implicitHeight: Theme.dp(28)
+            radius: Theme.radiusSmall
+            color: linkHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+
+            HoverHandler { id: linkHover }
+
             MouseArea {
-                anchors.fill: parent
+                anchors.fill: linkRow
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.links.openLink(linkLine.url)
+                onClicked: ZaloClient.links.openLink(linkRow.url)
+            }
+
+            ZText {
+                anchors.left: linkRow.left
+                anchors.right: linkRow.right
+                anchors.verticalCenter: linkRow.verticalCenter
+                anchors.leftMargin: Theme.dp(6)
+                anchors.rightMargin: Theme.dp(6)
+                text: linkRow.title
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontSmall
+                color: Theme.linkColor
             }
         }
     }
