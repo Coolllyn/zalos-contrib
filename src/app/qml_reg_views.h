@@ -260,19 +260,6 @@ struct ImageViewerEntryForeign {
     QML_UNCREATABLE("Read it from ImageViewerEntries.items")
 };
 
-struct AnnotationStrokesForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::AnnotationStrokes)
-    QML_NAMED_ELEMENT(AnnotationStrokes)
-};
-
-struct AnnotationStrokeForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::AnnotationStroke)
-    QML_NAMED_ELEMENT(AnnotationStroke)
-    QML_UNCREATABLE("Read it from AnnotationStrokes.at()")
-};
-
 struct PinImageViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::PinImageView)

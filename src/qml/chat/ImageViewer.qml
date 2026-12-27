@@ -28,56 +28,28 @@ Rectangle {
         if (!root.screenshotMode && ImageViewerState.annotating !== root.annotating)
             ImageViewerState.annotating = root.annotating;
     }
-    property string currentDrawTool: "pen"
-    property string drawHex: "#FF3B30"
-    property bool screenshotDragging: false
-    property bool screenshotDrawingShape: false
-    property real dragStartX: 0
-    property real dragStartY: 0
-    property real dragEndX: 0
-    property real dragEndY: 0
-    readonly property bool screenshotRegionTool: root.screenshotMode && (root.currentDrawTool === "mosaic" || root.currentDrawTool === "crop")
-    readonly property bool screenshotAnnotateTool: root.screenshotMode && (root.currentDrawTool === "pen" || root.currentDrawTool === "rect" || root.currentDrawTool === "arrow" || root.currentDrawTool === "text")
-    readonly property bool drawingActive: root.screenshotMode ? (root.screenshotRegionTool || root.screenshotAnnotateTool) : root.annotating
+    readonly property alias currentDrawTool: annotationCanvas.tool
+    readonly property int strokeCount: annotationCanvas.strokeCount
     readonly property bool canSendOrDraft: ZaloClient.isLoggedIn
         && (ZaloClient.currentConversationId !== ""
             || ZaloClient.myCloudId !== ""
             || ZaloClient.conversationModel.rowCount() > 0)
-    readonly property real selX: Math.min(root.dragStartX, root.dragEndX)
-    readonly property real selY: Math.min(root.dragStartY, root.dragEndY)
-    readonly property real selW: Math.abs(root.dragEndX - root.dragStartX)
-    readonly property real selH: Math.abs(root.dragEndY - root.dragStartY)
-    readonly property int selPixelW: annotationCanvas.width > 4
-        ? Math.max(1, Math.round(root.selW / annotationCanvas.width * ZaloClient.screenshot.imageWidth)) : 0
-    readonly property int selPixelH: annotationCanvas.height > 4
-        ? Math.max(1, Math.round(root.selH / annotationCanvas.height * ZaloClient.screenshot.imageHeight)) : 0
-    property string videoLowerUrl: ""
-    property bool videoRemoteSource: false
     property string pendingSaveDest: ""
-    property string pendingNote: ""
-    readonly property AnnotationStrokes strokes: AnnotationStrokes {}
-    readonly property int strokeCount: root.strokes.count
-    property AnnotationStroke currentStroke: null
     readonly property bool wheelBrowses: root.count > 1 && !root.annotating && root.strokeCount === 0
 
     readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
     readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
-    function resetScreenshotDrag(): void {
-        root.screenshotDragging = false;
-        root.screenshotDrawingShape = false;
-        root.dragStartX = 0;
-        root.dragStartY = 0;
-        root.dragEndX = 0;
-        root.dragEndY = 0;
-    }
     function syncScreenshotState(): void {
         root.stopVideo();
         ZaloClient.screenshot.darkBackdrop = ThemeManager.isDarkMode;
-        root.resetScreenshotDrag();
-        root.fitView();
+        ImageViewerState.fitView();
         root.annotating = true;
-        root.currentDrawTool = ZaloClient.screenshot.captureMode === "window_region" ? "crop" : "none";
+        annotationCanvas.tool = ZaloClient.screenshot.captureMode === "window_region" ? "crop" : "none";
         root.forceActiveFocus();
+    }
+    function showDrawTools(shown: bool): void {
+        root.annotating = shown;
+        if (root.screenshotMode && !shown) annotationCanvas.tool = "none";
     }
     function closeViewer(): void {
         root.stopVideo();
@@ -216,14 +188,10 @@ Rectangle {
     readonly property real videoDuration: videoPlayer ? videoPlayer.duration : 0
     readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
 
-    function fitView(): void {
-        ImageViewerState.fitView();
-    }
     function resetView(): void {
         annotationCanvas.cancelPendingExports();
         ImageViewerState.resetViewState();
-        root.currentStroke = null;
-        root.strokes.clear();
+        annotationCanvas.clearStrokes();
     }
     function go(delta: int): void {
         if (count < 2) return;
@@ -231,40 +199,24 @@ Rectangle {
         ImageViewerState.index = (ImageViewerState.index + delta + count) % count;
         resetView();
     }
-    function setZoom(value: real): void {
-        ImageViewerState.setZoom(value);
-    }
-    function zoomBy(factor: real): void {
-        ImageViewerState.zoomBy(factor);
-    }
     function wheelZoom(deltaY: real): void {
         ImageViewerState.wheelZoom(deltaY);
-    }
-    function toggleZoom(): void {
-        ImageViewerState.toggleZoom();
-    }
-    function timeText(ts: real): string {
-        if (!ts) return "";
-        return TextUtils.formatLocalTime(ts, "HH:mm dd/MM/yyyy");
     }
     function toggleVideoPlayback(): void {
         if (!root.isVideo || !videoPlayer) return;
         if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
         else videoPlayer.play();
     }
+    property bool reloading: false
     function retryCurrentMedia(): void {
         if (root.currentUrl === "") return;
         if (root.isVideo) {
             root.releaseVideo();
-            root.loadVideo(root.currentUrl);
+            root.loadVideo();
             return;
         }
-        stillPhoto.source = "";
-        stillPhoto.source = MediaSource.toSource(root.currentUrl);
-        if (root.isAnimated) {
-            animPhoto.source = "";
-            animPhoto.source = root.currentUrl;
-        }
+        root.reloading = true;
+        root.reloading = false;
     }
     function startVideo(): void {
         if (ZaloClient.appLock.locked) videoPlayer.pause();
@@ -278,30 +230,18 @@ Rectangle {
         videoPlayer.stop();
         videoPlayer.source = "";
     }
-    function loadVideo(sourceUrl: string): void {
+    function loadVideo(): void {
         if (!ZaloClient.multimediaAvailable) return;
-        root.videoLowerUrl = TextUtils.fold(sourceUrl);
-        root.videoRemoteSource = TextUtils.startsWith(root.videoLowerUrl, "http://");
-        const isHttps = TextUtils.startsWith(root.videoLowerUrl, "https://");
-        root.videoRemoteSource = root.videoRemoteSource || isHttps;
-        videoFetchError = false;
-        if (root.videoRemoteSource) {
-            videoFetching = true;
-            ZaloClient.files.prepareVideo(sourceUrl);
-            return;
-        }
-        videoFetching = false;
-        if (!videoPlayer) videoPlayer = videoPlayerComponent.createObject(root) as MediaPlayer;
-        if (!videoPlayer) return;
-        videoPlayer.source = sourceUrl;
-        root.startVideo();
+        root.videoFetchError = false;
+        root.videoFetching = true;
+        ZaloClient.files.prepareVideo(root.currentUrl);
     }
 
     onCurrentUrlChanged: {
         annotationCanvas.cancelPendingExports();
         root.stopVideo();
         if (root.isVideo && root.currentUrl !== "") {
-            root.loadVideo(root.currentUrl);
+            root.loadVideo();
         } else if (videoPlayer) {
             releaseVideo();
             videoPlayer.destroy();
@@ -313,9 +253,8 @@ Rectangle {
         if (root.screenshotMode) {
             root.syncScreenshotState();
         } else {
-            root.resetScreenshotDrag();
             root.annotating = ImageViewerState.annotating;
-            root.currentDrawTool = "pen";
+            annotationCanvas.tool = "pen";
         }
     }
 
@@ -324,7 +263,7 @@ Rectangle {
         if (root.screenshotMode) {
             root.syncScreenshotState();
         } else if (root.isVideo && root.currentUrl !== "") {
-            loadVideo(root.currentUrl);
+            root.loadVideo();
         }
     }
     Component.onDestruction: releaseVideo()
@@ -333,19 +272,15 @@ Rectangle {
     Keys.onRightPressed: go(1)
     Keys.onPressed: function(event: KeyEvent): void {
         if (event.key === Qt.Key_Space && root.isVideo) { root.toggleVideoPlayback(); event.accepted = true; }
-        else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { zoomBy(1.25); event.accepted = true; }
-        else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
-        else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
+        else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { ImageViewerState.zoomBy(1.25); event.accepted = true; }
+        else if (event.key === Qt.Key_Minus) { ImageViewerState.zoomBy(0.8); event.accepted = true; }
+        else if (event.key === Qt.Key_0) { ImageViewerState.fitView(); event.accepted = true; }
         else if (event.key === Qt.Key_R && !root.isVideo && !root.screenshotMode) { ImageViewerState.rotate((event.modifiers & Qt.ShiftModifier) ? -90 : 90); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo && !root.screenshotMode) { root.printCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.openSaveDialog(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && (root.screenshotMode || root.annotating)) {
-            if (root.screenshotMode) {
-                if (ZaloClient.screenshot.canUndo) ZaloClient.screenshot.undoEdit();
-            } else if (root.strokeCount > 0) {
-                root.strokes.removeLast();
-            }
+            annotationCanvas.undo();
             event.accepted = true;
         }
     }
@@ -404,7 +339,7 @@ Rectangle {
         }
         onClicked: function(mouse: MouseEvent): void {
             if (mouse.button !== Qt.LeftButton) return;
-            if (root.screenshotMode && root.drawingActive) return;
+            if (root.screenshotMode && annotationCanvas.drawing) return;
             root.closeViewer();
         }
     }
@@ -416,7 +351,7 @@ Rectangle {
         anchors.left: root.left
         anchors.right: root.right
         anchors.topMargin: annotationBarLoader.visible ? Theme.dp(64) : 16
-        anchors.bottomMargin: (root.screenshotMode && root.currentDrawTool !== "none") ? Theme.dp(48) : 16
+        anchors.bottomMargin: (root.screenshotMode && annotationCanvas.drawing) ? Theme.dp(48) : 16
         anchors.leftMargin: 16
         anchors.rightMargin: 16
         clip: true
@@ -445,7 +380,7 @@ Rectangle {
                 autoTransform: true
                 visible: !photo.animReady
                 source: root.screenshotMode ? ZaloClient.screenshot.previewUrl
-                        : (!root.isVideo ? MediaSource.toSource(root.currentUrl) : "")
+                        : (!root.isVideo && !root.reloading ? MediaSource.toSource(root.currentUrl) : "")
                 asynchronous: true
                 cache: false
                 fillMode: Image.PreserveAspectFit
@@ -458,7 +393,7 @@ Rectangle {
             AnimatedImage {
                 id: animPhoto
                 anchors.fill: parent
-                source: (!root.isVideo && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
+                source: (!root.isVideo && !root.reloading && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
                 asynchronous: true
                 cache: false
                 smooth: true
@@ -472,13 +407,13 @@ Rectangle {
                 width: photo.paintedWidth
                 height: photo.paintedHeight
                 acceptedButtons: Qt.LeftButton
-                enabled: !root.drawingActive
+                enabled: !annotationCanvas.drawing
                 cursorShape: root.zoom > 1.0 ? (dragHandler.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
-                onDoubleClicked: root.toggleZoom()
+                onDoubleClicked: ImageViewerState.toggleZoom()
             }
             DragHandler {
                 id: dragHandler
-                enabled: !root.isVideo && root.zoom > 1.0 && !root.drawingActive
+                enabled: !root.isVideo && root.zoom > 1.0 && !annotationCanvas.drawing
                 target: photo
             }
 
@@ -490,9 +425,9 @@ Rectangle {
                 height: photo.paintedHeight
                 visible: !root.isVideo && photo.status === Image.Ready && (root.screenshotMode || root.annotating || root.strokeCount > 0)
                 z: 2
-                strokes: root.strokes
-                activeStroke: root.currentStroke
-                screenshotAnnotations: root.screenshotMode ? ZaloClient.screenshot.annotations : null
+                screenshot: root.screenshotMode ? ZaloClient.screenshot : null
+                annotating: root.annotating
+                onTextRequested: root.openTextInputDialog()
                 onExportFinished: function(action: string, filePath: string, destinationUrl: string, ok: bool): void {
                     if (action === "copy") {
                         if (ok) ZaloClient.mediaSaver.copyImage("file://" + filePath);
@@ -512,150 +447,6 @@ Rectangle {
                         }
                     }
                 }
-
-                Item {
-                    id: cropScrim
-                    anchors.fill: annotationCanvas
-                    visible: root.screenshotDragging && root.currentDrawTool === "crop" && root.selW > 2 && root.selH > 2
-                    Rectangle { x: 0; y: 0; width: cropScrim.width; height: root.selY; color: "#99000000" }
-                    Rectangle { x: 0; y: root.selY + root.selH; width: cropScrim.width; height: Math.max(0, cropScrim.height - root.selY - root.selH); color: "#99000000" }
-                    Rectangle { x: 0; y: root.selY; width: root.selX; height: root.selH; color: "#99000000" }
-                    Rectangle { x: root.selX + root.selW; y: root.selY; width: Math.max(0, cropScrim.width - root.selX - root.selW); height: root.selH; color: "#99000000" }
-                }
-
-                Rectangle {
-                    id: selectionBox
-                    visible: root.screenshotDragging && root.screenshotRegionTool && root.selW > 2 && root.selH > 2
-                    x: root.selX
-                    y: root.selY
-                    width: root.selW
-                    height: root.selH
-                    border.width: 2
-                    border.color: root.currentDrawTool === "mosaic" ? Theme.warningColor : Theme.zaloBlue
-                    color: root.currentDrawTool === "mosaic" ? ThemeManager.warningTintColor : "#220068FF"
-
-                    Rectangle {
-                        visible: root.selPixelW > 0 && root.selPixelH > 0
-                        x: Math.min(selectionBox.width - width, 0)
-                        y: selectionBox.y > height + Theme.dp(6) ? -height - Theme.dp(4) : Theme.dp(4)
-                        radius: Theme.dp(4)
-                        color: "#CC000000"
-                        implicitWidth: selSizeText.implicitWidth + Theme.dp(10)
-                        implicitHeight: selSizeText.implicitHeight + Theme.dp(4)
-                        ZText {
-                            id: selSizeText
-                            anchors.centerIn: parent
-                            text: root.selPixelW + " × " + root.selPixelH
-                            color: "#FFFFFF"
-                            font.pixelSize: Theme.fontCaption
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: drawMouse
-                    anchors.fill: annotationCanvas
-                    enabled: !root.isVideo && root.drawingActive
-                    cursorShape: root.currentDrawTool === "text" ? Qt.IBeamCursor : Qt.CrossCursor
-                    preventStealing: true
-                    onPressed: function(mouse: MouseEvent): void {
-                        if (root.screenshotRegionTool) {
-                            const cx = Math.max(0, Math.min(annotationCanvas.width, mouse.x));
-                            const cy = Math.max(0, Math.min(annotationCanvas.height, mouse.y));
-                            root.screenshotDragging = true;
-                            root.dragStartX = cx;
-                            root.dragStartY = cy;
-                            root.dragEndX = cx;
-                            root.dragEndY = cy;
-                            return;
-                        }
-                        if (root.screenshotAnnotateTool) {
-                            if (root.currentDrawTool === "text") {
-                                root.openTextInputDialog(mouse.x, mouse.y);
-                                return;
-                            }
-                            if (annotationCanvas.width > 4 && annotationCanvas.height > 4) {
-                                root.screenshotDrawingShape = true;
-                                ZaloClient.screenshot.annotations.beginShape(
-                                    root.currentDrawTool,
-                                    mouse.x / annotationCanvas.width,
-                                    mouse.y / annotationCanvas.height,
-                                    root.drawHex);
-                            }
-                            return;
-                        }
-                        if (root.currentDrawTool === "pen") {
-                            root.currentStroke = root.strokes.startStroke("pen", root.drawHex, mouse.x, mouse.y);
-                        } else if (root.currentDrawTool === "rect") {
-                            root.currentStroke = root.strokes.startStroke("rect", root.drawHex, mouse.x, mouse.y);
-                            if (root.currentStroke) root.currentStroke.dragRect(mouse.x, mouse.y);
-                        } else if (root.currentDrawTool === "arrow") {
-                            root.currentStroke = root.strokes.startStroke("arrow", root.drawHex, mouse.x, mouse.y);
-                        } else if (root.currentDrawTool === "text") {
-                            root.openTextInputDialog(mouse.x, mouse.y);
-                        }
-                    }
-                    onPositionChanged: function(mouse: MouseEvent): void {
-                        if (root.screenshotDragging) {
-                            root.dragEndX = Math.max(0, Math.min(annotationCanvas.width, mouse.x));
-                            root.dragEndY = Math.max(0, Math.min(annotationCanvas.height, mouse.y));
-                            return;
-                        }
-                        if (root.screenshotDrawingShape) {
-                            if (annotationCanvas.width > 4 && annotationCanvas.height > 4) {
-                                ZaloClient.screenshot.annotations.extendShape(
-                                    mouse.x / annotationCanvas.width,
-                                    mouse.y / annotationCanvas.height);
-                            }
-                            return;
-                        }
-                        if (!root.currentStroke) return;
-                        if (root.currentDrawTool === "pen") {
-                            root.currentStroke.addPoint(mouse.x, mouse.y);
-                        } else if (root.currentDrawTool === "rect") {
-                            root.currentStroke.dragRect(mouse.x, mouse.y);
-                        } else if (root.currentDrawTool === "arrow") {
-                            root.currentStroke.dragArrow(mouse.x, mouse.y);
-                        }
-                    }
-                    onReleased: function(mouse: MouseEvent): void {
-                        if (root.screenshotDragging) {
-                            const w = annotationCanvas.width;
-                            const h = annotationCanvas.height;
-                            if (root.selW >= 6 && root.selH >= 6 && w > 4 && h > 4) {
-                                const nx = root.selX / w;
-                                const ny = root.selY / h;
-                                const nw = root.selW / w;
-                                const nh = root.selH / h;
-                                if (root.currentDrawTool === "mosaic") {
-                                    ZaloClient.screenshot.addMosaicRect(nx, ny, nw, nh);
-                                } else if (root.currentDrawTool === "crop") {
-                                    ZaloClient.screenshot.applyCrop(nx, ny, nw, nh);
-                                    root.currentDrawTool = "none";
-                                }
-                            }
-                            root.resetScreenshotDrag();
-                            return;
-                        }
-                        if (root.screenshotDrawingShape) {
-                            root.screenshotDrawingShape = false;
-                            ZaloClient.screenshot.annotations.endShape("");
-                            return;
-                        }
-                        if (root.currentStroke) {
-                            root.strokes.append(root.currentStroke);
-                            root.currentStroke = null;
-                        }
-                    }
-                    onCanceled: {
-                        if (root.screenshotDragging) root.resetScreenshotDrag();
-                        if (root.screenshotDrawingShape) {
-                            root.screenshotDrawingShape = false;
-                            ZaloClient.screenshot.annotations.endShape("");
-                        }
-                        root.currentStroke = null;
-                    }
-                }
             }
         }
 
@@ -667,51 +458,50 @@ Rectangle {
             source: active ? "../common/ZVideoView.qml" : ""
         }
 
-        Item {
-            visible: root.isVideo && ZaloClient.multimediaAvailable
+        Loader {
             anchors.fill: videoOut
-
-            MouseArea {
-                anchors.fill: parent
+            active: videoOut.active
+            sourceComponent: MouseArea {
+                id: videoTap
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.toggleVideoPlayback()
-            }
 
-            Rectangle {
-                visible: root.isVideo && !root.videoPlaying && !root.videoFailed
-                anchors.centerIn: parent
-                width: Theme.dp(64)
-                height: Theme.dp(64)
-                radius: width / 2
-                color: "#99000000"
-                ZIcon { anchors.centerIn: parent; name: "play"; size: 32; color: "#FFFFFF" }
+                Rectangle {
+                    visible: !root.videoPlaying && !root.videoFailed
+                    anchors.centerIn: videoTap
+                    width: Theme.dp(64)
+                    height: Theme.dp(64)
+                    radius: width / 2
+                    color: "#99000000"
+                    ZIcon { anchors.centerIn: parent; name: "play"; size: 32; color: "#FFFFFF" }
+                }
             }
         }
 
         PinchHandler {
             id: zoomPinch
             acceptedDevices: PointerDevice.TouchScreen
-            enabled: !root.isVideo && !root.drawingActive
+            enabled: !root.isVideo && !annotationCanvas.drawing
             target: null
             property real startZoom: 1.0
             onActiveChanged: {
                 if (zoomPinch.active) zoomPinch.startZoom = root.zoom;
             }
             onScaleChanged: {
-                if (zoomPinch.active) root.setZoom(zoomPinch.startZoom * zoomPinch.scale);
+                if (zoomPinch.active) ImageViewerState.setZoom(zoomPinch.startZoom * zoomPinch.scale);
             }
         }
 
         TapHandler {
             acceptedDevices: PointerDevice.TouchScreen
-            enabled: !root.isVideo && !root.drawingActive
-            onDoubleTapped: root.toggleZoom()
+            enabled: !root.isVideo && !annotationCanvas.drawing
+            onDoubleTapped: ImageViewerState.toggleZoom()
         }
 
         DragHandler {
             id: swipeDrag
             acceptedDevices: PointerDevice.TouchScreen
-            enabled: !root.isVideo && !root.drawingActive && root.zoom <= 1.0 && root.count > 1
+            enabled: !root.isVideo && !annotationCanvas.drawing && root.zoom <= 1.0 && root.count > 1
             target: null
             yAxis.enabled: false
             property real travel: 0
@@ -730,26 +520,28 @@ Rectangle {
             visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && root.videoLoading)
             running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
         }
-        ColumnLayout {
+        Loader {
             anchors.centerIn: parent
-            visible: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && root.videoFailed)
-            spacing: 10
-            ZText {
-                Layout.alignment: Qt.AlignHCenter
-                text: root.isVideo ? (ZaloClient.multimediaAvailable
-                                      ? I18n.t("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
-                                      : I18n.t("Máy này chưa phát được video", "Video playback isn't available on this computer"))
-                                   : I18n.t("Không tải được ảnh", "Couldn't load the picture")
-                color: "#CFD3D8"
-                font.pixelSize: Theme.fontBodyLarge
-            }
-            ZButton {
-                objectName: "imageViewerRetryButton"
-                visible: (!root.isVideo || ZaloClient.multimediaAvailable) && root.currentUrl !== ""
-                variant: "primary"
-                Layout.alignment: Qt.AlignHCenter
-                text: I18n.t("Thử lại", "Retry")
-                onClicked: root.retryCurrentMedia()
+            active: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && root.videoFailed)
+            sourceComponent: ColumnLayout {
+                spacing: 10
+                ZText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.isVideo ? (ZaloClient.multimediaAvailable
+                                          ? I18n.t("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
+                                          : I18n.t("Máy này chưa phát được video", "Video playback isn't available on this computer"))
+                                       : I18n.t("Không tải được ảnh", "Couldn't load the picture")
+                    color: "#CFD3D8"
+                    font.pixelSize: Theme.fontBodyLarge
+                }
+                ZButton {
+                    objectName: "imageViewerRetryButton"
+                    visible: (!root.isVideo || ZaloClient.multimediaAvailable) && root.currentUrl !== ""
+                    variant: "primary"
+                    Layout.alignment: Qt.AlignHCenter
+                    text: I18n.t("Thử lại", "Retry")
+                    onClicked: root.retryCurrentMedia()
+                }
             }
         }
 
@@ -779,77 +571,81 @@ Rectangle {
         }
     }
 
-    Rectangle {
+    Loader {
         id: videoControls
-        visible: root.isVideo
+        active: root.isVideo
+        visible: active
         anchors.bottom: strip.visible ? strip.top : root.bottom
         anchors.bottomMargin: strip.visible ? Theme.dp(8) : Theme.dp(16)
         anchors.horizontalCenter: root.horizontalCenter
         width: Math.min(root.width - Theme.dp(48), Theme.dp(640))
         height: Theme.dp(44)
-        radius: height / 2
-        color: "#A6000000"
-        MouseArea { anchors.fill: parent }
+        sourceComponent: Rectangle {
+            id: videoBar
+            radius: height / 2
+            color: "#A6000000"
+            MouseArea { anchors.fill: videoBar }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.dp(12)
-            anchors.rightMargin: Theme.dp(14)
-            spacing: Theme.dp(10)
+            RowLayout {
+                anchors.fill: videoBar
+                anchors.leftMargin: Theme.dp(12)
+                anchors.rightMargin: Theme.dp(14)
+                spacing: Theme.dp(10)
 
-            OverlayButton {
-                iconName: root.videoPlaying ? "pause" : "play"
-                onClicked: root.toggleVideoPlayback()
-            }
-
-            ZText {
-                text: TextUtils.clockText(root.videoPosition / 1000) + " / " + TextUtils.clockText(root.videoDuration / 1000)
-                color: "#E5E7EB"
-                font.pixelSize: Theme.fontSmall
-            }
-
-            ZSlider {
-                id: seekSlider
-                Layout.fillWidth: true
-                from: 0
-                to: Math.max(1, root.videoDuration)
-                value: pressed ? value : root.videoPosition
-                onMoved: {
-                    if (root.videoSeekable) root.videoPlayer.position = value;
+                OverlayButton {
+                    iconName: root.videoPlaying ? "pause" : "play"
+                    onClicked: root.toggleVideoPlayback()
                 }
-                background: Rectangle {
-                    id: seekTrack
-                    x: seekSlider.leftPadding
-                    y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
-                    implicitWidth: Theme.dp(200)
-                    implicitHeight: Theme.dp(4)
-                    width: seekSlider.availableWidth
-                    height: implicitHeight
-                    radius: height / 2
-                    color: "#40FFFFFF"
-                    Rectangle {
-                        width: seekSlider.visualPosition * seekTrack.width
-                        height: seekTrack.height
-                        color: Theme.zaloBlue
+
+                ZText {
+                    text: TextUtils.clockText(root.videoPosition / 1000) + " / " + TextUtils.clockText(root.videoDuration / 1000)
+                    color: "#E5E7EB"
+                    font.pixelSize: Theme.fontSmall
+                }
+
+                ZSlider {
+                    id: seekSlider
+                    Layout.fillWidth: true
+                    from: 0
+                    to: Math.max(1, root.videoDuration)
+                    value: pressed ? value : root.videoPosition
+                    onMoved: {
+                        if (root.videoSeekable) root.videoPlayer.position = value;
+                    }
+                    background: Rectangle {
+                        id: seekTrack
+                        x: seekSlider.leftPadding
+                        y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
+                        implicitWidth: Theme.dp(200)
+                        implicitHeight: Theme.dp(4)
+                        width: seekSlider.availableWidth
+                        height: implicitHeight
                         radius: height / 2
+                        color: "#40FFFFFF"
+                        Rectangle {
+                            width: seekSlider.visualPosition * seekTrack.width
+                            height: seekTrack.height
+                            color: Theme.zaloBlue
+                            radius: height / 2
+                        }
+                    }
+                    handle: Rectangle {
+                        x: seekSlider.leftPadding + seekSlider.visualPosition * (seekSlider.availableWidth - width)
+                        y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
+                        implicitWidth: Theme.dp(12)
+                        implicitHeight: Theme.dp(12)
+                        radius: width / 2
+                        color: "#FFFFFF"
                     }
                 }
-                handle: Rectangle {
-                    x: seekSlider.leftPadding + seekSlider.visualPosition * (seekSlider.availableWidth - width)
-                    y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
-                    implicitWidth: Theme.dp(12)
-                    implicitHeight: Theme.dp(12)
-                    radius: width / 2
-                    color: "#FFFFFF"
-                }
-            }
 
-            OverlayButton {
-                iconName: root.videoMuted ? "volume_off" : "volume"
-                onClicked: {
-                    if (root.videoPlayer) {
-                        const out = root.videoPlayer.audioOutput as AudioOutput;
-                        out.muted = !out.muted;
+                OverlayButton {
+                    iconName: root.videoMuted ? "volume_off" : "volume"
+                    onClicked: {
+                        if (root.videoPlayer) {
+                            const out = root.videoPlayer.audioOutput as AudioOutput;
+                            out.muted = !out.muted;
+                        }
                     }
                 }
             }
@@ -890,7 +686,7 @@ Rectangle {
                            ? ZaloClient.screenshot.imageWidth + " × " + ZaloClient.screenshot.imageHeight
                              + (ZaloClient.screenshot.aspectRatioLabel !== "" ? " · " + ZaloClient.screenshot.aspectRatioLabel : "")
                            : "")
-                        : root.timeText(ImageViewerState.currentTs)
+                        : TextUtils.formatLocalTime(ImageViewerState.currentTs, "HH:mm dd/MM/yyyy")
                     color: "#AEB4BC"
                     font.pixelSize: Theme.fontSmall
                     elide: Text.ElideRight
@@ -979,26 +775,16 @@ Rectangle {
                     height: Theme.dp(36)
                     spacing: Theme.dp(4)
 
-                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (− hoặc Ctrl+cuộn chuột)", "Zoom out (− or Ctrl+scroll)"); onClicked: root.zoomBy(0.8) }
-                    ToolButtonLabel { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
-                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+ hoặc Ctrl+cuộn chuột)", "Zoom in (+ or Ctrl+scroll)"); onClicked: root.zoomBy(1.25) }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (− hoặc Ctrl+cuộn chuột)", "Zoom out (− or Ctrl+scroll)"); onClicked: ImageViewerState.zoomBy(0.8) }
+                    ToolButtonLabel { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: ImageViewerState.fitView() }
+                    ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+ hoặc Ctrl+cuộn chuột)", "Zoom in (+ or Ctrl+scroll)"); onClicked: ImageViewerState.zoomBy(1.25) }
                     ToolButtonIcon { visible: !root.isVideo && !root.screenshotMode; iconName: "rotate"; tooltip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: ImageViewerState.rotate(90) }
                     ToolButtonIcon {
                         visible: !root.isVideo
                         iconName: "edit"
                         active: root.annotating
                         tooltip: root.annotating ? I18n.t("Ẩn thanh công cụ vẽ", "Hide drawing tools") : I18n.t("Vẽ & Ghi chú", "Annotate")
-                        onClicked: {
-                            if (root.screenshotMode) {
-                                root.annotating = !root.annotating;
-                                if (!root.annotating) {
-                                    root.resetScreenshotDrag();
-                                    root.currentDrawTool = "none";
-                                }
-                            } else {
-                                ImageViewerState.annotating = !ImageViewerState.annotating;
-                            }
-                        }
+                        onClicked: root.showDrawTools(!root.annotating)
                     }
                     ToolButtonIcon {
                         objectName: "screenshotCopyButton"
@@ -1062,60 +848,63 @@ Rectangle {
                     }
                 }
             }
-            Flickable {
-                id: multiFlick
-                objectName: "imageViewerMultiFlick"
-                visible: root.multiSelect
+            Loader {
+                id: multiLoader
+                active: root.multiSelect
+                visible: active
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredWidth: multiTools.implicitWidth
                 Layout.preferredHeight: Theme.dp(36)
-                Layout.maximumWidth: multiTools.implicitWidth
-                clip: true
-                contentWidth: multiTools.implicitWidth
-                contentHeight: Theme.dp(36)
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentWidth > width
+                Layout.maximumWidth: multiLoader.implicitWidth
+                sourceComponent: Flickable {
+                    objectName: "imageViewerMultiFlick"
+                    implicitWidth: multiTools.implicitWidth
+                    clip: true
+                    contentWidth: multiTools.implicitWidth
+                    contentHeight: Theme.dp(36)
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentWidth > width
 
-                Row {
-                    id: multiTools
-                    height: Theme.dp(36)
-                    spacing: Theme.dp(4)
-
-                    ZText {
-                        width: implicitWidth
+                    Row {
+                        id: multiTools
                         height: Theme.dp(36)
-                        verticalAlignment: Text.AlignVCenter
-                        text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
-                        color: "#FFFFFF"
-                        leftPadding: Theme.dp(6)
-                        rightPadding: Theme.dp(6)
-                    }
-                    ToolButtonLabel {
-                        objectName: "selectAllAction"
-                        label: I18n.t("Chọn tất cả", "Select all")
-                        tip: I18n.t("Chọn tất cả ảnh và video", "Select all pictures and videos")
-                        onClicked: ImageViewerState.selectAll()
-                    }
-                    ToolButtonLabel {
-                        objectName: "downloadSelectedAction"
-                        label: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
-                        tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
-                        onClicked: root.downloadSelected()
-                    }
-                    ToolButtonLabel {
-                        objectName: "clearSelectionAction"
-                        label: I18n.t("Bỏ chọn", "Clear")
-                        tip: I18n.t("Bỏ chọn tất cả", "Clear the selection")
-                        onClicked: ImageViewerState.clearSelection()
-                    }
-                    ToolButtonLabel {
-                        objectName: "doneSelectionAction"
-                        active: true
-                        label: I18n.t("Xong", "Done")
-                        tip: I18n.t("Thoát chế độ chọn", "Leave selection mode")
-                        onClicked: ImageViewerState.setSelectionMode(false)
+                        spacing: Theme.dp(4)
+
+                        ZText {
+                            width: implicitWidth
+                            height: Theme.dp(36)
+                            verticalAlignment: Text.AlignVCenter
+                            text: I18n.t("Đã chọn " + ImageViewerState.selectedCount, "Selected " + ImageViewerState.selectedCount)
+                            color: "#FFFFFF"
+                            leftPadding: Theme.dp(6)
+                            rightPadding: Theme.dp(6)
+                        }
+                        ToolButtonLabel {
+                            objectName: "selectAllAction"
+                            label: I18n.t("Chọn tất cả", "Select all")
+                            tip: I18n.t("Chọn tất cả ảnh và video", "Select all pictures and videos")
+                            onClicked: ImageViewerState.selectAll()
+                        }
+                        ToolButtonLabel {
+                            objectName: "downloadSelectedAction"
+                            label: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
+                            tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
+                            onClicked: root.downloadSelected()
+                        }
+                        ToolButtonLabel {
+                            objectName: "clearSelectionAction"
+                            label: I18n.t("Bỏ chọn", "Clear")
+                            tip: I18n.t("Bỏ chọn tất cả", "Clear the selection")
+                            onClicked: ImageViewerState.clearSelection()
+                        }
+                        ToolButtonLabel {
+                            objectName: "doneSelectionAction"
+                            active: true
+                            label: I18n.t("Xong", "Done")
+                            tip: I18n.t("Thoát chế độ chọn", "Leave selection mode")
+                            onClicked: ImageViewerState.setSelectionMode(false)
+                        }
                     }
                 }
             }
@@ -1139,7 +928,6 @@ Rectangle {
             root.thumbClicked(index, modifiers);
         }
     }
-
 
     ZFilePicker {
         id: saveDialog
@@ -1183,8 +971,8 @@ Rectangle {
         visible: active
         sourceComponent: ImageViewerAnnotateBar {
             maxBarWidth: root.width - Theme.dp(24)
-            currentTool: root.currentDrawTool
-            drawHex: root.drawHex
+            currentTool: annotationCanvas.tool
+            drawHex: annotationCanvas.strokeColor
             strokeCount: root.strokeCount
             undoShortcut: root.undoShortcut
             screenshotMode: root.screenshotMode
@@ -1192,48 +980,25 @@ Rectangle {
             canUndo: ZaloClient.screenshot.canUndo
             canReset: ZaloClient.screenshot.canReset
             onToolSelected: function(tool: string): void {
-                if (root.screenshotMode) {
-                    root.resetScreenshotDrag();
-                    root.currentDrawTool = root.currentDrawTool === tool ? "none" : tool;
-                } else {
-                    root.currentDrawTool = tool;
-                }
+                annotationCanvas.tool = root.screenshotMode && annotationCanvas.tool === tool ? "none" : tool;
             }
             onColorSelected: function(hex: string): void {
-                root.drawHex = hex;
+                annotationCanvas.strokeColor = hex;
             }
-            onUndoRequested: {
-                if (root.screenshotMode) {
-                    ZaloClient.screenshot.undoEdit();
-                } else {
-                    root.strokes.removeLast();
-                }
-            }
-            onClearRequested: {
-                root.currentStroke = null;
-                root.strokes.clear();
-            }
+            onUndoRequested: annotationCanvas.undo()
+            onClearRequested: annotationCanvas.clearStrokes()
             onStyledFrameToggled: ZaloClient.screenshot.styledFrame = !ZaloClient.screenshot.styledFrame
             onResetRequested: {
-                root.resetScreenshotDrag();
-                root.currentDrawTool = "none";
+                annotationCanvas.tool = "none";
                 ZaloClient.screenshot.resetEdits();
             }
-            onDoneRequested: {
-                if (root.screenshotMode) {
-                    root.resetScreenshotDrag();
-                    root.currentDrawTool = "none";
-                    root.annotating = false;
-                } else {
-                    ImageViewerState.annotating = false;
-                }
-            }
+            onDoneRequested: root.showDrawTools(false)
         }
     }
 
     Rectangle {
         objectName: "screenshotModeHint"
-        visible: root.screenshotMode && root.currentDrawTool !== "none"
+        visible: root.screenshotMode && annotationCanvas.drawing
         anchors.bottom: root.bottom
         anchors.bottomMargin: Theme.dp(12)
         anchors.horizontalCenter: root.horizontalCenter
@@ -1251,18 +1016,14 @@ Rectangle {
             width: Math.min(implicitWidth, root.width - Theme.dp(56))
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            text: root.screenshotHintText(root.currentDrawTool)
+            text: root.screenshotHintText(annotationCanvas.tool)
             color: "#E5E7EB"
             font.pixelSize: Theme.fontCaption
         }
     }
 
     property ZConfirmDialog textInputDialogItem: null
-    property real pendingTextX: 0
-    property real pendingTextY: 0
-    function openTextInputDialog(px: real, py: real): void {
-        root.pendingTextX = px;
-        root.pendingTextY = py;
+    function openTextInputDialog(): void {
         if (!root.textInputDialogItem)
             root.textInputDialogItem = textInputDialogComponent.createObject(root) as ZConfirmDialog;
         root.textInputDialogItem.open();
@@ -1287,25 +1048,7 @@ Rectangle {
                 onAccepted: textInputDialog.accept()
             }
             onAccepted: {
-                root.pendingNote = TextUtils.trimmed(annotationField.text);
-                if (!TextUtils.isBlank(root.pendingNote)) {
-                    const hex = root.drawHex;
-                    const posX = root.pendingTextX;
-                    const posY = root.pendingTextY;
-                    if (root.screenshotMode) {
-                        if (annotationCanvas.width > 4 && annotationCanvas.height > 4) {
-                            ZaloClient.screenshot.annotations.beginShape(
-                                "text",
-                                posX / annotationCanvas.width,
-                                posY / annotationCanvas.height,
-                                hex);
-                            ZaloClient.screenshot.annotations.endShape(root.pendingNote);
-                        }
-                    } else {
-                        const strokes = root.strokes;
-                        strokes.appendText(hex, root.pendingNote, posX, posY);
-                    }
-                }
+                annotationCanvas.addText(annotationField.text);
                 annotationField.text = "";
             }
             onRejected: annotationField.text = ""

@@ -54,6 +54,7 @@
 #include "base/memory_tuning.h"
 #include "platform/shortcut_map.h"
 #include "views/bank_views.h"
+#include "views/annotation_canvas_item.h"
 #include "views/media_views.h"
 #include <QJSEngine>
 #include <QQuickImageResponse>
@@ -3185,6 +3186,207 @@ private slots:
         QVERIFY(!sz.isValid());
     }
 
+    void testPhotoStrokesFollowThePicture() {
+        using Zalos::Core::Views::AnnotationCanvasItem;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString photo = dir.filePath(QStringLiteral("photo.png"));
+        QImage base(800, 400, QImage::Format_RGB32);
+        base.fill(Qt::white);
+        QVERIFY(base.save(photo));
+
+        QQuickWindow window;
+        window.resize(900, 700);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        const QSizeF full(400, 200);
+        const QSizeF half(200, 100);
+        const QPoint from(100, 50);
+        const QPoint to(300, 150);
+        const auto exported = [&](AnnotationCanvasItem& canvas, const QString& name) {
+            QSignalSpy done(&canvas, &AnnotationCanvasItem::exportFinished);
+            const QString path = dir.filePath(name);
+            canvas.exportAnnotatedImage(QStringLiteral("save"), QUrl::fromLocalFile(photo).toString(), path);
+            if (done.isEmpty() && !done.wait(5000)) return QImage();
+            return done.first().at(3).toBool() ? QImage(path) : QImage();
+        };
+        const auto prepare = [&](AnnotationCanvasItem& canvas, const QString& tool) {
+            canvas.setParentItem(window.contentItem());
+            canvas.setSize(full);
+            canvas.setStrokeColor(QStringLiteral("#FF0000"));
+            canvas.setTool(tool);
+            canvas.setAnnotating(true);
+        };
+
+        for (const QString& tool : {QStringLiteral("pen"), QStringLiteral("rect"), QStringLiteral("arrow")}) {
+            AnnotationCanvasItem canvas;
+            prepare(canvas, tool);
+            QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, from);
+            QTest::mouseMove(&window, to);
+            QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, to);
+            QCOMPARE(canvas.strokeCount(), 1);
+            const QImage before = exported(canvas, tool + QStringLiteral("-before.png"));
+            QCOMPARE(before.size(), base.size());
+            QCOMPARE(before.pixelColor(200, 100), QColor(Qt::red));
+            QCOMPARE(before.pixelColor(20, 380), QColor(Qt::white));
+
+            canvas.setSize(half);
+            QCOMPARE(exported(canvas, tool + QStringLiteral("-after.png")), before);
+
+            canvas.undo();
+            QCOMPARE(canvas.strokeCount(), 0);
+            canvas.setSize(full);
+            QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, from);
+            canvas.setSize(half);
+            QTest::mouseMove(&window, to / 2);
+            QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, to / 2);
+            QCOMPARE(canvas.strokeCount(), 1);
+            QCOMPARE(exported(canvas, tool + QStringLiteral("-during.png")), before);
+        }
+
+        AnnotationCanvasItem canvas;
+        prepare(canvas, QStringLiteral("text"));
+        QSignalSpy asked(&canvas, &AnnotationCanvasItem::textRequested);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, from);
+        QCOMPARE(asked.count(), 1);
+        canvas.addText(QStringLiteral("   "));
+        QCOMPARE(canvas.strokeCount(), 0);
+        canvas.addText(QStringLiteral("Fixture"));
+        QCOMPARE(canvas.strokeCount(), 1);
+        const QImage text = exported(canvas, QStringLiteral("text-before.png"));
+        QVERIFY(!text.isNull());
+        canvas.setSize(half);
+        QCOMPARE(exported(canvas, QStringLiteral("text-after.png")), text);
+        canvas.clearStrokes();
+        QCOMPARE(canvas.strokeCount(), 0);
+
+        canvas.setTool(QStringLiteral("rect"));
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(20, 20));
+        QTest::mouseMove(&window, QPoint(80, 60));
+        canvas.setAnnotating(false);
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(80, 60));
+        QCOMPARE(canvas.strokeCount(), 0);
+        QVERIFY(!canvas.drawing());
+        QCOMPARE(canvas.acceptedMouseButtons(), Qt::MouseButtons(Qt::NoButton));
+    }
+
+    void testScreenshotRegionIsDraggedOnTheCanvas() {
+        using Zalos::Core::Views::AnnotationCanvasItem;
+        QImage frame(320, 200, QImage::Format_ARGB32_Premultiplied);
+        frame.fill(QColor(QStringLiteral("#3B82F6")));
+        Zalos::Core::Platform::ScreenshotService service;
+        service.captureFromImageForTesting(frame, QStringLiteral("window"));
+
+        QQuickWindow window;
+        window.resize(640, 400);
+        window.setColor(Qt::white);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        AnnotationCanvasItem canvas;
+        canvas.setParentItem(window.contentItem());
+        canvas.setSize(QSizeF(640, 400));
+        canvas.setTool(QStringLiteral("none"));
+        canvas.setScreenshot(&service);
+        QVERIFY(!canvas.drawing());
+
+        const auto drag = [&window](const QPoint& from, const QPoint& to) {
+            QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, from);
+            QTest::mouseMove(&window, to);
+            QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, to);
+        };
+        canvas.setTool(QStringLiteral("mosaic"));
+        QVERIFY(canvas.drawing());
+        drag(QPoint(64, 40), QPoint(192, 120));
+        QCOMPARE(service.mosaicCount(), 1);
+        QCOMPARE(canvas.tool(), QStringLiteral("mosaic"));
+
+        canvas.setTool(QStringLiteral("rect"));
+        drag(QPoint(64, 40), QPoint(192, 120));
+        QVERIFY(service.annotations()->hasShapes());
+        QCOMPARE(canvas.strokeCount(), 0);
+        canvas.undo();
+        QVERIFY(!service.annotations()->hasShapes());
+        QCOMPARE(service.mosaicCount(), 1);
+
+        canvas.setTool(QStringLiteral("crop"));
+        drag(QPoint(100, 100), QPoint(104, 104));
+        QVERIFY(!service.hasCrop());
+        QCOMPARE(canvas.tool(), QStringLiteral("crop"));
+
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, QPoint(160, 100));
+        QTest::mouseMove(&window, QPoint(480, 300));
+        const QImage shown = window.grabWindow();
+        QVERIFY(!shown.isNull());
+        const auto grayAt = [&shown](double x, double y) {
+            return qGray(shown.pixel(int(x * shown.width()), int(y * shown.height())));
+        };
+        QVERIFY(grayAt(0.05, 0.05) < 140);
+        QVERIFY(grayAt(0.95, 0.95) < 140);
+        QVERIFY(grayAt(0.5, 0.5) > 200);
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, QPoint(480, 300));
+        QVERIFY(service.hasCrop());
+        QVERIFY(qAbs(service.imageWidth() - 160) <= 2);
+        QVERIFY(qAbs(service.imageHeight() - 100) <= 2);
+        QCOMPARE(canvas.tool(), QStringLiteral("none"));
+        QVERIFY(!canvas.drawing());
+    }
+
+    void testImageViewerRetryAndLazyParts() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString present = dir.filePath(QStringLiteral("present.png"));
+        QImage picture(120, 80, QImage::Format_RGB32);
+        picture.fill(Qt::yellow);
+        QVERIFY(picture.save(present));
+        const auto item = [](const QString& path) {
+            const QString url = QUrl::fromLocalFile(path).toString();
+            return QVariant(QVariantMap{{QStringLiteral("url"), url}, {QStringLiteral("thumb"), url}});
+        };
+
+        Zalos::Core::Platform::ThemeManager theme;
+        ZaloClient client;
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        auto* state = engine.singletonInstance<Zalos::Core::Views::ImageViewerState*>("Zalos", "ImageViewerState");
+        QVERIFY(state != nullptr);
+        state->show(QVariantList{item(dir.filePath(QStringLiteral("absent.png"))), item(present)}, 0);
+
+        QQmlComponent component(&engine);
+        component.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ImageViewer"));
+        QVERIFY2(component.isReady(), qPrintable(component.errorString()));
+        QQuickWindow window;
+        window.resize(960, 720);
+        std::unique_ptr<QObject> object(component.create());
+        auto* viewer = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(viewer != nullptr);
+        viewer->setParentItem(window.contentItem());
+        viewer->setSize(QSizeF(window.width(), window.height()));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        const auto child = [viewer](const char* name) { return viewer->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerRetryButton") != nullptr, 3000);
+        QVERIFY(QMetaObject::invokeMethod(viewer, "retryCurrentMedia"));
+        state->setIndex(1);
+        auto* still = child("viewerStillPhoto");
+        QVERIFY(still != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(still->property("paintedWidth").toReal() > 0, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerRetryButton") == nullptr, 2000);
+
+        QVERIFY(child("imageViewerMultiFlick") == nullptr);
+        state->toggleSelected(0);
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerMultiFlick") != nullptr, 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerMultiFlick")->width() > 100, 1000);
+        state->clearSelection();
+        QTRY_VERIFY_WITH_TIMEOUT(child("imageViewerMultiFlick") == nullptr, 1000);
+    }
+
     void memoryTuningAndViewOwnership() {
         Zalos::Core::configureAllocator();
 
@@ -3214,12 +3416,6 @@ private slots:
         QVERIFY(entry != nullptr);
         QCOMPARE(entry->parent(), &entries);
         QCOMPARE(QJSEngine::objectOwnership(entry), QJSEngine::CppOwnership);
-
-        Zalos::Core::Views::AnnotationStrokes strokes;
-        auto* stroke = strokes.startStroke(QStringLiteral("pen"), QStringLiteral("#000000"), 1.0, 2.0);
-        QVERIFY(stroke != nullptr);
-        QCOMPARE(stroke->parent(), &strokes);
-        QCOMPARE(QJSEngine::objectOwnership(stroke), QJSEngine::CppOwnership);
 
         Zalos::Core::Platform::ShortcutMap shortcutMap;
         Zalos::Core::Views::ShortcutLayout shortcutLayout;
