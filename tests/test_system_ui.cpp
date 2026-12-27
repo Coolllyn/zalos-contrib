@@ -64,6 +64,8 @@
 #include "paint/button_item.h"
 #include "paint/icon_item.h"
 #include "paint/seek_bar_item.h"
+#include <QQuickAsyncImageProvider>
+#include <QTimer>
 #include "paint/page_dots_item.h"
 #include "paint/welcome_art_item.h"
 #include "platform/input_activity.h"
@@ -81,6 +83,21 @@ static QQuickItem* welcomeSlideButton(QQuickWindow* window, int slot) {
     if (!discover) return nullptr;
     return findVisualChild(discover, QStringLiteral("welcomeSlideButton%1").arg(slot));
 }
+
+class SlowAvatarResponse : public QQuickImageResponse {
+public:
+    SlowAvatarResponse() { QTimer::singleShot(300, this, [this] { emit finished(); }); }
+    QQuickTextureFactory* textureFactory() const override {
+        QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::magenta);
+        return QQuickTextureFactory::textureFactoryForImage(image);
+    }
+};
+
+class SlowAvatarProvider : public QQuickAsyncImageProvider {
+public:
+    QQuickImageResponse* requestImageResponse(const QString&, const QSize&) override { return new SlowAvatarResponse; }
+};
 
 class TestSystemUi : public QObject {
     Q_OBJECT
@@ -199,6 +216,65 @@ private slots:
         const qreal left = buttons.at(0)->x();
         const qreal right = flow->width() - buttons.at(2)->x() - buttons.at(2)->width();
         QVERIFY2(qAbs(left - right) <= 2.0, qPrintable(QStringLiteral("%1 %2").arg(left).arg(right)));
+    }
+
+    void testFadedLayersStayInsideTheirItem() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new SlowAvatarProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    width: 500; height: 460; visible: true; color: "white"
+    PersonRowItem { objectName: "row"; x: 220; y: 200; width: 240; height: 40; personName: "Fixture"; title: "Fixture" }
+    PersonRowItem { objectName: "filled"; x: 220; y: 250; width: 240; height: 40; fillColor: "yellow"; personName: "Fixture"; title: "Fixture" }
+    ZButton { objectName: "button"; x: 220; y: 300; text: "Fixture" }
+    ZIconButton { objectName: "icon"; x: 340; y: 300; iconName: "check" }
+    ZSwitch { objectName: "switch"; x: 400; y: 300; onToggled: function(on: bool): void { checked = on; } }
+    ZAvatar { objectName: "avatar"; x: 220; y: 360; size: 48; name: "Fixture" }
+})", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        TestSupport::waitForUiSettled(window, 200);
+        auto* avatar = window->findChild<QQuickItem*>(QStringLiteral("avatar"));
+        QVERIFY(avatar != nullptr);
+        const auto strayPixels = [window] {
+            const QImage shot = window->grabWindow().convertToFormat(QImage::Format_RGB32);
+            const qreal dpr = shot.devicePixelRatio();
+            int stray = 0;
+            for (int y = 0; y < int(190 * dpr); ++y)
+                for (int x = 0; x < shot.width(); ++x)
+                    if ((shot.pixel(x, y) & 0xFFFFFF) != 0xFFFFFF) ++stray;
+            return stray;
+        };
+        QCOMPARE(strayPixels(), 0);
+        for (const char* name : {"row", "filled", "button", "icon", "switch"}) {
+            auto* item = window->findChild<QQuickItem*>(QLatin1String(name));
+            QVERIFY2(item != nullptr, name);
+            const QRect area = item->mapRectToScene(item->boundingRect()).toRect();
+            const auto look = [&] { return window->grabWindow().copy(area); };
+            QTest::mouseMove(window, QPoint(490, 450));
+            QTest::qWait(200);
+            const QImage before = look();
+            QTest::mouseMove(window, area.center());
+            if (QLatin1String(name) == QLatin1String("switch")) QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, area.center());
+            QTest::qWait(300);
+            QVERIFY2(look() != before, name);
+            QVERIFY2(strayPixels() == 0, name);
+        }
+        avatar->setProperty("avatarUrl", QStringLiteral("https://example.com/fixture.png"));
+        const QPoint middle = avatar->mapToScene(QPointF(24, 24)).toPoint();
+        QTRY_COMPARE(window->grabWindow().pixelColor(middle * window->devicePixelRatio()), QColor(Qt::magenta));
+        QCOMPARE(strayPixels(), 0);
     }
 
     void testCenteredFlowWrapsRows() {

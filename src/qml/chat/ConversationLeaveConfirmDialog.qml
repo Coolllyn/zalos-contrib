@@ -97,49 +97,32 @@ ZConfirmDialog {
                     spacing: Theme.dp(2)
                     model: confirmDialog.leaveOwnerRoster.shown
                     T.ScrollBar.vertical: ZScrollBar {}
-                    delegate: Rectangle {
+                    delegate: PersonRowItem {
                         id: ownerPickRow
                         required property SocialMemberView modelData
                         readonly property bool picked: confirmDialog.selectedNewOwnerId === modelData.id
                         width: leaveOwnerList.width
                         height: Theme.dp(40)
                         radius: Theme.radiusSmall
-                        color: picked ? ThemeManager.selectedColor
-                             : (ownerPickMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+                        leftInset: Theme.dp(8)
+                        rightInset: Theme.dp(8)
+                        itemSpacing: Theme.dp(8)
+                        checkable: true
+                        radio: true
+                        checked: ownerPickRow.picked
+                        selectedFill: ownerPickRow.picked
+                        avatarSize: 28
+                        avatarUrl: ownerPickRow.modelData.avatar
+                        personName: ownerPickRow.modelData.name
+                        title: ownerPickRow.modelData.name
+                        titleBold: ownerPickRow.picked
+                        titleColor: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor
+                        onClicked: confirmDialog.selectedNewOwnerId = ownerPickRow.modelData.id
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.dp(8)
-                            anchors.rightMargin: Theme.dp(8)
-                            spacing: Theme.dp(8)
-
-                            ZRadio {
-                                checked: ownerPickRow.picked
-                                onClicked: confirmDialog.selectedNewOwnerId = ownerPickRow.modelData.id
-                            }
-
-                            ZAvatar {
-                                size: 28
-                                avatarUrl: ownerPickRow.modelData.avatar
-                                name: ownerPickRow.modelData.name
-                            }
-
-                            ZText {
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: ownerPickRow.modelData.name
-                                font.weight: ownerPickRow.picked ? Font.DemiBold : Font.Normal
-                                color: ownerPickRow.picked ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                            }
-                        }
-
-                        MouseArea {
-                            id: ownerPickMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: confirmDialog.selectedNewOwnerId = ownerPickRow.modelData.id
-                        }
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: ownerPickRow.title
+                        Accessible.checked: ownerPickRow.picked
+                        Accessible.onToggleAction: ownerPickRow.click()
                     }
                 }
             }

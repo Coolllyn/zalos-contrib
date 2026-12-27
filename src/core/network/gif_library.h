@@ -31,6 +31,10 @@ public:
     }
 
     static QVariantList resultsFromJson(const QJsonObject& data);
+    void setResultsForTesting(const QVariantList& results) {
+        m_results = results;
+        emit resultsChanged();
+    }
     static QVariantList categoriesFromJson(const QJsonObject& data);
 
 signals:

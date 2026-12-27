@@ -13,6 +13,8 @@
 #include "core/platform/theme_manager.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/gif_library.h"
+#include "core/network/sticker_store.h"
+#include "core/paint/emoji_row_item.h"
 #include "core/network/message_scheduler.h"
 #include "core/network/message_translator.h"
 #include "core/views/conversation_info_view.h"
@@ -118,6 +120,90 @@ private slots:
         QCOMPARE(suggest.count(), 0);
         suggest.update(QStringLiteral("plain text"), 10);
         QCOMPARE(suggest.mode(), QString());
+    }
+
+    void testPickerStaysOpenUnderThePointer() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.selectConversation(QStringLiteral("u-picker"), QStringLiteral("Fixture Picker"), QString());
+        client.stickers()->applyCatalogForTesting(QJsonArray{QJsonObject{{"id", 42}, {"name", "Fixture Pack"}}});
+        QJsonArray stickers;
+        for (int i = 1; i <= 24; ++i) stickers.append(QJsonObject{{"id", 1000 + i}, {"cateId", 42}, {"stickerUrl", "qrc:/none.png"}});
+        client.stickers()->applyCategoryForTesting(42, stickers);
+        client.stickers()->selectCategory(42);
+        QVariantList gifs;
+        for (int i = 0; i < 12; ++i) gifs.append(QVariantMap{{"preview", ""}, {"url", QStringLiteral("fixture-%1").arg(i)}});
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1100, 760);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem* chatArea = nullptr;
+        QTRY_VERIFY((chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 300);
+
+        const auto open = [chatArea] { return chatArea->property("emojiPickerOpen").toBool(); };
+        for (const int tab : {0, 1, 2}) {
+            QTest::mouseMove(window, QPoint(3, 3));
+            QVERIFY(QMetaObject::invokeMethod(chatArea, "openEmojiPicker", Q_ARG(int, tab)));
+            if (tab == 2) client.gifs()->setResultsForTesting(gifs);
+            TestSupport::waitForUiSettled(window, 200);
+            auto* picker = chatArea->property("activeEmojiPicker").value<QQuickItem*>();
+            QVERIFY(picker != nullptr);
+            for (const QPointF& spot : {QPointF(0.5, 0.05), QPointF(0.3, 0.4), QPointF(0.31, 0.41), QPointF(0.6, 0.55), QPointF(0.4, 0.75)}) {
+                QTest::mouseMove(window, picker->mapToScene(QPointF(picker->width() * spot.x(), picker->height() * spot.y())).toPoint());
+                QTest::qWait(320);
+                QVERIFY2(chatArea->property("emojiPopupHovered").toBool(),
+                         qPrintable(QStringLiteral("tab %1 lost the pointer at %2,%3").arg(tab).arg(spot.x()).arg(spot.y())));
+                QVERIFY2(open(), qPrintable(QStringLiteral("tab %1 closed with the pointer at %2,%3").arg(tab).arg(spot.x()).arg(spot.y())));
+            }
+            QTest::mouseMove(window, QPoint(3, 3));
+            QTRY_VERIFY(!chatArea->property("emojiPopupHovered").toBool());
+            if (tab == 0) QTRY_VERIFY2(!open(), "the picker must close once the pointer leaves");
+            chatArea->setProperty("emojiPickerOpen", false);
+            QTest::qWait(50);
+        }
+    }
+
+    void testEmojiCellsTakeQuickClicks() {
+        using Zalos::Core::Paint::EmojiRowItem;
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nimport Zalos\nWindow { width: 300; height: 100; visible: true\n"
+                          "Item { objectName: \"host\"; anchors.fill: parent; property bool lit: over.hovered\n"
+                          "HoverHandler { id: over }\n"
+                          "EmojiRowItem { objectName: \"row\"; width: 200; height: 40; cellSize: 40; emojiPixelSize: 22\n"
+                          "glyphs: [\"a\", \"b\", \"c\"]; codes: [\":a\", \":b\", \":c\"]; inserts: [\"a\", \"b\", \"c\"] } } }", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* row = window->findChild<EmojiRowItem*>(QStringLiteral("row"));
+        auto* host = window->findChild<QQuickItem*>(QStringLiteral("host"));
+        QVERIFY(row != nullptr && host != nullptr);
+        QTest::mouseMove(window, QPoint(60, 20));
+        QTRY_COMPARE(row->hoveredCol(), 1);
+        QVERIFY2(host->property("lit").toBool(), "the items above must still see the pointer");
+        QSignalSpy picked(row, &EmojiRowItem::picked);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(60, 20));
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(60, 20));
+        QCOMPARE(picked.count(), 3);
+        QCOMPARE(picked.last().at(0).toString(), QStringLiteral("b"));
     }
 
     void testComposerToolsSetting() {

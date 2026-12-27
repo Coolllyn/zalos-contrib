@@ -166,7 +166,7 @@ QSGNode* PressableItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) 
     }
     const qreal dpr = ScenePaint::pixelRatio(this);
     if (m_backDirty) {
-        auto* layer = new QSGNode;
+        auto* layer = new QSGTransformNode;
         paintBack(layer, dpr);
         replaceLayer(root, root->back, layer, true);
         m_backDirty = false;

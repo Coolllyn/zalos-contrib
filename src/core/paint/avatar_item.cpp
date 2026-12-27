@@ -30,7 +30,7 @@ constexpr int kMaxRetries = 5;
 constexpr int kRetriesBeforeFallback = 2;
 constexpr std::array<int, 4> kRetryDelaysMs{2000, 5000, 15000, 30000};
 
-struct AvatarNode : QSGNode {
+struct AvatarNode : QSGTransformNode {
     QSGOpacityNode* fade{nullptr};
 };
 

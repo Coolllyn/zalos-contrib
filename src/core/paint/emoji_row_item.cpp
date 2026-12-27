@@ -45,19 +45,26 @@ void EmojiRowItem::repaint() {
 
 void EmojiRowItem::hoverEnterEvent(QHoverEvent* event) {
     setHoveredCol(colAt(event->position()));
+    event->ignore();
 }
 
 void EmojiRowItem::hoverMoveEvent(QHoverEvent* event) {
     setHoveredCol(colAt(event->position()));
+    event->ignore();
 }
 
-void EmojiRowItem::hoverLeaveEvent(QHoverEvent*) {
+void EmojiRowItem::hoverLeaveEvent(QHoverEvent* event) {
     setHoveredCol(-1);
+    event->ignore();
 }
 
 void EmojiRowItem::mousePressEvent(QMouseEvent* event) {
     m_pressedCol = colAt(event->position());
     event->setAccepted(m_pressedCol >= 0);
+}
+
+void EmojiRowItem::mouseDoubleClickEvent(QMouseEvent* event) {
+    mousePressEvent(event);
 }
 
 void EmojiRowItem::mouseReleaseEvent(QMouseEvent* event) {
