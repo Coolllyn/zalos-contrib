@@ -5,7 +5,7 @@ import Zalos
 
 Item {
     id: root
-    property int fillMode: VideoOutput.PreserveAspectFit
+    property bool crop: false
     readonly property bool useSoftware: ZaloClient.render.softwareRenderer || GraphicsInfo.api === GraphicsInfo.Software
     readonly property QtObject output: viewLoader.item
     readonly property VideoOutput hardwareOutput: viewLoader.item as VideoOutput
@@ -21,14 +21,14 @@ Item {
     Component {
         id: hardwareComp
         VideoOutput {
-            fillMode: root.fillMode
+            fillMode: root.crop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
         }
     }
 
     Component {
         id: softwareComp
         ZSoftwareVideoItem {
-            fillMode: root.fillMode
+            fillMode: root.crop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
         }
     }
 }

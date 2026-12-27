@@ -5,12 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: previews
-    required property list<var> sharedMedia
-    required property list<var> sharedFiles
-    required property list<var> sharedLinks
-    readonly property int sharedMediaCount: previews.sharedMedia.length
-    readonly property int sharedFilesCount: previews.sharedFiles.length
-    readonly property int sharedLinksCount: previews.sharedLinks.length
+    required property ConversationInfoView info
     signal sectionRequested(string section)
     signal openViewerRequested(string msgId)
     spacing: 8
@@ -21,11 +16,11 @@ ColumnLayout {
         Layout.rightMargin: Theme.dp(12)
         iconName: "image"
         title: I18n.t("Ảnh/Video", "Photos/Videos")
-        count: previews.sharedMediaCount
+        count: previews.info.sharedMediaCount
         onActivated: previews.sectionRequested("media")
     }
     GridLayout {
-        visible: previews.sharedMediaCount > 0
+        visible: previews.info.sharedMediaCount > 0
         Layout.fillWidth: true
         Layout.leftMargin: Theme.dp(16)
         Layout.rightMargin: Theme.dp(16)
@@ -33,14 +28,12 @@ ColumnLayout {
         columnSpacing: 4
         rowSpacing: 4
         Repeater {
-            model: Math.min(8, previews.sharedMediaCount)
+            model: previews.info.mediaPreview
             delegate: Item {
                 id: mediaCell
-                required property int index
-                SharedMediaView {
-                    id: mediaView
-                    source: previews.sharedMedia[mediaCell.index] || ({})
-                }
+                required property string msgId
+                required property string thumb
+                required property bool isVideo
                 Layout.fillWidth: true
                 Layout.preferredHeight: width
                 Rectangle {
@@ -51,7 +44,7 @@ ColumnLayout {
                         objectName: "sharedMediaGlyph"
                         anchors.centerIn: parent
                         visible: !(mediaThumb.status === Image.Ready && TextUtils.urlText(mediaThumb.source) !== "")
-                                 && !mediaView.isVideo
+                                 && !mediaCell.isVideo
                         name: "image"
                         size: 20
                         color: ThemeManager.secondaryTextColor
@@ -60,14 +53,14 @@ ColumnLayout {
                 Image {
                     id: mediaThumb
                     anchors.fill: parent
-                    source: mediaView.thumb !== "" ? MediaSource.toSource(mediaView.thumb) : ""
+                    source: mediaCell.thumb !== "" ? MediaSource.toSource(mediaCell.thumb) : ""
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: 160
                     clip: true
                 }
                 ZIcon {
-                    visible: mediaView.isVideo
+                    visible: mediaCell.isVideo
                     anchors.centerIn: parent
                     name: "play"
                     size: 20
@@ -76,7 +69,7 @@ ColumnLayout {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: previews.openViewerRequested(mediaView.msgId)
+                    onClicked: previews.openViewerRequested(mediaCell.msgId)
                 }
             }
         }
@@ -95,28 +88,25 @@ ColumnLayout {
         Layout.rightMargin: Theme.dp(12)
         iconName: "file"
         title: I18n.t("File", "Files")
-        count: previews.sharedFilesCount
+        count: previews.info.sharedFilesCount
         onActivated: previews.sectionRequested("files")
     }
     Repeater {
-        model: Math.min(3, previews.sharedFilesCount)
+        model: previews.info.filePreview
         delegate: ZText {
             id: fileLine
-            required property int index
-            SharedLinkView {
-                id: fileView
-                source: previews.sharedFiles[fileLine.index] || ({})
-            }
+            required property string title
+            required property string url
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp(16)
             Layout.rightMargin: Theme.dp(16)
-            text: fileView.title
+            text: fileLine.title
             elide: Text.ElideMiddle
             font.pixelSize: Theme.fontSmall
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.files.open(fileView.url, fileView.title)
+                onClicked: ZaloClient.files.open(fileLine.url, fileLine.title)
             }
         }
     }
@@ -134,29 +124,26 @@ ColumnLayout {
         Layout.rightMargin: Theme.dp(12)
         iconName: "link"
         title: I18n.t("Link", "Links")
-        count: previews.sharedLinksCount
+        count: previews.info.sharedLinksCount
         onActivated: previews.sectionRequested("links")
     }
     Repeater {
-        model: Math.min(3, previews.sharedLinksCount)
+        model: previews.info.linkPreview
         delegate: ZText {
             id: linkLine
-            required property int index
-            SharedLinkView {
-                id: linkView
-                source: previews.sharedLinks[linkLine.index] || ({})
-            }
+            required property string title
+            required property string url
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp(16)
             Layout.rightMargin: Theme.dp(16)
-            text: linkView.title
+            text: linkLine.title
             elide: Text.ElideRight
             font.pixelSize: Theme.fontSmall
             color: Theme.linkColor
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ZaloClient.links.openLink(linkView.url)
+                onClicked: ZaloClient.links.openLink(linkLine.url)
             }
         }
     }

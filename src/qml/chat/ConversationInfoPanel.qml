@@ -456,9 +456,7 @@ Rectangle {
                 InfoSharedPreviews {
                     visible: infoView.hasConversation
                     Layout.fillWidth: true
-                    sharedMedia: infoView.sharedMedia
-                    sharedFiles: infoView.sharedFiles
-                    sharedLinks: infoView.sharedLinks
+                    info: infoView
                     onSectionRequested: function(section: string): void { infoView.detailSection = section; }
                     onOpenViewerRequested: function(msgId: string): void { infoView.openViewer(msgId); }
                 }

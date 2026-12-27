@@ -2455,7 +2455,7 @@ private slots:
         QCOMPARE(view.myRole(), QStringLiteral("owner"));
 
         client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81001"))});
-        QTRY_COMPARE(view.sharedMedia().size(), 1);
+        QTRY_COMPARE(view.sharedMediaCount(), 1);
         view.openViewer(QStringLiteral("81001"));
         QCOMPARE(viewer.count(), 1);
         QCOMPARE(viewer.at(0).at(1).toInt(), 0);
@@ -2475,16 +2475,28 @@ private slots:
         client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81002"))});
         QTest::qWait(Zalos::Core::Views::ConversationInfoView::kSharedRefreshDelayMs + 200);
         QCOMPARE(shared.count(), 0);
-        QCOMPARE(view.sharedMedia().size(), 0);
+        QCOMPARE(view.sharedMediaCount(), 0);
 
         view.setActive(true);
-        QCOMPARE(view.sharedMedia().size(), 2);
+        QCOMPARE(view.sharedMediaCount(), 2);
+        QCOMPARE(view.mediaPreview()->count(), 2);
+        QCOMPARE(view.filePreview()->count(), 0);
+        const auto previewCell = [&view](int row, const char* role) {
+            auto* preview = view.mediaPreview();
+            return preview->data(preview->index(row), preview->roleNames().key(role));
+        };
+        QCOMPARE(previewCell(0, "msgId").toString(), QStringLiteral("81002"));
+        QCOMPARE(previewCell(1, "thumb").toString(), QStringLiteral("https://media.example.invalid/81001.jpg"));
+        QCOMPARE(previewCell(0, "isVideo").toBool(), false);
         auto* rows = view.detailModel();
         QCOMPARE(rows->count(), 0);
         client.ui()->openConversationInfoSection(QStringLiteral("media"));
         QCOMPARE(rows->countForCategory(QStringLiteral("media")), 2);
         client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81003"))});
         QTRY_COMPARE(rows->count(), 3);
+        QCOMPARE(rows->data(rows->index(0), Zalos::Core::Models::ConversationSharedModel::MsgIdRole).toString(), QStringLiteral("81003"));
+        QCOMPARE(rows->data(rows->index(0), Zalos::Core::Models::ConversationSharedModel::UrlRole).toString(),
+                 QStringLiteral("https://media.example.invalid/81003.jpg"));
         view.setDetailSection(QStringLiteral("members"));
         QCOMPARE(rows->count(), 6);
         QCOMPARE(rows->countForCategory(QStringLiteral("members")), 6);

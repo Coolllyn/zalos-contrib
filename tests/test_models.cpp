@@ -156,6 +156,26 @@ void compareRows(const MessageModel& actual, const MessageModel& expected)
 
 }
 
+static SharedItem cloudRow(const char* id, SharedKind kind, const char* title, const char* url, qint64 ts, qint64 size) {
+    SharedItem row;
+    row.id = QString::fromLatin1(id);
+    row.kind = kind;
+    row.title = QString::fromUtf8(title);
+    row.url = QString::fromLatin1(url);
+    row.ts = ts;
+    row.fileSize = size;
+    return row;
+}
+
+static QVector<SharedItem> cloudRowsOf(const QVector<SharedItem>& rows, const QString& kind) {
+    static const QStringList kinds{"media", "video", "file", "link", "voice", "map", "bank"};
+    QVector<SharedItem> out;
+    for (const SharedItem& row : rows) {
+        if (kind == QLatin1String("all") || kinds.at(int(row.kind)) == kind) out.append(row);
+    }
+    return out;
+}
+
 class TestModels : public QObject {
     Q_OBJECT
 
@@ -2678,31 +2698,13 @@ private slots:
 
     void testCloudItemsFilterSortGroupAndCounts() {
         const qint64 base = QDateTime(QDate(2026, 11, 2), QTime(9, 0)).toMSecsSinceEpoch();
-        auto fixture = [](const char* msgId, const char* type, const char* title, const char* url,
-                          qint64 ts, double size, const char* dayKey) {
-            QVariantMap m{{QStringLiteral("msgId"), QString::fromLatin1(msgId)},
-                          {QStringLiteral("itemType"), QString::fromLatin1(type)},
-                          {QStringLiteral("title"), QString::fromLatin1(title)},
-                          {QStringLiteral("url"), QString::fromLatin1(url)},
-                          {QStringLiteral("ts"), ts},
-                          {QStringLiteral("fileSize"), size},
-                          {QStringLiteral("dayKey"), QString::fromLatin1(dayKey)}};
-            return QVariant(m);
+        const QVector<SharedItem> items{
+            cloudRow("m1", SharedKind::Media, "alpha photo", "https://img.test/a.jpg", base, 300),
+            cloudRow("m2", SharedKind::File, "gamma.pdf", "https://files.test/g", base - 86400000LL, 5000),
+            cloudRow("m3", SharedKind::Link, "beta note", "https://example.test/beta", base + 1000, 0),
+            cloudRow("m4", SharedKind::File, "delta.txt", "https://files.test/d", base - 2000, 100),
         };
-        const QVariantList items{
-            fixture("m1", "media", "alpha photo", "https://img.test/a.jpg", base, 300, "2026-11-02"),
-            fixture("m2", "file", "gamma.pdf", "https://files.test/g", base - 86400000LL, 5000, "2026-11-01"),
-            fixture("m3", "link", "beta note", "https://example.test/beta", base + 1000, 0, "2026-11-02"),
-            fixture("m4", "file", "delta.txt", "https://files.test/d", base - 2000, 100, "2026-11-02"),
-        };
-        CloudItemsModel model([items](const QString& kind) {
-            if (kind == QLatin1String("all")) return items;
-            QVariantList out;
-            for (const QVariant& v : items) {
-                if (v.toMap().value(QStringLiteral("itemType")).toString() == kind) out.append(v);
-            }
-            return out;
-        });
+        CloudItemsModel model([&items](const QString& kind) { return cloudRowsOf(items, kind); });
         auto rowIds = [&model]() {
             QStringList ids;
             for (int row = 0; row < model.rowCount(); ++row) {
@@ -2716,6 +2718,9 @@ private slots:
         QCOMPARE(model.tabCounts(), (QList<int>{4, 1, 0, 2, 1, 0, 0, 0}));
         QVERIFY(model.groupedByDay());
         QCOMPARE(model.data(model.index(0), CloudItemsModel::DayKeyRole).toString(), QStringLiteral("2026-11-02"));
+        QCOMPARE(model.data(model.index(3), CloudItemsModel::DayKeyRole).toString(), QStringLiteral("2026-11-01"));
+        QCOMPARE(model.data(model.index(0), CloudItemsModel::ItemTypeRole).toString(), QStringLiteral("link"));
+        QCOMPARE(model.data(model.index(1), CloudItemsModel::TimeTextRole).toString(), QStringLiteral("02/11/2026 09:00"));
 
         model.setSearchText(QStringLiteral("  BETA "));
         QCOMPARE(rowIds(), QStringLiteral("m3"));
@@ -2756,31 +2761,44 @@ private slots:
         QCOMPARE(model.selectedCount(), 0);
     }
 
-    void testCloudItemsVideoVoiceFiltersAndDrop() {
-        auto fixture = [](const char* msgId, const char* type, const char* title, qint64 ts, double size) {
-            QVariantMap m{{QStringLiteral("msgId"), QString::fromLatin1(msgId)},
-                          {QStringLiteral("itemType"), QString::fromLatin1(type)},
-                          {QStringLiteral("title"), QString::fromUtf8(title)},
-                          {QStringLiteral("url"), QStringLiteral("https://media.test/") + QString::fromLatin1(msgId)},
-                          {QStringLiteral("ts"), ts},
-                          {QStringLiteral("fileSize"), size}};
-            return QVariant(m);
+    void testCloudItemsOpenAndClick() {
+        const QVector<SharedItem> items{
+            cloudRow("l1", SharedKind::Link, "page", "https://example.test/page", 7000, 0),
+            cloudRow("l2", SharedKind::Link, "empty", "", 6000, 0),
+            cloudRow("b1", SharedKind::Bank, "card", "", 5000, 0),
+            cloudRow("f1", SharedKind::File, "report.pdf", "https://example.test/report", 4000, 70),
         };
-        auto items = std::make_shared<QVariantList>(QVariantList{
-            fixture("p1", "media", "photo one", 5000, 10),
-            fixture("v1", "video", "clip một", 4000, 900),
-            fixture("v2", "video", "clip two", 3000, 300),
-            fixture("a1", "voice", "Tin nhắn thoại", 2000, 40),
-            fixture("f1", "file", "report.pdf", 1000, 70),
-        });
-        CloudItemsModel model([items](const QString& kind) {
-            if (kind == QLatin1String("all")) return *items;
-            QVariantList out;
-            for (const QVariant& v : std::as_const(*items)) {
-                if (v.toMap().value(QStringLiteral("itemType")).toString() == kind) out.append(v);
-            }
-            return out;
-        });
+        CloudItemsModel model([&items](const QString& kind) { return cloudRowsOf(items, kind); });
+        QSignalSpy links(&model, &CloudItemsModel::linkPicked);
+        QSignalSpy files(&model, &CloudItemsModel::filePicked);
+        QSignalSpy messages(&model, &CloudItemsModel::messagePicked);
+        model.refresh();
+        for (int row = -1; row <= model.rowCount(); ++row) model.open(row);
+        QCOMPARE(links.count(), 1);
+        QCOMPARE(links.at(0), (QVariantList{QStringLiteral("https://example.test/page"), QStringLiteral("page")}));
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.at(0).at(0).toString(), QStringLiteral("b1"));
+        QCOMPARE(files.count(), 1);
+        QCOMPARE(files.at(0), (QVariantList{QStringLiteral("https://example.test/report"), QStringLiteral("report.pdf")}));
+
+        model.click(3);
+        QCOMPARE(files.count(), 2);
+        QCOMPARE(model.selectedCount(), 0);
+        model.toggleSelected(QStringLiteral("l1"));
+        model.click(3);
+        QCOMPARE(files.count(), 2);
+        QCOMPARE(model.selectedIds(), (QStringList{QStringLiteral("l1"), QStringLiteral("f1")}));
+    }
+
+    void testCloudItemsVideoVoiceFiltersAndDrop() {
+        QVector<SharedItem> items{
+            cloudRow("p1", SharedKind::Media, "photo one", "https://media.test/p1", 5000, 10),
+            cloudRow("v1", SharedKind::Video, "clip một", "https://media.test/v1", 4000, 900),
+            cloudRow("v2", SharedKind::Video, "clip two", "https://media.test/v2", 3000, 300),
+            cloudRow("a1", SharedKind::Voice, "Tin nhắn thoại", "https://media.test/a1", 2000, 40),
+            cloudRow("f1", SharedKind::File, "report.pdf", "https://media.test/f1", 1000, 70),
+        };
+        CloudItemsModel model([&items](const QString& kind) { return cloudRowsOf(items, kind); });
         auto rowIds = [&model]() {
             QStringList ids;
             for (int row = 0; row < model.rowCount(); ++row) {
@@ -2813,10 +2831,7 @@ private slots:
         model.toggleSelected(QStringLiteral("a1"));
         model.prepareMenu(QStringLiteral("v1"));
         QCOMPARE(model.menuCount(), 2);
-        items->removeIf([](const QVariant& v) {
-            const QString id = v.toMap().value(QStringLiteral("msgId")).toString();
-            return id == QLatin1String("v1") || id == QLatin1String("a1");
-        });
+        items.removeIf([](const SharedItem& row) { return row.id == QLatin1String("v1") || row.id == QLatin1String("a1"); });
         model.dropItems({QStringLiteral("v1"), QStringLiteral("a1")});
         QCOMPARE(rowIds(), QStringLiteral("p1,v2,f1"));
         QCOMPARE(model.sourceCount(), 3);
@@ -2826,9 +2841,7 @@ private slots:
 
         model.setActiveTab(2);
         QCOMPARE(rowIds(), QStringLiteral("v2"));
-        items->removeIf([](const QVariant& v) {
-            return v.toMap().value(QStringLiteral("msgId")).toString() == QLatin1String("v2");
-        });
+        items.removeIf([](const SharedItem& row) { return row.id == QLatin1String("v2"); });
         model.dropItems({QStringLiteral("v2")});
         QCOMPARE(model.count(), 0);
         QCOMPARE(model.tabCounts(), (QList<int>{2, 1, 0, 1, 0, 0, 0, 0}));

@@ -436,6 +436,12 @@ struct FormatStateViewForeign {
     QML_NAMED_ELEMENT(FormatStateView)
 };
 
+struct SharedPreviewModelForeign {
+    Q_GADGET
+    QML_FOREIGN(Zalos::Core::Views::SharedPreviewModel)
+    QML_ANONYMOUS
+};
+
 struct ConversationInfoViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ConversationInfoView)

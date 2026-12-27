@@ -5761,6 +5761,65 @@ Item {
         QCOMPARE(button("chip")->implicitHeight(), 34.0);
     }
 
+    void testOverlayButtonsLookAndKeepFocus() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setThemeMode(ThemeManager::ZaloLight); });
+        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.setData(R"(
+import QtQuick
+import Zalos
+Item {
+    width: 500; height: 60
+    ZIconButton { objectName: "plain"; iconName: "close" }
+    ZIconButton { objectName: "glass"; x: 40; overlayStyle: true; iconName: "close" }
+    ZIconButton { objectName: "tinted"; x: 80; overlayStyle: true; iconName: "close"; iconColor: Qt.rgba(1, 0, 0, 1); hoverColor: Qt.rgba(0, 1, 0, 1) }
+    ZButton { objectName: "overlay"; x: 120; variant: "overlay"; iconName: "pip"; text: "A" }
+    ZButton { objectName: "light"; x: 200; variant: "overlayLight"; iconName: "pip"; text: "A" }
+    ZButton { objectName: "flat"; x: 280; variant: "overlayFlat"; text: "A" }
+    ZButton { objectName: "picked"; x: 360; variant: "overlayFlat"; active: true; text: "A" }
+}
+)", QUrl(QStringLiteral("qrc:/qt/qml/Zalos/src/qml/OverlayButtons.qml")));
+        std::unique_ptr<QObject> root(comp.create());
+        QVERIFY2(root, qPrintable(comp.errorString()));
+        const auto icon = [&root](const char* name) { return root->findChild<IconButtonItem*>(QLatin1String(name)); };
+        const auto label = [&root](const char* name) { return root->findChild<ButtonItem*>(QLatin1String(name)); };
+
+        QVERIFY(icon("plain")->activeFocusOnTab());
+        QVERIFY(!icon("plain")->hoverColor().isValid());
+        QVERIFY(!icon("glass")->activeFocusOnTab());
+        QCOMPARE(icon("glass")->iconColor(), QColor(Qt::white));
+        QCOMPARE(icon("glass")->hoverColor(), QColor(255, 255, 255, 46));
+        QCOMPARE(icon("glass")->pressedScale(), 1.0);
+        QCOMPARE(icon("tinted")->iconColor(), QColor(Qt::red));
+        QCOMPARE(icon("tinted")->hoverColor(), QColor(0, 255, 0));
+
+        QVERIFY(label("overlay")->activeFocusOnTab());
+        QVERIFY(label("light")->activeFocusOnTab());
+        QVERIFY(!label("flat")->activeFocusOnTab());
+        QCOMPARE(label("overlay")->height(), 34.0);
+        QCOMPARE(label("flat")->height(), 36.0);
+        for (const int mode : {int(ThemeManager::ZaloLight), int(ThemeManager::ZaloDark)}) {
+            themeMgr.setThemeMode(mode);
+            QCOMPARE(label("overlay")->colors().fill, QColor(255, 255, 255, 41));
+            QCOMPARE(label("overlay")->colors().hover, QColor(255, 255, 255, 69));
+            QCOMPARE(label("overlay")->colors().text, QColor(Qt::white));
+            QCOMPARE(label("light")->colors().fill, themeMgr.controlFillColor());
+            QCOMPARE(label("light")->colors().text, themeMgr.textColor());
+            QCOMPARE(label("flat")->colors().fill.alpha(), 0);
+            QCOMPARE(label("flat")->colors().hover, QColor(255, 255, 255, 46));
+            QCOMPARE(label("picked")->colors().fill, themeMgr.accentColor());
+            QCOMPARE(label("picked")->colors().hover, themeMgr.accentColor());
+        }
+    }
+
     void testChatNoticeBarsFollowTheirState() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;

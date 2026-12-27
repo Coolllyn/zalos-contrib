@@ -26,6 +26,10 @@ constexpr int kButtonSpacing = 6;
 constexpr int kButtonRadius = 6;
 constexpr int kChipHeight = 28;
 constexpr int kChipPadding = 20;
+constexpr int kOverlayPadding = 20;
+constexpr int kOverlayFlatHeight = 36;
+
+QColor overlayWhite(int alpha) { return QColor(255, 255, 255, alpha); }
 
 }
 
@@ -34,24 +38,36 @@ IconButtonItem::IconButtonItem(QQuickItem* parent) : PressableItem(parent) {
 }
 
 QColor IconButtonItem::iconColor() const {
-    if (m_iconColor.isValid() || !ThemeManager::s_instance) return m_iconColor;
+    if (m_iconColor.isValid()) return m_iconColor;
+    if (m_overlayStyle) return Qt::white;
+    if (!ThemeManager::s_instance) return m_iconColor;
     return ThemeManager::s_instance->textColor();
 }
 
+QColor IconButtonItem::hoverColor() const {
+    return m_overlayStyle && !m_hoverColor.isValid() ? overlayWhite(46) : m_hoverColor;
+}
+
 QColor IconButtonItem::color() const {
-    if (m_hoverColor.isValid()) {
+    if (const QColor hover = hoverColor(); hover.isValid()) {
         QColor idle = m_color;
         if (!idle.isValid()) {
-            idle = m_hoverColor;
+            idle = hover;
             idle.setAlpha(0);
         }
-        return ScenePaint::blend(idle, m_hoverColor, (pressed() ? 1.0 : hoverProgress()) * (1.0 - m_muting.value()));
+        return ScenePaint::blend(idle, hover, (pressed() ? 1.0 : hoverProgress()) * (1.0 - m_muting.value()));
     }
     const auto* theme = ThemeManager::s_instance;
     if (m_color.isValid() || !theme) return m_color;
     if (m_pressTint && pressed()) return theme->selectedColor();
     if (m_highlighted) return theme->hoverColor();
     return ScenePaint::blend(theme->hoverClearColor(), theme->hoverColor(), hoverProgress());
+}
+
+void IconButtonItem::setOverlayStyle(bool overlay) {
+    if (!assign(m_overlayStyle, overlay, &IconButtonItem::overlayStyleChanged)) return;
+    setPressedScale(overlay ? 1.0 : 0.92);
+    setActiveFocusOnTab(!overlay);
 }
 
 void IconButtonItem::setFadeDuration(int duration) {
@@ -82,7 +98,7 @@ void IconButtonItem::measure() {
 void IconButtonItem::stateChanged() {
     run(m_scale, pressed() ? m_pressedScale : (hovered() ? m_hoverScale : 1.0), m_hoverScale > 1.0 ? kGrowMs : kPressMs);
     setScale(m_scale.value());
-    if (m_hoverColor.isValid() || (!m_color.isValid() && !m_highlighted && !(m_pressTint && pressed()))) update();
+    if (hoverColor().isValid() || (!m_color.isValid() && !m_highlighted && !(m_pressTint && pressed()))) update();
     else repaintBack();
 }
 
@@ -92,7 +108,7 @@ void IconButtonItem::frame() {
 }
 
 qreal IconButtonItem::overlayOpacity() const {
-    if (m_hoverColor.isValid()) return (pressed() ? 1.0 : hoverProgress()) * (1.0 - m_muting.value());
+    if (hoverColor().isValid()) return (pressed() ? 1.0 : hoverProgress()) * (1.0 - m_muting.value());
     const auto* theme = ThemeManager::s_instance;
     if (!m_color.isValid() && theme && !(m_pressTint && pressed()) && !m_highlighted) return hoverProgress();
     return 0.0;
@@ -107,9 +123,9 @@ void IconButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
 
     QColor idle;
     QColor overlay;
-    if (m_hoverColor.isValid()) {
+    if (hoverColor().isValid()) {
         idle = m_color;
-        overlay = m_hoverColor;
+        overlay = hoverColor();
     } else if (!m_color.isValid() && theme) {
         if (m_pressTint && pressed()) idle = theme->selectedColor();
         else if (m_highlighted) idle = theme->hoverColor();
@@ -157,14 +173,15 @@ ButtonItem::ButtonItem(QQuickItem* parent) : PressableItem(parent) {
 }
 
 void ButtonItem::setVariant(const QString& variant) {
-    const bool wasChip = isChip();
-    if (!assign(m_variant, variant, &ButtonItem::variantChanged) || wasChip == isChip()) return;
-    setActiveFocusOnTab(wasChip);
-    setFocusOnPress(wasChip);
+    const bool tookFocus = takesFocus();
+    if (!assign(m_variant, variant, &ButtonItem::variantChanged) || tookFocus == takesFocus()) return;
+    setActiveFocusOnTab(!tookFocus);
+    setFocusOnPress(!tookFocus);
 }
 
 QFont ButtonItem::labelFont() const {
     if (isChip()) return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), m_active ? QFont::DemiBold : QFont::Normal);
+    if (isOverlay() && !isFlatOverlay()) return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), QFont::Medium);
     return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
 }
 
@@ -184,6 +201,13 @@ ButtonItem::Colors ButtonItem::colors() const {
         colors.hover = m_active || flat ? colors.fill : theme->inputFillHoverColor();
         colors.text = accentText ? theme->accentTonalTextColor() : theme->textColor();
         colors.border = Qt::transparent;
+    } else if (isFlatOverlay()) {
+        const QColor fill = m_active ? theme->accentColor() : QColor(Qt::transparent);
+        colors = {fill, m_active ? fill : overlayWhite(46), Qt::white, Qt::transparent};
+    } else if (m_variant == QLatin1String("overlayLight")) {
+        colors = {theme->controlFillColor(), theme->controlFillHoverColor(), theme->textColor(), theme->controlBorderColor()};
+    } else if (isOverlay()) {
+        colors = {overlayWhite(41), overlayWhite(69), Qt::white, overlayWhite(53)};
     } else if (danger) {
         colors = {theme->badgeColor(), theme->dangerHoverColor(), Qt::white, Qt::transparent};
     } else if (m_variant == QLatin1String("accent")) {
@@ -195,7 +219,7 @@ ButtonItem::Colors ButtonItem::colors() const {
                   secondary ? theme->secondaryButtonHoverColor() : theme->buttonHoverColor(), theme->secondaryButtonTextColor(),
                   secondary ? theme->secondaryButtonBorderColor() : QColor(Qt::transparent)};
     }
-    if (!isEnabled() && theme->hasSystemButtonColor() && !danger) {
+    if (!isEnabled() && theme->hasSystemButtonColor() && !danger && !isOverlay()) {
         colors.fill = theme->disabledButtonFillColor();
         colors.hover = colors.fill;
         colors.text = theme->disabledButtonTextColor();
@@ -210,11 +234,15 @@ void ButtonItem::measure() {
         setImplicitSize(content + ScenePaint::dp(kChipPadding), ScenePaint::dp(kChipHeight));
         return;
     }
+    if (isOverlay()) {
+        setImplicitSize(content + ScenePaint::dp(kOverlayPadding), ScenePaint::dp(isFlatOverlay() ? kOverlayFlatHeight : kButtonHeight));
+        return;
+    }
     setImplicitSize(qMax<qreal>(ScenePaint::dp(kButtonMinWidth), content + ScenePaint::dp(kButtonPadding)), ScenePaint::dp(kButtonHeight));
 }
 
 void ButtonItem::stateChanged() {
-    run(m_tint, hovered() || pressed() ? 1.0 : 0.0, isChip() ? 0 : kTintMs);
+    run(m_tint, hovered() || pressed() ? 1.0 : 0.0, isChip() || isOverlay() ? 0 : kTintMs);
     update();
 }
 
@@ -223,10 +251,12 @@ void ButtonItem::frame() {
 }
 
 void ButtonItem::paintBack(QSGNode* parent, qreal dpr) const {
-    const Colors look = colors();
-    const qreal radius = isChip() ? height() / 2.0 : qreal(ScenePaint::dp(kButtonRadius));
-    const qreal borderWidth = look.border.alpha() > 0 ? 1.0 : 0.0;
-    ScenePaint::addBox(parent, window(), boundingRect(), {.fill = look.fill, .radius = radius}, dpr);
+    Colors look = colors();
+    const bool ring = isOverlay() && !isFlatOverlay() && hasActiveFocus();
+    if (ring && ThemeManager::s_instance) look.border = ThemeManager::s_instance->accentColor();
+    const qreal radius = isChip() || isOverlay() ? height() / 2.0 : qreal(ScenePaint::dp(kButtonRadius));
+    const qreal borderWidth = look.border.alpha() > 0 ? (ring ? 2.0 : 1.0) : 0.0;
+    if (look.fill.alpha() > 0) ScenePaint::addBox(parent, window(), boundingRect(), {.fill = look.fill, .radius = radius}, dpr);
     if (look.hover != look.fill) {
         auto* fade = new QSGOpacityNode;
         fade->setOpacity(m_tint.value());

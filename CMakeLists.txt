@@ -208,6 +208,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/network/deep_link.cpp
     src/core/models/message_search_model.h
     src/core/models/message_search_model.cpp
+    src/core/models/shared_item.h
     src/core/models/cloud_items_model.h
     src/core/models/cloud_items_model.cpp
     src/core/models/variant_row_model.h
@@ -408,6 +409,8 @@ set(ZALOS_APP_SOURCES
     src/core/call/call_stage_item.cpp
     src/core/call/call_texts.h
     src/core/call/call_texts.cpp
+    src/core/call/call_video_feed.h
+    src/core/call/call_video_feed.cpp
     src/core/call/call_wire.h
     src/core/call/call_wire.cpp
     src/core/call/group_call_tiles.h
@@ -823,6 +826,7 @@ qt_add_qml_module(zalos_app
         src/qml/call/CallGroupGrid.qml
         src/qml/call/CallParticipantStrip.qml
         src/qml/call/CallScreenPicker.qml
+        src/qml/call/CallVideoSlot.qml
         src/qml/chat/ChatJumpDownButton.qml
         src/qml/chat/ChatReactionJumpButton.qml
         src/qml/chat/ChatUnreadBar.qml

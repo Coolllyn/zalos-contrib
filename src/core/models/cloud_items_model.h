@@ -5,11 +5,11 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QStringList>
-#include <QVariantList>
-#include <QVariantMap>
 #include <QVector>
 
 #include <functional>
+
+#include "shared_item.h"
 
 namespace Zalos::Core::Models {
 
@@ -29,15 +29,13 @@ class CloudItemsModel : public QAbstractListModel {
     Q_PROPERTY(QStringList menuTargets READ menuTargets NOTIFY menuChanged FINAL)
 
 public:
-    using Provider = std::function<QVariantList(const QString& kind)>;
+    using Provider = std::function<QVector<SharedItem>(const QString& kind)>;
 
     enum Roles {
         MsgIdRole = Qt::UserRole + 1,
         ItemTypeRole,
         TitleRole,
-        UrlRole,
         ThumbRole,
-        IsVideoRole,
         FileSizeRole,
         BinBankRole,
         LabelRole,
@@ -71,7 +69,8 @@ public:
     Q_INVOKABLE void reset();
     Q_INVOKABLE void toggleSelected(const QString& msgId);
     Q_INVOKABLE void prepareMenu(const QString& msgId);
-    Q_INVOKABLE QVariantMap rowAt(int row) const;
+    Q_INVOKABLE void open(int row);
+    Q_INVOKABLE void click(int row);
     Q_INVOKABLE void clearSelection();
     void dropItems(const QStringList& msgIds);
 
@@ -80,22 +79,15 @@ signals:
     void countsChanged();
     void selectionChanged();
     void menuChanged();
+    void linkPicked(const QString& url, const QString& title);
+    void filePicked(const QString& url, const QString& title);
+    void messagePicked(const QString& msgId);
 
 private:
     struct Item {
-        QString msgId;
-        QString itemType;
-        QString title;
-        QString url;
-        QString thumb;
-        QString timeStr;
-        QString dayKey;
+        SharedItem row;
         QString foldedTitle;
         QString foldedUrl;
-        double ts{0.0};
-        double fileSize{0.0};
-        int binBank{0};
-        bool isVideo{false};
     };
     void setSource(QVector<Item> source);
     void rebuildView();

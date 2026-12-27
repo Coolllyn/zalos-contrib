@@ -285,13 +285,6 @@ Rectangle {
         }
     }
 
-    component OverlayButton: ZIconButton {
-        iconColor: "#FFFFFF"
-        hoverColor: "#2EFFFFFF"
-        pressedScale: 1.0
-        activeFocusOnTab: false
-    }
-
     Component {
         id: videoPlayerComponent
         MediaPlayer {
@@ -552,11 +545,12 @@ Rectangle {
         }
         Repeater {
             model: navStepModel
-            OverlayButton {
+            ZIconButton {
                 id: navBtn
                 required property int step
                 required property string icon
                 required property bool atLeft
+                overlayStyle: true
                 visible: root.count > 1
                 width: Theme.dp(44)
                 height: Theme.dp(44)
@@ -592,7 +586,8 @@ Rectangle {
                 anchors.rightMargin: Theme.dp(14)
                 spacing: Theme.dp(10)
 
-                OverlayButton {
+                ZIconButton {
+                    overlayStyle: true
                     iconName: root.videoPlaying ? "pause" : "play"
                     onClicked: root.toggleVideoPlayback()
                 }
@@ -639,7 +634,8 @@ Rectangle {
                     }
                 }
 
-                OverlayButton {
+                ZIconButton {
+                    overlayStyle: true
                     iconName: root.videoMuted ? "volume_off" : "volume"
                     onClicked: {
                         if (root.videoPlayer) {
@@ -709,45 +705,20 @@ Rectangle {
                 Layout.preferredWidth: Theme.dp(36)
                 Layout.preferredHeight: Theme.dp(36)
                 iconSize: 20
-                iconColor: "#FFFFFF"
+                overlayStyle: true
                 color: tb.active ? Theme.zaloBlue : ThemeManager.hoverClearColor
-                hoverColor: "#2EFFFFFF"
                 hoverMuted: tb.active
-                pressedScale: 1.0
-                activeFocusOnTab: false
                 tooltipDelay: 400
             }
 
-            component ToolButtonLabel: Rectangle {
+            component ToolButtonLabel: ZButton {
                 id: tl
                 property string tip: ""
-                property string label: ""
-                property bool active: false
-                signal clicked()
-                implicitHeight: Theme.dp(36)
-                implicitWidth: labelText.implicitWidth + Theme.dp(20)
-                width: implicitWidth
-                height: implicitHeight
-                radius: height / 2
+                variant: "overlayFlat"
                 opacity: tl.enabled ? 1.0 : 0.45
-                color: tl.active ? Theme.zaloBlue : (tlMouse.containsMouse && tl.enabled ? "#2EFFFFFF" : ThemeManager.hoverClearColor)
-                ZText {
-                    id: labelText
-                    anchors.centerIn: tl
-                    text: tl.label
-                    color: "#FFFFFF"
-                }
-                MouseArea {
-                    id: tlMouse
-                    anchors.fill: tl
-                    enabled: tl.enabled
-                    hoverEnabled: true
-                    cursorShape: tl.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: tl.clicked()
-                }
                 ZLazyTip {
                     host: tl
-                    shown: tlMouse.containsMouse && tl.enabled && tl.tip !== ""
+                    shown: tl.hovered && tl.enabled && tl.tip !== ""
                     openDelay: 400
                     text: tl.tip
                 }
@@ -776,7 +747,7 @@ Rectangle {
                     spacing: Theme.dp(4)
 
                     ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_out"; tooltip: I18n.t("Thu nhỏ (− hoặc Ctrl+cuộn chuột)", "Zoom out (− or Ctrl+scroll)"); onClicked: ImageViewerState.zoomBy(0.8) }
-                    ToolButtonLabel { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: ImageViewerState.fitView() }
+                    ToolButtonLabel { visible: !root.isVideo; text: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: ImageViewerState.fitView() }
                     ToolButtonIcon { visible: !root.isVideo; iconName: "zoom_in"; tooltip: I18n.t("Phóng to (+ hoặc Ctrl+cuộn chuột)", "Zoom in (+ or Ctrl+scroll)"); onClicked: ImageViewerState.zoomBy(1.25) }
                     ToolButtonIcon { visible: !root.isVideo && !root.screenshotMode; iconName: "rotate"; tooltip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: ImageViewerState.rotate(90) }
                     ToolButtonIcon {
@@ -811,7 +782,7 @@ Rectangle {
                         objectName: "imageViewerAttachAction"
                         visible: !root.screenshotMode && (ImageViewerState.composing || (ImageViewerState.draftUrl !== "" && root.strokeCount > 0))
                         active: true
-                        label: I18n.t("Thêm vào tin nhắn", "Add to message")
+                        text: I18n.t("Thêm vào tin nhắn", "Add to message")
                         tip: I18n.t("Gửi bản vẽ kèm tin nhắn đang soạn", "Attach this drawing to the message you are writing")
                         onClicked: root.finishComposing()
                     }
@@ -833,16 +804,18 @@ Rectangle {
                         objectName: "screenshotDraftButton"
                         visible: root.screenshotMode
                         enabled: root.canSendOrDraft
-                        label: I18n.t("Đưa vào ô soạn thảo", "Add to composer")
+                        text: I18n.t("Đưa vào ô soạn thảo", "Add to composer")
                         tip: I18n.t("Đưa ảnh chụp vào ô soạn thảo tin nhắn", "Add screenshot to message composer")
                         onClicked: ZaloClient.screenshot.addToDraft()
                     }
                     ToolButtonLabel {
+                        id: sendNowButton
                         objectName: "screenshotSendButton"
+                        width: Math.max(Theme.dp(72), sendNowButton.implicitWidth)
                         visible: root.screenshotMode
                         active: true
                         enabled: root.canSendOrDraft
-                        label: I18n.t("Gửi ngay", "Send now")
+                        text: I18n.t("Gửi ngay", "Send now")
                         tip: I18n.t("Gửi ảnh chụp vào cuộc trò chuyện hiện tại", "Send screenshot to current chat")
                         onClicked: ZaloClient.screenshot.sendToChat()
                     }
@@ -882,26 +855,26 @@ Rectangle {
                         }
                         ToolButtonLabel {
                             objectName: "selectAllAction"
-                            label: I18n.t("Chọn tất cả", "Select all")
+                            text: I18n.t("Chọn tất cả", "Select all")
                             tip: I18n.t("Chọn tất cả ảnh và video", "Select all pictures and videos")
                             onClicked: ImageViewerState.selectAll()
                         }
                         ToolButtonLabel {
                             objectName: "downloadSelectedAction"
-                            label: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
+                            text: I18n.t("Tải xuống (" + ImageViewerState.selectedCount + ")", "Download (" + ImageViewerState.selectedCount + ")")
                             tip: I18n.t("Tải các mục đã chọn về máy", "Download the selected items")
                             onClicked: root.downloadSelected()
                         }
                         ToolButtonLabel {
                             objectName: "clearSelectionAction"
-                            label: I18n.t("Bỏ chọn", "Clear")
+                            text: I18n.t("Bỏ chọn", "Clear")
                             tip: I18n.t("Bỏ chọn tất cả", "Clear the selection")
                             onClicked: ImageViewerState.clearSelection()
                         }
                         ToolButtonLabel {
                             objectName: "doneSelectionAction"
                             active: true
-                            label: I18n.t("Xong", "Done")
+                            text: I18n.t("Xong", "Done")
                             tip: I18n.t("Thoát chế độ chọn", "Leave selection mode")
                             onClicked: ImageViewerState.setSelectionMode(false)
                         }

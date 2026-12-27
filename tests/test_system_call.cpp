@@ -31,6 +31,7 @@
 #include "core/paint/drawn_item.h"
 #include "test_settle.h"
 #include "core/call/call_texts.h"
+#include "core/call/call_video_feed.h"
 #include "core/base/app_settings.h"
 #include "core/platform/text_utils.h"
 #include "core/platform/vulkan_probe.h"
@@ -980,6 +981,93 @@ private slots:
         QCOMPARE(tiles().last(), qMakePair(7001, 1280));
     }
 
+    void testVideoFeedHandsTheSourceOverInAnyOrder() {
+        CallBridge bridge(nullptr);
+        QVideoSink stageSink;
+        QVideoSink miniSink;
+        for (const int source : {int(CallVideoFeed::Peer), int(CallVideoFeed::Local), 7001}) {
+            CallVideoFeed stage;
+            stage.setCalls(&bridge);
+            stage.setSource(source);
+            QVERIFY(!stage.feeding());
+            stage.setSink(&stageSink);
+            QVERIFY(stage.feeding());
+
+            auto mini = std::make_unique<CallVideoFeed>();
+            mini->setCalls(&bridge);
+            mini->setSink(&miniSink);
+            mini->setSource(source);
+            QVERIFY(mini->feeding());
+            QVERIFY(!stage.feeding());
+            stage.setSink(nullptr);
+            QVERIFY2(mini->feeding(), "a late detach of the old view must leave the new one alone");
+
+            stage.setSink(&stageSink);
+            QVERIFY(stage.feeding());
+            mini.reset();
+            QVERIFY(stage.feeding());
+
+            mini = std::make_unique<CallVideoFeed>();
+            mini->setCalls(&bridge);
+            mini->setSource(source);
+            mini->setSink(&miniSink);
+            QVERIFY(mini->feeding());
+            mini.reset();
+            QVERIFY2(stage.feeding(), "closing the newer view must hand the source back");
+
+            stage.setSource(CallVideoFeed::None);
+            QVERIFY(!stage.feeding());
+        }
+    }
+
+    void testVideoFeedSwapsSourcesBetweenTwoTiles() {
+        CallBridge bridge(nullptr);
+        QVideoSink firstSink;
+        QVideoSink secondSink;
+        CallVideoFeed first;
+        CallVideoFeed second;
+        first.setCalls(&bridge);
+        second.setCalls(&bridge);
+        first.setSource(7001);
+        second.setSource(7002);
+        first.setSink(&firstSink);
+        second.setSink(&secondSink);
+        first.setSource(7002);
+        second.setSource(7001);
+        QVERIFY(first.feeding());
+        QVERIFY(second.feeding());
+    }
+
+    void testVideoFeedDebouncesTheTileWidth() {
+        CallBridge bridge(nullptr);
+        bridge.recordUiActionsForTesting();
+        const auto widths = [&bridge]() {
+            QList<QPair<int, int>> out;
+            for (const QJsonObject& action : bridge.sentUiActionsForTesting())
+                if (action.value("action").toString() == QLatin1String("tile"))
+                    out.append({action.value("src").toInt(), action.value("width").toInt()});
+            return out;
+        };
+        QVideoSink sink;
+        QVideoSink peerSink;
+        CallVideoFeed peer;
+        peer.setCalls(&bridge);
+        peer.setSource(CallVideoFeed::Peer);
+        peer.setSink(&peerSink);
+        peer.setPixelWidth(900);
+        CallVideoFeed feed;
+        feed.setCalls(&bridge);
+        feed.setSource(7001);
+        feed.setSink(&sink);
+        for (int width = 300; width <= 640; width += 20) feed.setPixelWidth(width);
+        QVERIFY(widths().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(widths(), (QList<QPair<int, int>>{{7001, 640}}), 3000);
+        feed.setSink(nullptr);
+        feed.setPixelWidth(320);
+        QTest::qWait(400);
+        QCOMPARE(widths().size(), 1);
+    }
+
     void testPeerVideoDecodeToSink() {
         using namespace Zalos::Core::Call;
         if (!CallBridge::videoSupported())
@@ -1035,6 +1123,26 @@ private slots:
         QCOMPARE(sink.videoFrame().size(), size);
         QVERIFY(calls->peerVideoActive());
         QVERIFY(activeSpy.count() >= 1);
+
+        QVideoSink overlaySink;
+        QVideoSink nextSink;
+        CallVideoFeed overlayFeed;
+        overlayFeed.setCalls(calls);
+        overlayFeed.setSource(CallVideoFeed::Peer);
+        overlayFeed.setSink(&overlaySink);
+        CallVideoFeed nextFeed;
+        nextFeed.setCalls(calls);
+        nextFeed.setSource(CallVideoFeed::Peer);
+        nextFeed.setSink(&nextSink);
+        overlayFeed.setSink(nullptr);
+        QByteArray again;
+        for (const auto& u : units)
+            again += QByteArray(R"({"type":"video","key":)") + (u.first ? "true" : "false")
+                     + R"(,"codec":"avc1.42E01E","bin":)" + QByteArray::number(u.second.size()) + "}\n" + u.second;
+        calls->injectUiBytesForTesting(again);
+        QTRY_VERIFY_WITH_TIMEOUT(nextSink.videoFrame().isValid(), 5000);
+        QVERIFY(!overlaySink.videoFrame().isValid());
+        calls->setPeerVideoSink(&sink);
 
         calls->injectUiLineForTesting(R"({"type":"close"})");
         calls->hangup();
@@ -1995,6 +2103,51 @@ private slots:
         QCOMPARE(texts.phaseText(), QStringLiteral("Call ended · 01:05"));
         texts.setCalls(nullptr);
         QCOMPARE(texts.phaseText(), QString());
+    }
+
+    void testCallVideoNoteNamesTheFirstTrouble() {
+        const auto note = [](const char* error, bool codecMissing, bool video, bool noCamera, bool sharing) {
+            return callVideoNoteText({QString::fromLatin1(error), codecMissing, video, noCamera, sharing}, true);
+        };
+        QCOMPARE(note("", false, true, false, false), QString());
+        QCOMPARE(note("", true, false, false, false), QString());
+        QVERIFY(note("", true, true, true, false).startsWith(QStringLiteral("OpenH264 is not installed")));
+        QVERIFY(note("", true, false, false, true).startsWith(QStringLiteral("OpenH264 is not installed")));
+        QCOMPARE(note("no_screen", false, true, true, false), QStringLiteral("No screen found to share."));
+        const QString noCamera = QStringLiteral("No camera found: the other person only hears you.");
+        QCOMPARE(note("", false, true, true, false), noCamera);
+        QCOMPARE(note("no_camera", false, true, false, false), noCamera);
+        QCOMPARE(note("no_camera", false, false, false, false), QString());
+        QCOMPARE(note("screen_capture_unavailable", false, false, false, false),
+                 QStringLiteral("Screen sharing isn't available on this computer, so nothing is shared."));
+        QCOMPARE(note("no_encoder", false, true, false, false), QString());
+        QCOMPARE(note("camera_busy", false, true, false, false), QStringLiteral("Couldn't open the camera. Another app may be using it."));
+        QCOMPARE(callVideoNoteText({QStringLiteral("no_screen"), false, true, false, false}, false),
+                 QStringLiteral("Không tìm thấy màn hình để chia sẻ."));
+    }
+
+    void testCallDurationRunsOnlyWhileConnected() {
+        CallBridge bridge(nullptr);
+        CallTexts texts;
+        texts.setCalls(&bridge);
+        const auto state = [&bridge](const char* phase, qint64 since) {
+            bridge.injectUiLineForTesting(QByteArray(R"({"type":"state","name":"Peer","phase":")") + phase
+                                          + R"(","since":)" + QByteArray::number(since) + "}");
+        };
+        state("outgoing", 0);
+        QCOMPARE(texts.durationText(), QString());
+        state("connected", QDateTime::currentMSecsSinceEpoch() - 65200);
+        QCOMPARE(texts.durationText(), QStringLiteral("01:05"));
+        QTRY_COMPARE_WITH_TIMEOUT(texts.durationText(), QStringLiteral("01:06"), 3000);
+
+        texts.setTicking(false);
+        const QString paused = texts.durationText();
+        QTest::qWait(1200);
+        QCOMPARE(texts.durationText(), paused);
+        texts.setTicking(true);
+        QVERIFY(texts.durationText() != paused);
+        bridge.injectUiLineForTesting(R"({"type":"close"})");
+        QCOMPARE(texts.durationText(), QString());
     }
 
     void testCallAndShortcutTextsSwitchLanguageAtOnce() {

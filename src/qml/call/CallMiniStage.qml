@@ -7,8 +7,6 @@ Item {
     id: miniStage
     property bool groupVideoShown: false
     property bool miniHasVideo: false
-    property int featuredSid: 0
-    property bool featuredHasVideo: false
     property string phase: ""
     property string durationText: ""
     property string phaseText: ""
@@ -16,78 +14,17 @@ Item {
     property bool screenSharePending: false
     signal expandRequested()
 
-    Item {
-        id: miniFeatured
+    CallVideoSlot {
+        id: miniVideo
         objectName: "callMiniFeatured"
         anchors.left: miniStage.left
         anchors.right: miniStage.right
         anchors.top: miniStage.top
         anchors.bottom: miniBar.top
-        visible: miniStage.groupVideoShown && miniStage.featuredHasVideo && miniStage.featuredSid !== 0
-        readonly property int sid: miniStage.featuredSid
-        readonly property ZVideoView featuredView: miniFeaturedVideo.item as ZVideoView
-        property int boundSid: 0
-
-        function unbindSink(): void {
-            if (boundSid === -1) ZaloClient.calls.capture.setLocalVideoSink(null);
-            else if (boundSid !== 0) ZaloClient.calls.setMemberVideoSink(boundSid, null);
-            boundSid = 0;
-        }
-
-        function bindSink(): void {
-            if (boundSid !== sid) unbindSink();
-            if (sid === 0 || !featuredView) return;
-            boundSid = sid;
-            if (sid === -1) ZaloClient.calls.capture.setLocalVideoSink(featuredView.videoSink);
-            else ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
-        }
-
-        function reportTileWidth(): void {
-            if (!miniFeatured.visible || miniFeatured.sid <= 0) return;
-            ZaloClient.calls.reportTileWidth(miniFeatured.sid, Math.round(miniFeatured.width * Screen.devicePixelRatio));
-        }
-
-        onSidChanged: {
-            miniFeatured.bindSink();
-            miniTileWidthTimer.restart();
-        }
-        onVisibleChanged: {
-            if (miniFeatured.visible) bindMiniSinkTimer.restart();
-            miniTileWidthTimer.restart();
-        }
-        onWidthChanged: miniTileWidthTimer.restart()
-
-        Timer {
-            id: miniTileWidthTimer
-            interval: 300
-            onTriggered: miniFeatured.reportTileWidth()
-        }
-
-        Timer {
-            id: bindMiniSinkTimer
-            interval: 0
-            onTriggered: miniFeatured.bindSink()
-        }
-        Loader {
-            id: miniFeaturedVideo
-            anchors.fill: parent
-            active: miniFeatured.visible
-            source: active ? "../common/ZVideoView.qml" : ""
-            transform: Scale { origin.x: miniFeaturedVideo.width / 2; xScale: (miniFeatured.sid === -1 && !ZaloClient.calls.capture.screenShareOn) ? -1 : 1 }
-            onLoaded: bindMiniSinkTimer.restart()
-            onActiveChanged: if (!active) miniFeatured.unbindSink()
-        }
-        Connections {
-            target: miniFeaturedVideo.item
-            function onVideoSinkChanged(): void { miniFeatured.bindSink(); }
-        }
-        Connections {
-            target: ZaloClient.calls
-            function onStateChanged(): void { bindMiniSinkTimer.restart(); }
-            function onGroupVideoChanged(): void { bindMiniSinkTimer.restart(); }
-        }
-        Component.onCompleted: bindMiniSinkTimer.restart()
-        Component.onDestruction: miniFeatured.unbindSink()
+        visible: miniStage.groupVideoShown && miniStage.miniHasVideo
+        shown: miniVideo.visible
+        feedSource: ZaloClient.calls.groupTiles.featuredSid
+        mirrored: miniVideo.feedSource === CallVideoFeed.Local && !ZaloClient.calls.capture.screenShareOn
     }
 
     RowLayout {
@@ -138,8 +75,7 @@ Item {
         hoverColor: "#42FFFFFF"
         iconSize: 16
         iconColor: mb.on ? "#E5383B" : "#FFFFFF"
-        pressedScale: 1.0
-        activeFocusOnTab: false
+        overlayStyle: true
         tooltipDelay: 400
     }
 

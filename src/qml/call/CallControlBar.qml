@@ -37,37 +37,25 @@ Item {
 
     function placeQuickReplyMenu(): void {
         if (bar.quickReplyAnchor === null) return;
-        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, T.Overlay.overlay, 0, -Theme.dp(6));
+        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, T.Overlay.overlay, 0, -Theme.dp(14));
     }
 
-    component PillButton: Item {
-        id: pbRoot
-        property real pillWidth: Math.min(76, Math.max(44, Math.floor((bar.width - 72) / 7)))
-        width: pillWidth
-        height: Theme.dp(56)
-        property alias tooltip: pb.tooltip
-        property alias iconName: pb.iconName
+    component PillButton: ZIconButton {
+        id: pb
         property bool on: false
-        signal clicked()
-
-        ZIconButton {
-            id: pb
-            anchors.centerIn: pbRoot
-            opacity: pb.enabled ? 1.0 : 0.4
-            width: pbRoot.pillWidth
-            height: Theme.dp(40)
-            radius: pb.height / 2
-            color: "#29FFFFFF"
-            hoverColor: "#42FFFFFF"
-            borderColor: "#2EFFFFFF"
-            borderWidth: 1
-            iconSize: 22
-            iconColor: pbRoot.on ? "#E5383B" : "#FFFFFF"
-            pressedScale: 1.0
-            activeFocusOnTab: false
-            tooltipDelay: 400
-            onClicked: pbRoot.clicked()
-        }
+        anchors.verticalCenter: controlRow.verticalCenter
+        width: Math.min(76, Math.max(44, Math.floor((bar.width - 72) / 7)))
+        height: Theme.dp(40)
+        radius: pb.height / 2
+        opacity: pb.enabled ? 1.0 : 0.4
+        overlayStyle: true
+        color: "#29FFFFFF"
+        hoverColor: "#42FFFFFF"
+        borderColor: "#2EFFFFFF"
+        borderWidth: 1
+        iconSize: 22
+        iconColor: pb.on ? "#E5383B" : "#FFFFFF"
+        tooltipDelay: 400
     }
 
     component CircleButton: ZIconButton {
@@ -76,9 +64,7 @@ Item {
         color: "#E5383B"
         hoverColor: "#FF474A"
         iconSize: 28
-        iconColor: "#FFFFFF"
-        pressedScale: 1.0
-        activeFocusOnTab: false
+        overlayStyle: true
         tooltipDelay: 400
     }
 

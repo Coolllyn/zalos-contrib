@@ -1417,12 +1417,77 @@ private slots:
 
         auto ids = [shared](int limit) {
             QStringList out;
-            for (const QVariant& v : shared->items(QStringLiteral("u-shared"), QStringLiteral("file"), limit))
-                out << v.toMap().value("msgId").toString();
+            for (const SharedItem& row : shared->items(QStringLiteral("u-shared"), SharedKind::File, limit)) out << row.id;
             return out;
         };
         QCOMPARE(ids(60), (QStringList{"s-new", "l-2", "s-tie", "l-1", "s-old"}));
         QCOMPARE(ids(3), (QStringList{"l-2", "l-1", "s-old"}));
+    }
+
+    void testMyDocumentsRowsPerKind() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString savedLanguage = client.appLanguage();
+        const auto restoreLanguage = qScopeGuard([&]() { client.setAppLanguage(savedLanguage); });
+        client.setAppLanguage(QStringLiteral("en"));
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{{"uid", "u-me"}, {"send2me_id", "u-docs"}});
+        const QString cloud = client.myCloudId();
+        QCOMPARE(cloud, QStringLiteral("u-docs"));
+        client.selectConversation(cloud, QStringLiteral("Fixture Documents"), QString());
+
+        QVector<MessageItem> items;
+        const auto add = [&items](const char* id, const char* type, const QString& text, const char* href, const char* media) {
+            MessageItem item;
+            item.id = QString::fromLatin1(id);
+            item.messageType = QString::fromLatin1(type);
+            item.text = text;
+            item.href = QString::fromLatin1(href);
+            item.mediaUrl = QString::fromLatin1(media);
+            item.senderId = QStringLiteral("u-me");
+            item.isMine = true;
+            item.ts = 1700000000000LL + items.size() * 1000;
+            items.append(item);
+        };
+        add("k1", "video", QString(), "https://example.org/v.mp4", "https://example.org/v.jpg");
+        add("k2", "image", QStringLiteral("see https://example.org/caption."), "", "https://example.org/i.jpg");
+        add("k3", "image", QString(), "", "");
+        add("k4", "location", QStringLiteral("Fixture Place"), "https://example.org/map", "");
+        add("k5", "bankcard", QString(), "", "");
+        items.last().extra.insert(QStringLiteral("binBank"), 970400);
+        add("k6", "voice", QString(), "https://example.org/a.m4a", "");
+        add("k7", "voice", QStringLiteral("Fixture Silent"), "", "");
+        add("k8", "link", QString(), "https://example.org/page", "");
+        add("k9", "text", QStringLiteral("(http://example.org/y)"), "", "");
+        add("k10", "text", QStringLiteral("no address here"), "", "");
+        add("k11", "file", QStringLiteral("report.pdf"), "https://example.org/report", "");
+        items.last().fileSize = 70;
+        client.messageModel()->mergeMessages(cloud, items);
+
+        const auto* shared = client.sharedMedia();
+        const auto ids = [shared](const char* kind) {
+            QStringList out;
+            for (const SharedItem& row : shared->cloudItems(QString::fromLatin1(kind))) out << row.id;
+            return out;
+        };
+        QCOMPARE(ids("media"), QStringList{"k2"});
+        QCOMPARE(ids("video"), QStringList{"k1"});
+        QCOMPARE(ids("file"), QStringList{"k11"});
+        QCOMPARE(ids("link"), (QStringList{"k9", "k8", "k2"}));
+        QCOMPARE(ids("voice"), QStringList{"k6"});
+        QCOMPARE(ids("map"), QStringList{"k4"});
+        QCOMPARE(ids("bank"), QStringList{"k5"});
+        QCOMPARE(ids("all"), (QStringList{"k11", "k9", "k8", "k6", "k5", "k4", "k2", "k2", "k1"}));
+
+        const SharedItem video = shared->cloudItems(QStringLiteral("video")).value(0);
+        QCOMPARE(video.title, QStringLiteral("Video"));
+        QCOMPARE(video.url, QStringLiteral("https://example.org/v.mp4"));
+        QCOMPARE(video.thumb, QStringLiteral("https://example.org/v.jpg"));
+        QCOMPARE(shared->cloudItems(QStringLiteral("media")).value(0).title, QStringLiteral("Photo"));
+        QCOMPARE(shared->cloudItems(QStringLiteral("link")).value(0).url, QStringLiteral("http://example.org/y"));
+        QCOMPARE(shared->cloudItems(QStringLiteral("bank")).value(0).binBank, 970400);
+        QCOMPARE(shared->cloudSummary().value(QStringLiteral("mediaCount")).toInt(), 2);
+        QCOMPARE(shared->cloudSummary().value(QStringLiteral("fileBytes")).toDouble(), 70.0);
     }
 
     void testSharedMediaForgetsTheAccountOnLogout() {
@@ -1447,17 +1512,17 @@ private slots:
         QSignalSpy updated(shared, &SharedMedia::updated);
         shared->fetch(peer);
         QTRY_COMPARE(updated.count(), 1);
-        QCOMPARE(shared->items(peer, QStringLiteral("file")).size(), 1);
+        QCOMPARE(shared->items(peer, SharedKind::File).size(), 1);
 
         hold = true;
         shared->fetch(peer);
         QTRY_COMPARE(api.held(), 1);
         client.logout();
-        QVERIFY(shared->items(peer, QStringLiteral("file")).isEmpty());
+        QVERIFY(shared->items(peer, SharedKind::File).isEmpty());
         api.answerHeld(listed);
         QTest::qWait(200);
         QCOMPARE(updated.count(), 1);
-        QVERIFY(shared->items(peer, QStringLiteral("file")).isEmpty());
+        QVERIFY(shared->items(peer, SharedKind::File).isEmpty());
     }
 
     void testPeopleSearchKeepsCollatedTopHits() {

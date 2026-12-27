@@ -36,29 +36,6 @@ Rectangle {
         return root.tabLabels[index] + " (" + ZaloClient.cloudItems.tabCounts[index] + ")";
     }
 
-    CloudItemView {
-        id: cloudPick
-    }
-
-    function openCloudItem(index: int): void {
-        cloudPick.source = ZaloClient.cloudItems.rowAt(index);
-        const url = cloudPick.url;
-        const title = cloudPick.title;
-        const kind = cloudPick.itemType;
-        if (kind === "link" || kind === "map") {
-            if (url !== "") ZaloClient.links.openLink(url, title);
-        } else if (kind === "bank") {
-            root.openItemMessage(cloudPick.msgId);
-        } else {
-            ZaloClient.files.open(url, title);
-        }
-    }
-
-    function itemClicked(index: int, msgId: string): void {
-        if (ZaloClient.cloudItems.selectedCount > 0) ZaloClient.cloudItems.toggleSelected(msgId);
-        else root.openCloudItem(index);
-    }
-
     function showItemMenu(msgId: string, card: Item, mx: real, my: real): void {
         ZaloClient.cloudItems.prepareMenu(msgId);
         const menu = root.ensureItemMenu();
@@ -97,6 +74,13 @@ Rectangle {
     }
 
     Component.onCompleted: ZaloClient.cloudItems.reset()
+
+    Connections {
+        target: ZaloClient.cloudItems
+        function onLinkPicked(url: string, title: string): void { ZaloClient.links.openLink(url, title); }
+        function onFilePicked(url: string, title: string): void { ZaloClient.files.open(url, title); }
+        function onMessagePicked(msgId: string): void { root.openItemMessage(msgId); }
+    }
 
     Connections {
         target: ZaloClient
@@ -223,7 +207,7 @@ Rectangle {
 
             ZKeyList {
                 id: cloudList
-                onActivated: function(index: int) { if (index >= 0) root.openCloudItem(index); }
+                onActivated: function(index: int) { ZaloClient.cloudItems.open(index); }
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
@@ -283,7 +267,7 @@ Rectangle {
                     fileColor: Theme.fileTypeColor(itemCard.fileExt)
                     highlighted: itemCard.ListView.isCurrentItem && cloudList.activeFocus
                     pictureShown: picture.item !== null && (picture.item as Item).visible
-                    onClicked: root.itemClicked(itemCard.index, itemCard.msgId)
+                    onClicked: ZaloClient.cloudItems.click(itemCard.index)
                     onPickRequested: ZaloClient.cloudItems.toggleSelected(itemCard.msgId)
                     onMenuRequested: function(mx: real, my: real): void { root.showItemMenu(itemCard.msgId, itemCard, mx, my); }
 
