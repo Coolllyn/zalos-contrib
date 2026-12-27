@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lower Idle & Minimized Memory Use:** the voice message player releases its audio backend shortly after playback finishes, and hiding or minimizing Zalos trims cached boards, polls, translations, GIF results, reactions, business tool lists, and screen-share previews.
 - **Faster Saves, Backups & Lookups:** saving unchanged messages skips extra search indexing, merging Zalo PC backups avoids duplicate lookups, auto-saved media lookups reuse a background database reader, font listing avoids repeated scans, and file uploads no longer hold sent chunks in memory while waiting for confirmation.
 - **Cleaner Internal Layout:** oversized source files across messages, themes, tray, pictures, backups, and calling were split into smaller, focused files without changing how Zalos looks or works.
+- **Unified Screenshot Preview:** capturing the Zalos window or chat area now opens directly in the photo and video viewer instead of a separate popup, keeping blur, crop, styled frame, drawing tools, color swatches, zoom, copy, save, add to composer, and send in one simpler interface.
 
 ### Fixed
 

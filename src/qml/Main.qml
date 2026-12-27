@@ -739,15 +739,8 @@ T.ApplicationWindow {
 
     LazyOverlay {
         z: 1500
-        active: ImageViewerState.open
+        active: ImageViewerState.open || ZaloClient.screenshot.previewOpen
         source: active ? Qt.resolvedUrl("chat/ImageViewer.qml") : ""
-        onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
-    }
-
-    LazyOverlay {
-        z: 1550
-        active: ZaloClient.screenshot.previewOpen
-        source: active ? Qt.resolvedUrl("modals/ScreenshotPreviewModal.qml") : ""
         onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
     }
 

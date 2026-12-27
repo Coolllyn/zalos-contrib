@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/screenshot_annotations.h"
 #include "views/media_views.h"
 
 #include <QColor>
@@ -25,6 +26,7 @@ class AnnotationCanvasItem : public QQuickPaintedItem {
     QML_NAMED_ELEMENT(AnnotationCanvasItem)
     Q_PROPERTY(Zalos::Core::Views::AnnotationStrokes* strokes READ strokes WRITE setStrokes NOTIFY strokesChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::AnnotationStroke* activeStroke READ activeStroke WRITE setActiveStroke NOTIFY activeStrokeChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Platform::ScreenshotAnnotationModel* screenshotAnnotations READ screenshotAnnotations WRITE setScreenshotAnnotations NOTIFY screenshotAnnotationsChanged FINAL)
     Q_PROPERTY(bool exporting READ exporting NOTIFY exportingChanged FINAL)
 
 public:
@@ -49,6 +51,9 @@ public:
     Zalos::Core::Views::AnnotationStroke* activeStroke() const { return m_activeStroke.data(); }
     void setActiveStroke(Zalos::Core::Views::AnnotationStroke* stroke);
 
+    Zalos::Core::Platform::ScreenshotAnnotationModel* screenshotAnnotations() const { return m_screenshotAnnotations.data(); }
+    void setScreenshotAnnotations(Zalos::Core::Platform::ScreenshotAnnotationModel* model);
+
     bool exporting() const { return m_inFlightExports > 0; }
 
     void paint(QPainter* painter) override;
@@ -63,6 +68,7 @@ public:
 signals:
     void strokesChanged();
     void activeStrokeChanged();
+    void screenshotAnnotationsChanged();
     void exportingChanged();
     void exportFinished(const QString& action, const QString& filePath, const QString& destinationUrl, bool ok);
 
@@ -86,6 +92,7 @@ private:
 
     QPointer<Zalos::Core::Views::AnnotationStrokes> m_strokes;
     QPointer<Zalos::Core::Views::AnnotationStroke> m_activeStroke;
+    QPointer<Zalos::Core::Platform::ScreenshotAnnotationModel> m_screenshotAnnotations;
     QImage m_backingImage;
     QSizeF m_backingLogicalSize;
     qreal m_backingDpr{1.0};

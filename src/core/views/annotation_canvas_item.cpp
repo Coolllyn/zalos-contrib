@@ -288,6 +288,26 @@ void AnnotationCanvasItem::setActiveStroke(Zalos::Core::Views::AnnotationStroke*
     update();
 }
 
+void AnnotationCanvasItem::setScreenshotAnnotations(Zalos::Core::Platform::ScreenshotAnnotationModel* model) {
+    if (m_screenshotAnnotations == model) return;
+    if (m_screenshotAnnotations) disconnect(m_screenshotAnnotations, nullptr, this, nullptr);
+    m_screenshotAnnotations = model;
+    if (m_screenshotAnnotations) {
+        m_backingImage = QImage();
+        m_backingLogicalSize = QSizeF();
+        m_backingDirty = true;
+        auto repaint = [this]() { update(); };
+        connect(m_screenshotAnnotations, &Platform::ScreenshotAnnotationModel::stateChanged, this, repaint);
+        connect(m_screenshotAnnotations, &Platform::ScreenshotAnnotationModel::placementChanged, this, repaint);
+        connect(m_screenshotAnnotations, &QAbstractItemModel::dataChanged, this, repaint);
+        connect(m_screenshotAnnotations, &QAbstractItemModel::rowsInserted, this, repaint);
+        connect(m_screenshotAnnotations, &QAbstractItemModel::rowsRemoved, this, repaint);
+        connect(m_screenshotAnnotations, &QAbstractItemModel::modelReset, this, repaint);
+    }
+    emit screenshotAnnotationsChanged();
+    update();
+}
+
 void AnnotationCanvasItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size()) {
@@ -365,6 +385,17 @@ void AnnotationCanvasItem::paint(QPainter* painter) {
     const qreal w = width();
     const qreal h = height();
     if (w <= 0.0 || h <= 0.0) return;
+
+    if (m_screenshotAnnotations) {
+        const QSize rs = m_screenshotAnnotations->renderedSize();
+        if (rs.width() > 0 && rs.height() > 0) {
+            painter->save();
+            painter->scale(w / qreal(rs.width()), h / qreal(rs.height()));
+            m_screenshotAnnotations->paintOnto(*painter, true);
+            painter->restore();
+        }
+        return;
+    }
 
     const qreal dpr = window() ? qMax<qreal>(1.0, window()->effectiveDevicePixelRatio()) : 1.0;
     const QSize targetPx(qMax(1, static_cast<int>(std::ceil(w * dpr))),

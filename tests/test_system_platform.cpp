@@ -3007,7 +3007,7 @@ private slots:
             engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
 
             QQmlComponent comp(&engine);
-            comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ScreenshotPreviewModal"));
+            comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ImageViewer"));
             QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
 
             QQuickWindow modalWin;
@@ -3024,14 +3024,17 @@ private slots:
             QVERIFY(QTest::qWaitForWindowExposed(&modalWin));
             QCoreApplication::processEvents();
 
-            QCOMPARE(modalItem->property("mode").toString(), QStringLiteral("crop"));
+            QCOMPARE(modalItem->property("screenshotMode").toBool(), true);
+            QCOMPARE(modalItem->property("currentDrawTool").toString(), QStringLiteral("crop"));
 
-            auto* card = modalItem->findChild<QQuickItem*>(QStringLiteral("screenshotPreviewCard"));
-            QVERIFY(card != nullptr);
-            const QRectF cardRect = card->mapRectToScene(QRectF(0, 0, card->width(), card->height()));
+            const QRectF winRect(0, 0, modalWin.width(), modalWin.height());
             for (const QString& btnName : {QStringLiteral("screenshotMosaicButton"),
                                            QStringLiteral("screenshotCropButton"),
                                            QStringLiteral("screenshotFrameButton"),
+                                           QStringLiteral("screenshotPenButton"),
+                                           QStringLiteral("screenshotRectButton"),
+                                           QStringLiteral("screenshotArrowButton"),
+                                           QStringLiteral("screenshotTextButton"),
                                            QStringLiteral("screenshotUndoButton"),
                                            QStringLiteral("screenshotResetButton"),
                                            QStringLiteral("screenshotCopyButton"),
@@ -3041,11 +3044,22 @@ private slots:
                 auto* btn = modalItem->findChild<QQuickItem*>(btnName);
                 QVERIFY2(btn != nullptr, qPrintable(btnName));
                 QVERIFY2(btn->isVisible(), qPrintable(btnName));
-                QVERIFY(btn->width() >= 72.0 && btn->height() >= 34.0);
+                if (btnName == QLatin1String("screenshotDraftButton")
+                    || btnName == QLatin1String("screenshotSendButton")) {
+                    QVERIFY2(btn->width() >= 72.0 && btn->height() >= 30.0, qPrintable(btnName));
+                } else {
+                    QVERIFY2(btn->width() >= 30.0 && btn->height() >= 30.0, qPrintable(btnName));
+                }
                 const QRectF r = btn->mapRectToScene(QRectF(0, 0, btn->width(), btn->height()));
-                QVERIFY2(cardRect.contains(r.adjusted(1, 1, -1, -1)),
-                         qPrintable(QStringLiteral("%1 overflows card").arg(btnName)));
+                QVERIFY2(winRect.contains(r.adjusted(1, 1, -1, -1)),
+                         qPrintable(QStringLiteral("%1 overflows viewer").arg(btnName)));
             }
+
+            client.screenshot()->annotations()->beginShape(QStringLiteral("rect"), 0.2, 0.2, QStringLiteral("#FFCC00"));
+            client.screenshot()->annotations()->extendShape(0.6, 0.6);
+            client.screenshot()->annotations()->endShape(QString());
+            QVERIFY(client.screenshot()->canUndo());
+            QVERIFY(client.screenshot()->canReset());
 
             const QString outDir = QStringLiteral(ZALOS_BUILD_DIR);
             modalWin.grabWindow().save(outDir + QStringLiteral("/ui_screenshot_preview_light.png"));
@@ -3055,6 +3069,11 @@ private slots:
             QCoreApplication::processEvents();
             QTest::qWait(200);
             modalWin.grabWindow().save(outDir + QStringLiteral("/ui_screenshot_preview_dark.png"));
+
+            client.screenshot()->undoEdit();
+            QVERIFY(!client.screenshot()->annotations()->hasShapes());
+            client.screenshot()->resetEdits();
+            QVERIFY(!client.screenshot()->canReset());
         }
     }
 

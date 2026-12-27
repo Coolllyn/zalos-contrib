@@ -789,7 +789,6 @@ qt_add_qml_module(zalos_app
         src/qml/modals/AddFriendModal.qml
         src/qml/modals/CreateGroupModal.qml
         src/qml/modals/GroupCallPickerModal.qml
-        src/qml/modals/ScreenshotPreviewModal.qml
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/ConversationInfoPopups.qml
         src/qml/chat/ConversationLeaveConfirmDialog.qml
