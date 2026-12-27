@@ -13,7 +13,6 @@ Item {
     property string viewMode: "list"
     property int pendingDeleteId: 0
     property bool pendingDeleteDefault: false
-    property ZConfirmDialog deleteDialogItem: null
     property int qrBin: 0
     property string qrBankName: ""
     property string qrAccount: ""
@@ -311,23 +310,17 @@ Item {
     }
 
     function openDeleteDialog(): void {
-        if (!root.deleteDialogItem) root.deleteDialogItem = deleteDialogComponent.createObject(root) as ZConfirmDialog;
-        root.deleteDialogItem.open();
+        deleteDialogLazy.open();
     }
-    Component {
-        id: deleteDialogComponent
+    LazyPopup {
+        id: deleteDialogLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: deleteDialog
             maxWidth: 340
             danger: true
             title: I18n.t("Xóa tài khoản ngân hàng?", "Delete this bank account?")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: ZaloClient.bankAccounts.remove(root.pendingDeleteId, root.pendingDeleteDefault)
-            onClosed: {
-                const d = deleteDialog;
-                if (root.deleteDialogItem === d) root.deleteDialogItem = null;
-                d.destroy();
-            }
         }
     }
 

@@ -573,6 +573,10 @@ set(ZALOS_APP_SOURCES
     src/core/platform/theme_system.cpp
     src/core/platform/text_utils.cpp
     src/core/platform/popup_placement.cpp
+    src/core/platform/lazy_popup.h
+    src/core/platform/lazy_popup.cpp
+    src/core/platform/window_state_keeper.h
+    src/core/platform/window_state_keeper.cpp
     src/core/platform/variant_roles.cpp
     src/core/platform/icon_image_provider.h
     src/core/platform/qr_image_provider.h

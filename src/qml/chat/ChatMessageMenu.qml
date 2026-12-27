@@ -10,7 +10,6 @@ ZPopupMenu {
     readonly property MessageMenuMessageView message: MessageMenuMessageView {}
     readonly property MessageMenuInfoView info: MessageMenuInfoView {}
     readonly property int bankHintCount: TextUtils.hasSixDigits(messageMenu.message.text) ? ZaloClient.bankAccounts.hintCount(messageMenu.message.text) : 0
-    property ZConfirmDialog reportDialogItem: null
     signal viewerRequested(string msgId)
     signal selectionRequested(string msgId)
     signal quickMessageRequested(string text)
@@ -48,9 +47,7 @@ ZPopupMenu {
     }
 
     function openReport(): void {
-        if (!messageMenu.reportDialogItem)
-            messageMenu.reportDialogItem = reportDialogComponent.createObject(messageMenu.parent, { parent: messageMenu.parent }) as ZConfirmDialog;
-        messageMenu.reportDialogItem.open();
+        reportDialogLazy.open();
     }
 
     contentItem: ColumnLayout {
@@ -307,10 +304,11 @@ ZPopupMenu {
         ListElement { provider: "vietmap"; title: "Vietmap"; iconName: "map_vietmap" }
     }
 
-    Component {
-        id: reportDialogComponent
+    LazyPopup {
+        id: reportDialogLazy
         ZConfirmDialog {
             objectName: "reportMessageConfirmDialog"
+            parent: messageMenu.parent
             maxWidth: 340
             danger: true
             title: I18n.t("Báo cáo tin nhắn này?", "Report this message?")

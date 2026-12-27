@@ -3352,6 +3352,64 @@ Window {
         QCOMPARE(int(ids.size()), kMaxTrackedIds - 1);
     }
 
+    void testSavedWindowSizeIsRestored() {
+        QSettings().setValue(QStringLiteral("window/width"), 640);
+        QSettings().setValue(QStringLiteral("window/height"), 560);
+        const auto cleanup = qScopeGuard([]() { QSettings().remove(QStringLiteral("window")); });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        QCOMPARE(window->width(), 640);
+    }
+
+    void testLazyPopupLifetime() {
+        ThemeManager themeMgr;
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import QtQuick.Templates as T
+import Zalos
+Window {
+    width: 300; height: 200; visible: true
+    Item {
+        objectName: "host"
+        LazyPopup { objectName: "kept"; T.Popup { objectName: "keptPopup"; width: 50; height: 50 } }
+        LazyPopup { objectName: "dropped"; destroyOnClose: true; T.Popup { objectName: "droppedPopup"; width: 50; height: 50 } }
+    }
+})", QUrl());
+        QScopedPointer<QObject> window(component.create());
+        QVERIFY2(window, qPrintable(component.errorString()));
+        auto* host = window->findChild<QQuickItem*>(QStringLiteral("host"));
+        QVERIFY(host != nullptr);
+        for (const bool dropped : {false, true}) {
+            QObject* lazy = window->findChild<QObject*>(dropped ? QStringLiteral("dropped") : QStringLiteral("kept"));
+            QVERIFY(lazy != nullptr);
+            QVERIFY(lazy->property("item").value<QObject*>() == nullptr);
+            QVERIFY(QMetaObject::invokeMethod(lazy, "close"));
+            QVERIFY(lazy->property("item").value<QObject*>() == nullptr);
+            QVERIFY(QMetaObject::invokeMethod(lazy, "open"));
+            QPointer<QObject> popup = lazy->property("item").value<QObject*>();
+            QVERIFY(popup != nullptr);
+            QCOMPARE(popup->property("parent").value<QQuickItem*>(), host);
+            QTRY_VERIFY(lazy->property("opened").toBool());
+            QVERIFY(QMetaObject::invokeMethod(lazy, "close"));
+            QTRY_VERIFY(!lazy->property("opened").toBool());
+            if (dropped) QTRY_VERIFY(popup.isNull());
+            QCOMPARE(lazy->property("item").value<QObject*>(), popup.data());
+            QVERIFY(QMetaObject::invokeMethod(lazy, "open"));
+            QTRY_VERIFY(lazy->property("opened").toBool());
+        }
+    }
+
     void testActivatingTheWindowKeepsItsSize() {
         QSettings().remove(QStringLiteral("window"));
         auto cleanup = qScopeGuard([]() { QSettings().remove(QStringLiteral("window")); });

@@ -5,26 +5,18 @@ import Zalos
 
 Item {
     id: root
-    property ZConfirmDialog upgradeConfirmItem: null
     function openUpgradeConfirm(): void {
-        if (!root.upgradeConfirmItem)
-            root.upgradeConfirmItem = upgradeConfirmComponent.createObject(root) as ZConfirmDialog;
-        root.upgradeConfirmItem.open();
+        upgradeConfirmLazy.open();
     }
-    Component {
-        id: upgradeConfirmComponent
+    LazyPopup {
+        id: upgradeConfirmLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: upgradeConfirm
             danger: true
             title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
             message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
             okText: I18n.t("Nâng cấp", "Upgrade")
             onAccepted: ZaloClient.groupAdmin.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
-            onClosed: {
-                const d = upgradeConfirm;
-                if (root.upgradeConfirmItem === d) root.upgradeConfirmItem = null;
-                d.destroy();
-            }
         }
     }
     anchors.fill: parent

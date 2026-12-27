@@ -11,7 +11,7 @@ using Platform::ThemeManager;
 
 namespace {
 
-constexpr int kHeight = 42;
+constexpr int kPollOptionHeight = 42;
 constexpr int kCompactHeight = 36;
 constexpr int kGap = 8;
 constexpr int kCompactGap = 6;
@@ -49,7 +49,7 @@ bool PollOptionItem::contains(const QPointF& point) const {
 }
 
 void PollOptionItem::measure() {
-    setImplicitHeight(ScenePaint::dp(m_compact ? kCompactHeight : kHeight));
+    setImplicitHeight(ScenePaint::dp(m_compact ? kCompactHeight : kPollOptionHeight));
     Parts parts;
     const qreal gap = ScenePaint::dp(m_compact ? kCompactGap : kGap);
     const auto place = [this](qreal left, qreal partWidth, qreal partHeight) {

@@ -13,6 +13,8 @@
 
 namespace Zalos::Core::Paint {
 
+using Platform::ThemeManager;
+
 EmojiRowItem::EmojiRowItem(QQuickItem* parent) : DrawnItem(parent) {
     setFlag(ItemHasContents, true);
     setAcceptHoverEvents(true);

@@ -29,18 +29,8 @@ Item {
     property int reminderEditRepeat: 0
     property string reminderRemoveId: ""
 
-    property ConversationInfoEditDialog infoEditItem: null
-    property ZConfirmDialog confirmItem: null
-    property ZConfirmDialog blockUserItem: null
-    property ZPopupMenu reportMenuItem: null
-    property ZConfirmDialog reportOtherItem: null
-    property ZConfirmDialog deleteHistoryItem: null
-    property ZPopupMenu memberMenuItem: null
-    property ZConfirmDialog reminderEditorItem: null
-    property ZConfirmDialog reminderRemoveItem: null
-    property ZDialog reminderDetailItem: null
 
-    readonly property string openMemberMenuFor: popups.memberMenuItem !== null && popups.memberMenuItem.opened ? popups.menuMemberId : ""
+    readonly property string openMemberMenuFor: memberMenuLazy.opened ? popups.menuMemberId : ""
 
     MemberRoster { id: leaveOwnerRoster }
 
@@ -51,47 +41,9 @@ Item {
         function onChanged(): void { popups.syncReminderDetail(); }
     }
 
-    function infoEditPopup(): ConversationInfoEditDialog {
-        if (!popups.infoEditItem) popups.infoEditItem = infoEditComponent.createObject(popups) as ConversationInfoEditDialog;
-        return popups.infoEditItem;
-    }
-    function confirmPopup(): ZConfirmDialog {
-        if (!popups.confirmItem) popups.confirmItem = confirmComponent.createObject(popups) as ZConfirmDialog;
-        return popups.confirmItem;
-    }
-    function blockUserPopup(): ZConfirmDialog {
-        if (!popups.blockUserItem) popups.blockUserItem = blockUserComponent.createObject(popups) as ZConfirmDialog;
-        return popups.blockUserItem;
-    }
-    function reportMenuPopup(): ZPopupMenu {
-        if (!popups.reportMenuItem) popups.reportMenuItem = reportMenuComponent.createObject(popups, { parent: popups }) as ZPopupMenu;
-        return popups.reportMenuItem;
-    }
-    function reportOtherPopup(): ZConfirmDialog {
-        if (!popups.reportOtherItem) popups.reportOtherItem = reportOtherComponent.createObject(popups) as ZConfirmDialog;
-        return popups.reportOtherItem;
-    }
-    function deleteHistoryPopup(): ZConfirmDialog {
-        if (!popups.deleteHistoryItem) popups.deleteHistoryItem = deleteHistoryComponent.createObject(popups) as ZConfirmDialog;
-        return popups.deleteHistoryItem;
-    }
-    function memberMenuPopup(): ZPopupMenu {
-        if (!popups.memberMenuItem) popups.memberMenuItem = memberMenuComponent.createObject(popups) as ZPopupMenu;
-        return popups.memberMenuItem;
-    }
-    function reminderEditorPopup(): ZConfirmDialog {
-        if (!popups.reminderEditorItem) popups.reminderEditorItem = reminderEditorComponent.createObject(popups) as ZConfirmDialog;
-        return popups.reminderEditorItem;
-    }
-    function reminderRemovePopup(): ZConfirmDialog {
-        if (!popups.reminderRemoveItem) popups.reminderRemoveItem = reminderRemoveComponent.createObject(popups) as ZConfirmDialog;
-        return popups.reminderRemoveItem;
-    }
-    function reminderDetailPopup(): ZDialog {
-        if (!popups.reminderDetailItem) popups.reminderDetailItem = reminderDetailComponent.createObject(popups) as ZDialog;
-        return popups.reminderDetailItem;
-    }
-
+    function infoEditPopup(): ConversationInfoEditDialog { return infoEditLazy.ensure() as ConversationInfoEditDialog; }
+    function reportMenuPopup(): ZPopupMenu { return reportMenuLazy.ensure() as ZPopupMenu; }
+    function memberMenuPopup(): ZPopupMenu { return memberMenuLazy.ensure() as ZPopupMenu; }
     function openInfoEditor(): void {
         popups.infoEditPopup().openEditor();
     }
@@ -112,13 +64,13 @@ Item {
         if (action === "leave") {
             leaveOwnerRoster.setAll(ZaloClient.groupMembers(ZaloClient.currentConversationId));
         }
-        popups.confirmPopup().open();
+        confirmLazy.open();
     }
     function openBlockUser(): void {
-        popups.blockUserPopup().open();
+        blockUserLazy.open();
     }
     function openDeleteHistory(): void {
-        popups.deleteHistoryPopup().open();
+        deleteHistoryLazy.open();
     }
     function openReportMenu(anchor: Item): void {
         const menu = popups.reportMenuPopup();
@@ -142,56 +94,45 @@ Item {
         popups.reminderEditEmoji = emoji;
         popups.reminderEditMs = whenMs;
         popups.reminderEditRepeat = repeat;
-        popups.reminderEditorPopup().open();
+        reminderEditorLazy.open();
     }
     function confirmRemoveReminder(id: string): void {
         popups.reminderRemoveId = id;
-        popups.reminderRemovePopup().open();
+        reminderRemoveLazy.open();
     }
     function syncReminderDetail(): void {
         if (popups.reminderDetail.active) {
-            const popup = popups.reminderDetailPopup();
-            if (!popup.opened) popup.open();
-        } else if (popups.reminderDetailItem && popups.reminderDetailItem.opened) {
-            popups.reminderDetailItem.close();
+            if (!reminderDetailLazy.opened) reminderDetailLazy.open();
+        } else if (reminderDetailLazy.opened) {
+            reminderDetailLazy.close();
         }
     }
 
-    Component {
-        id: infoEditComponent
+    LazyPopup {
+        id: infoEditLazy
+        destroyOnClose: true
         ConversationInfoEditDialog {
-            id: infoEditDialog
             groupDesc: popups.groupDesc
             onChangePhotoRequested: popups.changePhotoRequested()
-            onClosed: {
-                const dlg = infoEditDialog;
-                if (popups.infoEditItem === dlg) popups.infoEditItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: confirmComponent
+    LazyPopup {
+        id: confirmLazy
+        destroyOnClose: true
         ConversationLeaveConfirmDialog {
-            id: confirmDialog
             confirmAction: popups.confirmAction
             confirmTarget: popups.confirmTarget
             confirmName: popups.confirmName
             myRole: popups.myRole
             leaveOwnerRoster: leaveOwnerRoster
-            onClosed: {
-                const dlg = confirmDialog;
-                if (popups.confirmItem === dlg) popups.confirmItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: blockUserComponent
+    LazyPopup {
+        id: blockUserLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: blockUserConfirm
             objectName: "blockUserConfirmDialog"
             danger: true
             title: I18n.t("Chặn người này?", "Block this person?")
@@ -199,24 +140,15 @@ Item {
                             "This person will not be able to message or call you. You can unblock at any time.")
             okText: I18n.t("Chặn", "Block")
             onAccepted: ZaloClient.blockList.block(ZaloClient.currentConversationId)
-            onClosed: {
-                const dlg = blockUserConfirm;
-                if (popups.blockUserItem === dlg) popups.blockUserItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: reportMenuComponent
+    LazyPopup {
+        id: reportMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: reportMenu
             objectName: "reportAbuseMenu"
-            onClosed: {
-                const m = reportMenu;
-                if (popups.reportMenuItem === m) popups.reportMenuItem = null;
-                m.destroy();
-            }
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
                 ZMenuRow {
@@ -237,16 +169,16 @@ Item {
                 ZMenuRow {
                     objectName: "reportReasonOther"
                     label: I18n.t("Lý do khác…", "Other reason…")
-                    onTriggered: { reportMenu.close(); popups.reportOtherPopup().open(); }
+                    onTriggered: { reportMenu.close(); reportOtherLazy.open(); }
                 }
             }
         }
     }
 
-    Component {
-        id: reportOtherComponent
+    LazyPopup {
+        id: reportOtherLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: reportOtherConfirm
             objectName: "reportOtherConfirmDialog"
             danger: true
             title: I18n.t("Báo xấu: lý do khác", "Report: other reason")
@@ -254,11 +186,6 @@ Item {
             okEnabled: TextUtils.trimmed(reportOtherInput.text) !== ""
             onAboutToShow: reportOtherInput.text = ""
             onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, false, 0, TextUtils.trimmed(reportOtherInput.text))
-            onClosed: {
-                const dlg = reportOtherConfirm;
-                if (popups.reportOtherItem === dlg) popups.reportOtherItem = null;
-                dlg.destroy();
-            }
             ZTextField {
                 id: reportOtherInput
                 Layout.fillWidth: true
@@ -267,8 +194,9 @@ Item {
         }
     }
 
-    Component {
-        id: deleteHistoryComponent
+    LazyPopup {
+        id: deleteHistoryLazy
+        destroyOnClose: true
         ZConfirmDialog {
             id: deleteHistoryConfirm
             objectName: "deleteHistoryConfirmDialog"
@@ -281,25 +209,16 @@ Item {
             okText: I18n.t("Xóa", "Delete")
             onAboutToShow: deleteHistoryConfirm.pendingId = ZaloClient.currentConversationId
             onAccepted: ZaloClient.removal.deleteConversationWithUndo(deleteHistoryConfirm.pendingId)
-            onClosed: {
-                const dlg = deleteHistoryConfirm;
-                if (popups.deleteHistoryItem === dlg) popups.deleteHistoryItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: memberMenuComponent
+    LazyPopup {
+        id: memberMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: memberMenu
             objectName: "memberMenu"
             parent: T.Overlay.overlay
-            onClosed: {
-                const m = memberMenu;
-                if (popups.memberMenuItem === m) popups.memberMenuItem = null;
-                m.destroy();
-            }
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
                 ZMenuRow {
@@ -344,10 +263,10 @@ Item {
         }
     }
 
-    Component {
-        id: reminderRemoveComponent
+    LazyPopup {
+        id: reminderRemoveLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: removeReminderConfirm
             objectName: "removeReminderConfirmDialog"
             maxWidth: 320
             danger: true
@@ -355,18 +274,13 @@ Item {
             message: I18n.t("Nhắc hẹn sẽ bị xóa cho mọi thành viên trong nhóm.", "The reminder will be removed for every member of the group.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: ZaloClient.reminderBoard.remove(popups.reminderRemoveId)
-            onClosed: {
-                const dlg = removeReminderConfirm;
-                if (popups.reminderRemoveItem === dlg) popups.reminderRemoveItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: reminderEditorComponent
+    LazyPopup {
+        id: reminderEditorLazy
+        destroyOnClose: true
         ConversationReminderEditorDialog {
-            id: reminderDialog
             editId: popups.reminderEditId
             editTitle: popups.reminderEditTitle
             editEmoji: popups.reminderEditEmoji
@@ -376,18 +290,13 @@ Item {
             onSaveRequested: function(id: string, title: string, dateText: string, timeText: string, emoji: string, repeatIndex: int): void {
                 popups.saveReminderRequested(id, title, dateText, timeText, emoji, repeatIndex);
             }
-            onClosed: {
-                const dlg = reminderDialog;
-                if (popups.reminderEditorItem === dlg) popups.reminderEditorItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: reminderDetailComponent
+    LazyPopup {
+        id: reminderDetailLazy
+        destroyOnClose: true
         ConversationReminderDetailDialog {
-            id: reminderDetailDialog
             reminderDetail: popups.reminderDetail
             hostWidth: popups.width
             hostHeight: popups.height
@@ -397,12 +306,7 @@ Item {
             onDeleteRequested: function(id: string): void {
                 popups.confirmRemoveReminder(id);
             }
-            onClosed: {
-                const dlg = reminderDetailDialog;
-                if (popups.reminderDetailItem === dlg) popups.reminderDetailItem = null;
-                ZaloClient.reminderBoard.closeDetail();
-                dlg.destroy();
-            }
+            onClosed: ZaloClient.reminderBoard.closeDetail()
         }
     }
 }

@@ -22,36 +22,14 @@ Rectangle {
     readonly property string folderBadge: ZaloClient.settings.labelFolderBadge
     readonly property bool folderShowCount: ZaloClient.settings.labelFolderShowCount
 
-    property ZPopupMenu labelMenuItem: null
-    property ZPopupMenu accountMenuItem: null
-    property ZPopupMenu snipMenuItem: null
-    property ZPopupMenu bizMenuItem: null
-    property ZConfirmDialog labelRemoveConfirmItem: null
-    readonly property bool accountMenuOpened: root.accountMenuItem !== null && root.accountMenuItem.opened
-    readonly property bool snipMenuOpened: root.snipMenuItem !== null && root.snipMenuItem.opened
-    readonly property bool bizMenuOpened: root.bizMenuItem !== null && root.bizMenuItem.opened
+    readonly property bool accountMenuOpened: accountMenuLazy.opened
+    readonly property bool snipMenuOpened: snipMenuLazy.opened
+    readonly property bool bizMenuOpened: bizMenuLazy.opened
 
-    function labelMenuPopup(): ZPopupMenu {
-        if (!root.labelMenuItem) root.labelMenuItem = labelMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
-        return root.labelMenuItem;
-    }
-    function accountMenuPopup(): ZPopupMenu {
-        if (!root.accountMenuItem) root.accountMenuItem = accountMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
-        return root.accountMenuItem;
-    }
-    function snipMenuPopup(): ZPopupMenu {
-        if (!root.snipMenuItem) root.snipMenuItem = snipMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
-        return root.snipMenuItem;
-    }
-    function bizMenuPopup(): ZPopupMenu {
-        if (!root.bizMenuItem) root.bizMenuItem = bizMenuComponent.createObject(root, { parent: root }) as ZPopupMenu;
-        return root.bizMenuItem;
-    }
-    function labelRemoveDialog(): ZConfirmDialog {
-        if (!root.labelRemoveConfirmItem) root.labelRemoveConfirmItem = labelRemoveConfirmComponent.createObject(root) as ZConfirmDialog;
-        return root.labelRemoveConfirmItem;
-    }
-
+    function labelMenuPopup(): ZPopupMenu { return labelMenuLazy.ensure() as ZPopupMenu; }
+    function accountMenuPopup(): ZPopupMenu { return accountMenuLazy.ensure() as ZPopupMenu; }
+    function snipMenuPopup(): ZPopupMenu { return snipMenuLazy.ensure() as ZPopupMenu; }
+    function bizMenuPopup(): ZPopupMenu { return bizMenuLazy.ensure() as ZPopupMenu; }
     component RailButton: ZIconButton {
         id: btn
         property bool active: false
@@ -278,19 +256,15 @@ Rectangle {
         if (!menu.opened) menu.open();
     }
 
-    Component {
-        id: labelMenuComponent
+    LazyPopup {
+        id: labelMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: labelMenu
             objectName: "labelFolderMenu"
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.max(Theme.dp(12), Math.min(root.height - height - Theme.dp(12), root.labelMenuTop - Theme.dp(6)))
-            onClosed: {
-                const m = labelMenu;
-                if (root.labelMenuItem === m) root.labelMenuItem = null;
-                m.destroy();
-            }
 
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
@@ -346,15 +320,16 @@ Rectangle {
                     label: I18n.t("Xóa thẻ", "Remove label")
                     onTriggered: {
                         labelMenu.close();
-                        root.labelRemoveDialog().open();
+                        labelRemoveConfirmLazy.open();
                     }
                 }
             }
         }
     }
 
-    Component {
-        id: labelRemoveConfirmComponent
+    LazyPopup {
+        id: labelRemoveConfirmLazy
+        destroyOnClose: true
         ZConfirmDialog {
             id: labelRemoveConfirm
             objectName: "labelRemoveConfirm"
@@ -365,16 +340,12 @@ Rectangle {
                             "“%1” is removed from every conversation on all devices.").arg(root.labelMenuLabelName)
             okText: I18n.t("Xóa", "Remove")
             onAccepted: ZaloClient.labels.remove(root.labelMenuLabelId)
-            onClosed: {
-                const dlg = labelRemoveConfirm;
-                if (root.labelRemoveConfirmItem === dlg) root.labelRemoveConfirmItem = null;
-                dlg.destroy();
-            }
         }
     }
 
-    Component {
-        id: accountMenuComponent
+    LazyPopup {
+        id: accountMenuLazy
+        destroyOnClose: true
         ZHoverMenu {
             id: accountMenu
             objectName: "accountMenu"
@@ -383,11 +354,6 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Theme.dp(12)
-            onClosed: {
-                const m = accountMenu;
-                if (root.accountMenuItem === m) root.accountMenuItem = null;
-                m.destroy();
-            }
 
             ZMenuRow {
                 id: accountProfileRow
@@ -433,8 +399,9 @@ Rectangle {
         }
     }
 
-    Component {
-        id: snipMenuComponent
+    LazyPopup {
+        id: snipMenuLazy
+        destroyOnClose: true
         ZHoverMenu {
             id: snipMenu
             objectName: "snipMenu"
@@ -443,11 +410,6 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
-            onClosed: {
-                const m = snipMenu;
-                if (root.snipMenuItem === m) root.snipMenuItem = null;
-                m.destroy();
-            }
 
             ZMenuRow {
                 icon: "screenshot"
@@ -504,8 +466,9 @@ Rectangle {
         }
     }
 
-    Component {
-        id: bizMenuComponent
+    LazyPopup {
+        id: bizMenuLazy
+        destroyOnClose: true
         ZHoverMenu {
             id: bizMenu
             objectName: "bizMenu"
@@ -514,11 +477,6 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
-            onClosed: {
-                const m = bizMenu;
-                if (root.bizMenuItem === m) root.bizMenuItem = null;
-                m.destroy();
-            }
 
             ZMenuHeader {
                 text: I18n.t("Công cụ zBusiness", "zBusiness Tools")

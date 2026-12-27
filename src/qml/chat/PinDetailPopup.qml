@@ -20,10 +20,8 @@ ZPopup {
         pinDetailText.deselect();
         pinDetailFlick.contentY = 0;
     }
-    property ZConfirmDialog editNoteItem: null
     function openEditNote(): void {
-        if (!pinDetailPopup.editNoteItem) pinDetailPopup.editNoteItem = editNoteComponent.createObject(pinDetailColumn) as ZConfirmDialog;
-        pinDetailPopup.editNoteItem.open();
+        editNoteLazy.open();
     }
     readonly property PinDetailView pinView: ZaloClient.pinDetailView(pinDetailPopup.topicId)
     readonly property string fullText: pinView.text
@@ -239,8 +237,8 @@ ZPopup {
                                                                                   : pinDetailPopup.fullText)
             }
         }
-        Component {
-            id: editNoteComponent
+        LazyPopup {
+            id: editNoteLazy
             ZConfirmDialog {
                 objectName: "editNoteDialog"
                 maxWidth: 360

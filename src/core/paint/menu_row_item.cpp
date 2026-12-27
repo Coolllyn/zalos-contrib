@@ -13,7 +13,7 @@ using Platform::InputActivity;
 
 namespace {
 
-constexpr int kFadeMs = 120;
+constexpr int kMenuRowFadeMs = 120;
 constexpr int kSpacing = 10;
 constexpr int kMenuRowSideMargin = 10;
 constexpr int kSheetWidth = 600;
@@ -29,7 +29,7 @@ QFont shortcutFont() {
 }
 
 MenuRowItem::MenuRowItem(QQuickItem* parent) : PressableItem(parent) {
-    setHoverFade(kFadeMs);
+    setHoverFade(kMenuRowFadeMs);
     if (auto* input = InputActivity::s_instance) {
         connect(input, &InputActivity::touchActiveChanged, this, &MenuRowItem::refresh);
     }

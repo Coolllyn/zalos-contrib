@@ -1312,7 +1312,7 @@ private slots:
         auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
         QVERIFY(chatArea != nullptr);
         QVERIFY(QMetaObject::invokeMethod(chatArea, "openReminder"));
-        auto* popup = chatArea->property("reminderPopupItem").value<QObject*>();
+        auto* popup = chatArea->findChild<QObject*>(QStringLiteral("reminderPopup"));
         QVERIFY(popup != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), 2000);
         QVERIFY(QMetaObject::invokeMethod(popup, "schedule", Q_ARG(double, double(QDateTime::currentMSecsSinceEpoch() + 3600000))));

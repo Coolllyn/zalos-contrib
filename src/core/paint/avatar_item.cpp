@@ -27,7 +27,7 @@ using Platform::TextUtils;
 namespace {
 
 constexpr int kSlowLoadMs = 120;
-constexpr int kFadeMs = 150;
+constexpr int kAvatarFadeMs = 150;
 constexpr int kMaxRetries = 5;
 constexpr int kRetriesBeforeFallback = 2;
 constexpr std::array<int, 4> kRetryDelaysMs{2000, 5000, 15000, 30000};
@@ -334,7 +334,7 @@ void AvatarItem::pictureSettled(Picture& picture) {
         m_retryAttempt = 0;
         if (m_loadSlow) {
             m_fade.jump(0.0);
-            run(m_fade, 1.0, kFadeMs);
+            run(m_fade, 1.0, kAvatarFadeMs);
         }
         return;
     }

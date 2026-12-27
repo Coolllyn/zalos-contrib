@@ -142,30 +142,22 @@ ColumnLayout {
         visible: ZaloClient.dataTransfer.busy || ZaloClient.dataTransfer.statusText !== ""
     }
 
-    property SettingsBackupDialog backupDialogItem: null
-    property SettingsPcBackupConsent importConsentItem: null
-    property ConversationStorageDialog storageDialogItem: null
-    property ZConfirmDialog clearArchiveDialogItem: null
 
     function openBackupDialog(): void {
-        if (!dataTab.backupDialogItem) dataTab.backupDialogItem = backupDialogComponent.createObject(dataTab) as SettingsBackupDialog;
-        if (dataTab.backupDialogItem) dataTab.backupDialogItem.open();
+        backupDialogLazy.open();
     }
     function openImportConsent(): void {
-        if (!dataTab.importConsentItem) dataTab.importConsentItem = importConsentComponent.createObject(dataTab) as SettingsPcBackupConsent;
-        if (dataTab.importConsentItem) dataTab.importConsentItem.open();
+        importConsentLazy.open();
     }
     function openStorageDialog(): void {
-        if (!dataTab.storageDialogItem) dataTab.storageDialogItem = storageDialogComponent.createObject(dataTab) as ConversationStorageDialog;
-        if (dataTab.storageDialogItem) dataTab.storageDialogItem.open();
+        storageDialogLazy.open();
     }
     function openClearArchiveDialog(): void {
-        if (!dataTab.clearArchiveDialogItem) dataTab.clearArchiveDialogItem = clearArchiveDialogComponent.createObject(dataTab) as ZConfirmDialog;
-        if (dataTab.clearArchiveDialogItem) dataTab.clearArchiveDialogItem.open();
+        clearArchiveDialogLazy.open();
     }
 
-    Component {
-        id: backupDialogComponent
+    LazyPopup {
+        id: backupDialogLazy
         SettingsBackupDialog {}
     }
 
@@ -186,20 +178,20 @@ ColumnLayout {
         }
     }
 
-    Component {
-        id: importConsentComponent
+    LazyPopup {
+        id: importConsentLazy
         SettingsPcBackupConsent {
             onAccepted: ZaloClient.dataTransfer.startImport(importBackupPicker.pickedFile)
         }
     }
 
-    Component {
-        id: storageDialogComponent
+    LazyPopup {
+        id: storageDialogLazy
         ConversationStorageDialog {}
     }
 
-    Component {
-        id: clearArchiveDialogComponent
+    LazyPopup {
+        id: clearArchiveDialogLazy
         ZConfirmDialog {
             danger: true
             title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")

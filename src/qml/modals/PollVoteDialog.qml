@@ -457,49 +457,33 @@ Item {
         }
     }
 
-    property ZConfirmDialog lockConfirmItem: null
-    property ZConfirmDialog discardConfirmItem: null
     function openLockConfirm(): void {
-        if (!root.lockConfirmItem)
-            root.lockConfirmItem = lockConfirmComponent.createObject(root) as ZConfirmDialog;
-        root.lockConfirmItem.open();
+        lockConfirmLazy.open();
     }
     function openDiscardConfirm(): void {
-        if (!root.discardConfirmItem)
-            root.discardConfirmItem = discardConfirmComponent.createObject(root) as ZConfirmDialog;
-        root.discardConfirmItem.open();
+        discardConfirmLazy.open();
     }
-    Component {
-        id: lockConfirmComponent
+    LazyPopup {
+        id: lockConfirmLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: lockConfirm
             title: I18n.t("Khóa bình chọn?", "Close this poll?")
             message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
             okText: I18n.t("Khóa bình chọn", "Close poll")
             danger: true
             onAccepted: ZaloClient.polls.lock(root.pollId)
-            onClosed: {
-                const d = lockConfirm;
-                if (root.lockConfirmItem === d) root.lockConfirmItem = null;
-                d.destroy();
-            }
         }
     }
-    Component {
-        id: discardConfirmComponent
+    LazyPopup {
+        id: discardConfirmLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: discardConfirm
             title: I18n.t("Thoát bình chọn?", "Leave the poll?")
             message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
             okText: I18n.t("Thoát", "Leave")
             onAccepted: {
                 draft.markClean();
                 ZaloClient.polls.closeDialog();
-            }
-            onClosed: {
-                const d = discardConfirm;
-                if (root.discardConfirmItem === d) root.discardConfirmItem = null;
-                d.destroy();
             }
         }
     }

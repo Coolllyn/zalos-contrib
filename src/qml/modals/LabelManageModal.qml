@@ -13,7 +13,6 @@ Item {
     property string error: ""
     property int deleteId: 0
     property string deleteName: ""
-    property ZConfirmDialog deleteDialogItem: null
 
     function close(): void { ZaloClient.labels.manageOpen = false; }
 
@@ -33,8 +32,7 @@ Item {
     }
 
     function openDeleteDialog(): void {
-        if (!root.deleteDialogItem) root.deleteDialogItem = deleteDialogComponent.createObject(root) as ZConfirmDialog;
-        root.deleteDialogItem.open();
+        deleteDialogLazy.open();
     }
 
     ZModalScrim {
@@ -275,10 +273,10 @@ Item {
         }
     }
 
-    Component {
-        id: deleteDialogComponent
+    LazyPopup {
+        id: deleteDialogLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: deleteDialog
             maxWidth: 340
             danger: true
             title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
@@ -286,11 +284,6 @@ Item {
                             "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
             okText: I18n.t("Xóa", "Delete")
             onAccepted: ZaloClient.labels.remove(root.deleteId)
-            onClosed: {
-                const d = deleteDialog;
-                if (root.deleteDialogItem === d) root.deleteDialogItem = null;
-                d.destroy();
-            }
         }
     }
 }

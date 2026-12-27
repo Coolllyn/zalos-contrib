@@ -12,7 +12,7 @@ using Platform::ThemeManager;
 namespace {
 
 constexpr int kWidth = 140;
-constexpr int kHeight = 24;
+constexpr int kSeekBarHeight = 24;
 constexpr int kTrack = 4;
 constexpr int kSeekKnob = 12;
 
@@ -30,7 +30,7 @@ void SeekBarItem::setPosition(qreal position) {
 }
 
 void SeekBarItem::measure() {
-    setImplicitSize(ScenePaint::dp(kWidth), ScenePaint::dp(kHeight));
+    setImplicitSize(ScenePaint::dp(kWidth), ScenePaint::dp(kSeekBarHeight));
 }
 
 void SeekBarItem::stateChanged() {

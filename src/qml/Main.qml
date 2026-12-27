@@ -64,10 +64,6 @@ T.ApplicationWindow {
     }
     readonly property bool inActiveCall: !!(ZaloClient.calls.phase !== "" && ZaloClient.calls.phase !== "ended")
     property bool forceQuit: false
-    property int preHideVisibility: Window.AutomaticVisibility
-    property int preScreenshotVisibility: Window.AutomaticVisibility
-    property int lastShownVisibility: Window.Windowed
-    property var startupGeometry: null
 
     flags: ZaloClient.settings.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
@@ -128,104 +124,34 @@ T.ApplicationWindow {
         UiWindow.window = mainWindow
         ZaloClient.screenshot.registerWindow(mainWindow)
         I18n.setLanguage(ZaloClient.appLanguage)
-        mainWindow.startupGeometry = ZaloClient.settings.windowGeometry()
-        if (VariantRoles.roleNumber(mainWindow.startupGeometry, "width") >= mainWindow.minimumWidth)
-            mainWindow.width = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "width"))
-        if (VariantRoles.roleNumber(mainWindow.startupGeometry, "height") >= mainWindow.minimumHeight)
-            mainWindow.height = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "height"))
-        if (VariantRoles.roleBool(mainWindow.startupGeometry, "hasPosition")) {
-            mainWindow.x = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "x"))
-            mainWindow.y = Math.round(VariantRoles.roleNumber(mainWindow.startupGeometry, "y"))
-        }
-        if (VariantRoles.roleBool(mainWindow.startupGeometry, "maximized"))
-            mainWindow.visibility = Window.Maximized
-        mainWindow.startupGeometry = null
+        windowState.restore(ZaloClient.launchHidden)
         ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
         mainWindow.ensureLoginWindowHeight()
     }
 
+    WindowStateKeeper {
+        id: windowState
+        window: mainWindow
+    }
+
     function ensureLoginWindowHeight(): void {
-        if (!loginLoader.active || !loginLoader.item) return;
-        if (mainWindow.visibility !== Window.Windowed && mainWindow.visibility !== Window.AutomaticVisibility) return;
-        var needed = (loginLoader.item as LoginView).requiredContentHeight || 0;
-        var avail = Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 40 : needed;
-        var target = Math.min(needed, avail);
-        if (target > mainWindow.height) {
-            mainWindow.height = target;
-        }
+        if (loginLoader.active && loginLoader.item)
+            windowState.growHeight((loginLoader.item as LoginView).requiredContentHeight);
     }
 
-    function recordGeometry(): void {
-        if (mainWindow.visibility === Window.Maximized) {
-            ZaloClient.settings.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, true)
-        } else if (mainWindow.visibility === Window.Windowed || mainWindow.visibility === Window.AutomaticVisibility) {
-            ZaloClient.settings.saveWindowGeometry(mainWindow.x, mainWindow.y, mainWindow.width, mainWindow.height, false)
-        }
-    }
-
-    onXChanged: geomSaveTimer.restart()
-    onYChanged: geomSaveTimer.restart()
-    onWidthChanged: geomSaveTimer.restart()
-    onHeightChanged: geomSaveTimer.restart()
-    onVisibilityChanged: {
-        recordGeometry()
-        const shown = mainWindow.visibility
-        if (shown === Window.Windowed || shown === Window.Maximized || shown === Window.FullScreen)
-            lastShownVisibility = shown
-        ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
-    }
-    onVisibleChanged: {
-        ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
-    }
-
-    Timer {
-        id: geomSaveTimer
-        interval: 400
-        repeat: false
-        onTriggered: mainWindow.recordGeometry()
-    }
+    onVisibilityChanged: ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
+    onVisibleChanged: ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
 
     Connections {
         target: ZaloClient
         function onAppLanguageChanged(): void {
             if (I18n.currentLanguage !== ZaloClient.appLanguage) I18n.setLanguage(ZaloClient.appLanguage);
         }
-        function onRequestHideForScreenshot(): void {
-            if (mainWindow.visibility === Window.FullScreen
-                    || mainWindow.visibility === Window.Maximized
-                    || mainWindow.visibility === Window.Windowed) {
-                mainWindow.preScreenshotVisibility = mainWindow.visibility;
-            } else {
-                mainWindow.preScreenshotVisibility = mainWindow.lastShownVisibility;
-            }
-            mainWindow.hide();
-        }
+        function onRequestHideForScreenshot(): void { windowState.hideForScreenshot(); }
         function onHideWindowRequested(): void {
             mainWindow.minimizeOrHideForCall();
         }
-        function onRequestRestoreAfterScreenshot(): void {
-            var target = mainWindow.preScreenshotVisibility;
-            mainWindow.preScreenshotVisibility = Window.AutomaticVisibility;
-            if (target === Window.AutomaticVisibility) {
-                if (!mainWindow.visible
-                        || mainWindow.visibility === Window.Hidden
-                        || mainWindow.visibility === Window.Minimized) {
-                    target = mainWindow.lastShownVisibility;
-                }
-            }
-            if (target === Window.FullScreen) {
-                if (!mainWindow.visible || mainWindow.visibility !== Window.FullScreen)
-                    mainWindow.showFullScreen();
-            } else if (target === Window.Maximized) {
-                if (!mainWindow.visible || mainWindow.visibility !== Window.Maximized)
-                    mainWindow.showMaximized();
-            } else if (target !== Window.AutomaticVisibility) {
-                if (!mainWindow.visible || mainWindow.visibility !== Window.Windowed)
-                    mainWindow.showNormal();
-            }
-            mainWindow.raise();
-            mainWindow.requestActivate();
-        }
+        function onRequestRestoreAfterScreenshot(): void { windowState.restoreAfterScreenshot(); }
     }
     Connections {
         target: I18n
@@ -234,37 +160,23 @@ T.ApplicationWindow {
         }
     }
 
-    function hideToTray(): void {
-        mainWindow.recordGeometry();
-        if (mainWindow.visibility === Window.Maximized || mainWindow.visibility === Window.FullScreen) {
-            mainWindow.preHideVisibility = mainWindow.visibility;
-        } else {
-            mainWindow.preHideVisibility = Window.AutomaticVisibility;
-        }
-        mainWindow.hide();
-    }
+    function hideToTray(): void { windowState.hideToTray(); }
+    function toggleVisibility(): void { windowState.toggle(); }
+    function showAndActivate(): void { windowState.showAndActivate(); }
 
     function minimizeOrHideForCall(): void {
         if (ZaloClient.trayAvailable) {
-            mainWindow.hideToTray();
-        } else {
-            mainWindow.recordGeometry();
-            if (mainWindow.callStage) mainWindow.callStage.minimized = true;
-            mainWindow.showMinimized();
+            windowState.hideToTray();
+            return;
         }
-    }
-
-    function toggleVisibility(): void {
-        if (mainWindow.visible && mainWindow.visibility !== Window.Minimized) {
-            mainWindow.hideToTray();
-        } else {
-            mainWindow.showAndActivate();
-        }
+        windowState.record();
+        if (mainWindow.callStage) mainWindow.callStage.minimized = true;
+        mainWindow.showMinimized();
     }
 
     onClosing: function(close: CloseEvent) {
         if (mainWindow.forceQuit) return;
-        mainWindow.recordGeometry();
+        windowState.record();
         if (mainWindow.inActiveCall) {
             close.accepted = false;
             mainWindow.minimizeOrHideForCall();
@@ -272,27 +184,6 @@ T.ApplicationWindow {
             close.accepted = false;
             mainWindow.hideToTray();
         }
-    }
-
-    function showAndActivate(): void {
-        const minimized = mainWindow.visibility === Window.Minimized;
-        if (!mainWindow.visible && mainWindow.preHideVisibility === Window.FullScreen) {
-            mainWindow.showFullScreen();
-        } else if (!mainWindow.visible && mainWindow.preHideVisibility === Window.Maximized) {
-            mainWindow.showMaximized();
-        } else if (minimized) {
-            if (mainWindow.lastShownVisibility === Window.FullScreen)
-                mainWindow.showFullScreen();
-            else if (mainWindow.lastShownVisibility === Window.Maximized)
-                mainWindow.showMaximized();
-            else
-                mainWindow.showNormal();
-        } else if (!mainWindow.visible) {
-            mainWindow.show();
-        }
-        mainWindow.preHideVisibility = Window.AutomaticVisibility;
-        mainWindow.raise();
-        mainWindow.requestActivate();
     }
 
     Loader {
@@ -774,17 +665,15 @@ T.ApplicationWindow {
         source: active ? Qt.resolvedUrl("auth/LockScreen.qml") : ""
     }
 
-    property ZConfirmDialog logoutDialogItem: null
     function openLogoutDialog(): void {
-        if (!mainWindow.logoutDialogItem)
-            mainWindow.logoutDialogItem = logoutDialogComponent.createObject(mainWindow.contentItem, { parent: mainWindow.contentItem }) as ZConfirmDialog;
-        mainWindow.logoutDialogItem.open();
+        logoutDialogLazy.open();
     }
-    Component {
-        id: logoutDialogComponent
+    LazyPopup {
+        id: logoutDialogLazy
         ZConfirmDialog {
             id: logoutConfirmDialog
             objectName: "logoutConfirmDialog"
+            parent: mainWindow.contentItem
             maxWidth: 380
             onAboutToShow: clearMediaOnLogoutCheck.checked = false
             danger: true

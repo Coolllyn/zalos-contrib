@@ -261,14 +261,12 @@ ColumnLayout {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            const popup = moreReactionPopupComponent.createObject(moreReactionTile) as ZPopup;
-                            if (popup) popup.open();
-                        }
+                        onClicked: moreReactionPopupLazy.open()
                     }
 
-                    Component {
-                        id: moreReactionPopupComponent
+                    LazyPopup {
+                        id: moreReactionPopupLazy
+                        destroyOnClose: true
                         ZPopup {
                             id: moreReactionPopup
                             parent: moreReactionTile
@@ -276,7 +274,6 @@ ColumnLayout {
                             y: moreReactionTile.height + Theme.dp(6)
                             margins: Theme.dp(8)
                             closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-                            onClosed: moreReactionPopup.destroy()
 
                             Flow {
                                 objectName: "allReactionsFlow"

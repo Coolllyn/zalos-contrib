@@ -6,8 +6,7 @@ import Zalos
 
 Rectangle {
     id: root
-    property ZPopup notesItem: null
-    readonly property bool notesOpen: root.notesItem !== null
+    readonly property bool notesOpen: notesLazy.item !== null
     objectName: "updateBanner"
 
     readonly property bool showUpdate: ZaloClient.updates.updateBannerVisible
@@ -21,13 +20,7 @@ Rectangle {
     color: ThemeManager.infoBackgroundColor
 
     function openNotes(): void {
-        if (!root.notesItem) root.notesItem = notesComponent.createObject(root) as ZPopup;
-        if (root.notesItem) root.notesItem.open();
-    }
-
-    function releaseNotes(): void {
-        if (root.notesItem) root.notesItem.destroy();
-        root.notesItem = null;
+        notesLazy.open();
     }
 
     function titleText(): string {
@@ -163,9 +156,9 @@ Rectangle {
         }
     }
 
-    Component {
-        id: notesComponent
-
+    LazyPopup {
+        id: notesLazy
+        destroyOnClose: true
         ZPopup {
             id: notesPopup
             objectName: "updateNotesPopup"
@@ -176,7 +169,6 @@ Rectangle {
             modal: true
             padding: 16
             closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-            onClosed: root.releaseNotes()
             background: Rectangle {
                 color: ThemeManager.surfaceColor
                 radius: 12

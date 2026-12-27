@@ -24,37 +24,14 @@ Item {
     property bool bulkAllMuted: false
     property bool bulkAllArchived: false
     property int bulkLabelId: 0
-    property ZPopupMenu hitMenuItem: null
-    property ZPopupMenu convMenuItem: null
-    property ZPopupMenu bulkMenuItem: null
-    property ZConfirmDialog deleteConfirmItem: null
-    property ZConfirmDialog bulkDeleteConfirmItem: null
 
     signal selectRequested(string convId)
     signal bulkFinished()
     signal bulkExitRequested()
 
-    function hitMenuPopup(): ZPopupMenu {
-        if (!menus.hitMenuItem) menus.hitMenuItem = hitMenuComponent.createObject(menus, { parent: menus }) as ZPopupMenu;
-        return menus.hitMenuItem;
-    }
-    function convMenuPopup(): ZPopupMenu {
-        if (!menus.convMenuItem) menus.convMenuItem = convMenuComponent.createObject(menus, { parent: menus }) as ZPopupMenu;
-        return menus.convMenuItem;
-    }
-    function bulkMenuPopup(): ZPopupMenu {
-        if (!menus.bulkMenuItem) menus.bulkMenuItem = bulkMenuComponent.createObject(menus, { parent: menus }) as ZPopupMenu;
-        return menus.bulkMenuItem;
-    }
-    function deleteDialog(): ZConfirmDialog {
-        if (!menus.deleteConfirmItem) menus.deleteConfirmItem = deleteConfirmComponent.createObject(menus) as ZConfirmDialog;
-        return menus.deleteConfirmItem;
-    }
-    function bulkDeleteDialog(): ZConfirmDialog {
-        if (!menus.bulkDeleteConfirmItem) menus.bulkDeleteConfirmItem = bulkDeleteConfirmComponent.createObject(menus) as ZConfirmDialog;
-        return menus.bulkDeleteConfirmItem;
-    }
-
+    function hitMenuPopup(): ZPopupMenu { return hitMenuLazy.ensure() as ZPopupMenu; }
+    function convMenuPopup(): ZPopupMenu { return convMenuLazy.ensure() as ZPopupMenu; }
+    function bulkMenuPopup(): ZPopupMenu { return bulkMenuLazy.ensure() as ZPopupMenu; }
     function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, labelId: int,
                           revealed: bool, px: real, py: real): void {
         menus.menuConvId = id;
@@ -107,7 +84,7 @@ Item {
         if (!menu.sheet) menus.placeMenu(menu, px, py);
     }
     function finishBulk(): void {
-        if (menus.bulkMenuItem) menus.bulkMenuItem.close();
+        bulkMenuLazy.close();
         menus.bulkFinished();
     }
     function placeMenu(menu: ZPopupMenu, px: real, py: real): void {
@@ -131,15 +108,11 @@ Item {
         if (!menu.sheet) menus.placeMenu(menu, px, py);
     }
 
-    Component {
-        id: hitMenuComponent
+    LazyPopup {
+        id: hitMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: hitMenu
-            onClosed: {
-                const m = hitMenu;
-                if (menus.hitMenuItem === m) menus.hitMenuItem = null;
-                m.destroy();
-            }
             contentItem: ColumnLayout {
                 id: hitMenuCol
                 spacing: Theme.dp(2)
@@ -247,16 +220,12 @@ Item {
         }
     }
 
-    Component {
-        id: convMenuComponent
+    LazyPopup {
+        id: convMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: convMenu
             height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
-            onClosed: {
-                const m = convMenu;
-                if (menus.convMenuItem === m) menus.convMenuItem = null;
-                m.destroy();
-            }
 
             contentItem: Flickable {
                 id: convMenuFlick
@@ -339,17 +308,17 @@ Item {
                         icon: "trash"
                         danger: true
                         label: I18n.t("Xóa hội thoại", "Delete conversation")
-                        onTriggered: { convMenu.close(); menus.deleteDialog().open(); }
+                        onTriggered: { convMenu.close(); deleteConfirmLazy.open(); }
                     }
                 }
             }
         }
     }
 
-    Component {
-        id: deleteConfirmComponent
+    LazyPopup {
+        id: deleteConfirmLazy
+        destroyOnClose: true
         ZConfirmDialog {
-            id: deleteConfirm
             maxWidth: 340
             danger: true
             title: I18n.t("Xóa hội thoại", "Delete conversation")
@@ -357,25 +326,16 @@ Item {
                             "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: ZaloClient.removal.deleteConversationWithUndo(menus.menuConvId)
-            onClosed: {
-                const d = deleteConfirm;
-                if (menus.deleteConfirmItem === d) menus.deleteConfirmItem = null;
-                d.destroy();
-            }
         }
     }
 
-    Component {
-        id: bulkMenuComponent
+    LazyPopup {
+        id: bulkMenuLazy
+        destroyOnClose: true
         ZPopupMenu {
             id: bulkMenu
             objectName: "bulkConversationMenu"
             height: Math.min(bulkMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
-            onClosed: {
-                const m = bulkMenu;
-                if (menus.bulkMenuItem === m) menus.bulkMenuItem = null;
-                m.destroy();
-            }
 
             contentItem: Flickable {
                 id: bulkMenuFlick
@@ -441,7 +401,7 @@ Item {
                         objectName: "bulkDeleteRow"
                         danger: true
                         label: I18n.t("Xóa hội thoại", "Delete conversations")
-                        onTriggered: { bulkMenu.close(); menus.bulkDeleteDialog().open(); }
+                        onTriggered: { bulkMenu.close(); bulkDeleteConfirmLazy.open(); }
                     }
                     ZMenuDivider {}
                     ZMenuRow {
@@ -454,8 +414,9 @@ Item {
         }
     }
 
-    Component {
-        id: bulkDeleteConfirmComponent
+    LazyPopup {
+        id: bulkDeleteConfirmLazy
+        destroyOnClose: true
         ZConfirmDialog {
             id: bulkDeleteConfirm
             objectName: "bulkDeleteConfirm"
@@ -466,11 +427,6 @@ Item {
                             "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: { ZaloClient.deleteConversationsWithUndo(menus.bulkIds); menus.bulkFinished(); }
-            onClosed: {
-                const d = bulkDeleteConfirm;
-                if (menus.bulkDeleteConfirmItem === d) menus.bulkDeleteConfirmItem = null;
-                d.destroy();
-            }
         }
     }
 }

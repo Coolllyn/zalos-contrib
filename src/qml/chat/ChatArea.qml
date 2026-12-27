@@ -136,14 +136,10 @@ Rectangle {
 
     Keys.onEscapePressed: function(event: KeyEvent): void { event.accepted = root.compactBack(); }
 
-    readonly property alias composerMoreMenuItem: popups.composerMoreMenuItem
-    readonly property alias pinDetailItem: popups.pinDetailItem
-    readonly property alias reminderPopupItem: popups.reminderPopupItem
-
     Connections {
         target: messageList
-        enabled: popups.reactionPopupItem !== null && popups.reactionPopupItem.opened
-        function onContentYChanged(): void { popups.reactionPopupItem.close(); }
+        enabled: popups.reactionDetailsOpened
+        function onContentYChanged(): void { popups.closeReactionDetails(); }
     }
 
     function openHeaderTarget(): void {
@@ -228,7 +224,7 @@ Rectangle {
         onShown: function(row: int, msgId: string, kind: int, after: int): void {
             if (kind === ChatRevealFlow.Found) root.foundMsgId = msgId;
             root.revealAndFlash(row, msgId);
-            if (after === ChatRevealFlow.ClosePin && root.pinDetailItem) root.pinDetailItem.close();
+            if (after === ChatRevealFlow.ClosePin) popups.closePinDetail();
             if (after !== ChatRevealFlow.Stay) pinBar.expanded = false;
         }
     }
@@ -910,7 +906,7 @@ Rectangle {
                     selection.exit();
                 }
                 onSaveRequested: { if (ZaloClient.mediaSaver.saveMessages(selection.selectedIds)) selection.exit(); }
-                onDeleteRequested: popups.deleteSelectedPopup().open()
+                onDeleteRequested: popups.openDeleteSelected()
             }
         }
 
@@ -944,7 +940,7 @@ Rectangle {
             Layout.fillWidth: true
             drafts: draftAttachments
             areaHeight: root.height
-            moreMenuOpen: root.composerMoreMenuItem !== null && root.composerMoreMenuItem.opened
+            moreMenuOpen: popups.composerMoreOpened
             toolsRow: Component {
                 ChatComposerToolbar {
                     overflow: root.composerOverflow
@@ -965,7 +961,7 @@ Rectangle {
             }
             onMoreRequested: function(anchor: Item): void { root.openComposerMore(anchor); }
             onAttachHoveredChanged: {
-                if (!composerBox.attachHovered && root.composerMoreMenuItem) root.composerMoreMenuItem.scheduleClose();
+                if (!composerBox.attachHovered) popups.closeComposerMoreSoon();
             }
             onEmojiRequested: root.openEmojiPicker(0)
             onEmojiHoveredChanged: {

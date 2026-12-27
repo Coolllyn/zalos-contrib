@@ -47,6 +47,7 @@
 #include "platform/qr_image_provider.h"
 #include "platform/popup_placement.h"
 #include "platform/variant_roles.h"
+#include "platform/window_state_keeper.h"
 #include "views/settings_views.h"
 #include "platform/idle_trim.h"
 #include "platform/leftover_mounts.h"
@@ -2107,16 +2108,11 @@ private slots:
             s.setValue(QStringLiteral("window/height"), 99999);
 
             ZaloClient client;
-            const QVariantMap geom = client.settings()->windowGeometry();
-            if (QScreen* primary = QGuiApplication::primaryScreen()) {
-                const QRect avail = primary->availableGeometry();
-                if (avail.isValid()) {
-                    QVERIFY(geom.value("width").toInt() <= avail.width());
-                    QVERIFY(geom.value("height").toInt() <= avail.height());
-                    QVERIFY(geom.value("x").toInt() >= avail.left());
-                    QVERIFY(geom.value("y").toInt() >= avail.top());
-                }
-            }
+            using Zalos::Core::Platform::WindowStateKeeper;
+            const QRect area(0, 0, 1280, 720);
+            const auto fitted = WindowStateKeeper::fitToScreens(WindowStateKeeper::load(), {WindowStateKeeper::ScreenArea{area, area}});
+            QVERIFY(fitted.hasPosition);
+            QCOMPARE(fitted.rect, area);
             s.remove(QStringLiteral("window/x"));
             s.remove(QStringLiteral("window/y"));
             s.remove(QStringLiteral("window/width"));
@@ -3431,6 +3427,59 @@ private slots:
         QVERIFY(acct != nullptr);
         QCOMPARE(acct->parent(), &bankAccounts);
         QCOMPARE(QJSEngine::objectOwnership(acct), QJSEngine::CppOwnership);
+    }
+
+    void testWindowStateFitsTheScreens() {
+        using Zalos::Core::Platform::WindowStateKeeper;
+        using State = WindowStateKeeper::SavedState;
+        const QList<WindowStateKeeper::ScreenArea> screens{{QRect(0, 0, 1920, 1080), QRect(0, 40, 1920, 1040)},
+                                                           {QRect(1920, 0, 1280, 720), QRect(1920, 0, 1280, 720)}};
+        const auto fit = [&screens](const QRect& rect, bool hasPosition) {
+            return WindowStateKeeper::fitToScreens(State{rect, hasPosition, false}, screens);
+        };
+        QCOMPARE(fit(QRect(100, 100, 900, 700), true).rect, QRect(100, 100, 900, 700));
+        QCOMPARE(fit(QRect(100, 0, 900, 700), true).rect, QRect(100, 40, 900, 700));
+        QCOMPARE(fit(QRect(2000, 10, 1000, 900), true).rect, QRect(2000, 0, 1000, 720));
+        QCOMPARE(fit(QRect(9000, 9000, 900, 700), true).rect, QRect(1020, 380, 900, 700));
+        QCOMPARE(fit(QRect(0, 40, 100, 100), true).rect.size(), QSize(480, 440));
+        QCOMPARE(fit(QRect(-1, -1, 5000, 5000), false).rect.size(), QSize(1920, 1040));
+        QVERIFY(!fit(QRect(-1, -1, 900, 700), false).hasPosition);
+        QVERIFY(!WindowStateKeeper::fitToScreens(State{QRect(5, 5, 900, 700), true, true}, {}).hasPosition);
+        QVERIFY(WindowStateKeeper::fitToScreens(State{QRect(5, 5, 900, 700), true, true}, screens).maximized);
+    }
+
+    void testWindowStateSavesOnlyTheNormalSize() {
+        using Zalos::Core::Platform::WindowStateKeeper;
+        QSettings().remove(QStringLiteral("window"));
+        const auto cleanup = qScopeGuard([]() { QSettings().remove(QStringLiteral("window")); });
+        const QRect normal(30, 40, 900, 700);
+        WindowStateKeeper::save(normal, QWindow::Windowed);
+        QCOMPARE(WindowStateKeeper::load().rect, normal);
+        QVERIFY(!WindowStateKeeper::load().maximized);
+        WindowStateKeeper::save(QRect(0, 0, 1920, 1080), QWindow::Maximized);
+        QCOMPARE(WindowStateKeeper::load().rect, normal);
+        QVERIFY(WindowStateKeeper::load().maximized);
+        for (const auto skipped : {QWindow::Minimized, QWindow::Hidden, QWindow::FullScreen}) {
+            WindowStateKeeper::save(QRect(1, 2, 500, 500), skipped);
+            QCOMPARE(WindowStateKeeper::load().rect, normal);
+            QVERIFY(WindowStateKeeper::load().maximized);
+        }
+        WindowStateKeeper::save(QRect(1, 2, 0, 0), QWindow::Windowed);
+        QCOMPARE(WindowStateKeeper::load().rect, normal);
+        QVERIFY(!WindowStateKeeper::load().maximized);
+    }
+
+    void testWindowStateReturnsToTheRightVisibility() {
+        using Zalos::Core::Platform::WindowStateKeeper;
+        constexpr auto automatic = QWindow::AutomaticVisibility;
+        QCOMPARE(WindowStateKeeper::activationTarget(QWindow::Hidden, QWindow::Maximized, QWindow::Windowed), QWindow::Maximized);
+        QCOMPARE(WindowStateKeeper::activationTarget(QWindow::Hidden, automatic, QWindow::Maximized), automatic);
+        QCOMPARE(WindowStateKeeper::activationTarget(QWindow::Minimized, automatic, QWindow::FullScreen), QWindow::FullScreen);
+        QCOMPARE(WindowStateKeeper::activationTarget(QWindow::Minimized, automatic, QWindow::Windowed), QWindow::Windowed);
+        QCOMPARE(WindowStateKeeper::activationTarget(QWindow::Maximized, automatic, QWindow::Windowed), QWindow::Maximized);
+        QCOMPARE(WindowStateKeeper::screenshotTarget(QWindow::Hidden, QWindow::FullScreen, QWindow::Windowed), QWindow::FullScreen);
+        QCOMPARE(WindowStateKeeper::screenshotTarget(QWindow::Maximized, automatic, QWindow::Windowed), QWindow::Maximized);
+        QCOMPARE(WindowStateKeeper::screenshotTarget(QWindow::Minimized, automatic, QWindow::Maximized), QWindow::Maximized);
     }
 
     void testTextUtilsNextHourMs() {

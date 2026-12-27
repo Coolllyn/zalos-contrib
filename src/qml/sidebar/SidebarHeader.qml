@@ -124,13 +124,9 @@ Rectangle {
         ZIconButton {
             id: addFriendButton
             objectName: "sidebarAddFriendButton"
-            property ZHoverMenu friendMenuItem: null
-            readonly property bool friendMenuOpened: addFriendButton.friendMenuItem !== null && addFriendButton.friendMenuItem.opened
+            readonly property bool friendMenuOpened: friendMenuLazy.opened
             function openFriendMenu(): void {
-                if (!addFriendButton.friendMenuItem) {
-                    addFriendButton.friendMenuItem = friendMenuComponent.createObject(addFriendButton) as ZHoverMenu;
-                }
-                if (addFriendButton.friendMenuItem) addFriendButton.friendMenuItem.open();
+                friendMenuLazy.open();
             }
             iconName: "plus"
             iconSize: 20
@@ -143,17 +139,14 @@ Rectangle {
             onHoveredChanged: if (addFriendButton.hovered) addFriendButton.openFriendMenu()
             onClicked: addFriendButton.openFriendMenu()
 
-            Component {
-                id: friendMenuComponent
+            LazyPopup {
+                id: friendMenuLazy
+                destroyOnClose: true
                 ZHoverMenu {
                     id: friendMenu
                     triggerHovered: addFriendButton.hovered
                     y: addFriendButton.height + Theme.dp(4)
                     x: addFriendButton.width - width
-                    onClosed: {
-                        if (addFriendButton.friendMenuItem === friendMenu) addFriendButton.friendMenuItem = null;
-                        friendMenu.destroy();
-                    }
                     ZMenuRow {
                         icon: "user_add"
                         label: I18n.t("Tìm & thêm bạn", "Find & add friend")

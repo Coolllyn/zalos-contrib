@@ -100,15 +100,11 @@ ColumnLayout {
         }
     }
 
-    property PasscodePopup passcodePopupItem: null
     function openPasscode(mode: string): void {
-        if (!securityTab.passcodePopupItem) {
-            securityTab.passcodePopupItem = passcodePopupComponent.createObject(securityTab) as PasscodePopup;
-        }
-        if (securityTab.passcodePopupItem) securityTab.passcodePopupItem.start(mode);
+        (passcodePopupLazy.ensure() as PasscodePopup).start(mode);
     }
-    Component {
-        id: passcodePopupComponent
+    LazyPopup {
+        id: passcodePopupLazy
         PasscodePopup {}
     }
 

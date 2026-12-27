@@ -344,19 +344,11 @@ Rectangle {
         }
     }
 
-    property ZPopupMenu itemMenuItem: null
-    property ZConfirmDialog deleteDialogItem: null
-    function ensureItemMenu(): ZPopupMenu {
-        if (!root.itemMenuItem) root.itemMenuItem = itemMenuComponent.createObject(root) as ZPopupMenu;
-        return root.itemMenuItem;
-    }
-    function ensureDeleteDialog(): ZConfirmDialog {
-        if (!root.deleteDialogItem) root.deleteDialogItem = deleteDialogComponent.createObject(root) as ZConfirmDialog;
-        return root.deleteDialogItem;
-    }
+    function ensureItemMenu(): ZPopupMenu { return itemMenuLazy.ensure() as ZPopupMenu; }
+    function ensureDeleteDialog(): ZConfirmDialog { return deleteDialogLazy.ensure() as ZConfirmDialog; }
 
-    Component {
-        id: itemMenuComponent
+    LazyPopup {
+        id: itemMenuLazy
         ZPopupMenu {
             id: itemMenu
             objectName: "cloudItemMenu"
@@ -407,10 +399,9 @@ Rectangle {
         }
     }
 
-    Component {
-        id: deleteDialogComponent
+    LazyPopup {
+        id: deleteDialogLazy
         ZConfirmDialog {
-            id: deleteDialog
             objectName: "cloudDeleteDialog"
             danger: true
             title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)

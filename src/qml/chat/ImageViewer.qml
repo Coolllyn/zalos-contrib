@@ -1022,25 +1022,18 @@ Rectangle {
         }
     }
 
-    property ZConfirmDialog textInputDialogItem: null
     function openTextInputDialog(): void {
-        if (!root.textInputDialogItem)
-            root.textInputDialogItem = textInputDialogComponent.createObject(root) as ZConfirmDialog;
-        root.textInputDialogItem.open();
+        textInputDialogLazy.open();
     }
-    Component {
-        id: textInputDialogComponent
+    LazyPopup {
+        id: textInputDialogLazy
+        destroyOnClose: true
         ZConfirmDialog {
             id: textInputDialog
             maxWidth: 300
             title: I18n.t("Nhập ghi chú", "Enter note")
             okText: I18n.t("Thêm", "Add")
             onOpened: annotationField.forceActiveFocus()
-            onClosed: {
-                const d = textInputDialog;
-                if (root.textInputDialogItem === d) root.textInputDialogItem = null;
-                d.destroy();
-            }
             ZTextField {
                 id: annotationField
                 Layout.fillWidth: true
