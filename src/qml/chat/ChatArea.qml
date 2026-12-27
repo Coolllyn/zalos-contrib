@@ -95,11 +95,8 @@ Rectangle {
         const id = root.searchFocusId;
         if (id !== "") reveal.start(ChatRevealFlow.Search, id);
     }
-    readonly property alias menuMessageId: popups.menuMessageId
-    readonly property alias menuMessageText: popups.menuMessageText
-    readonly property alias menuMessageIsMine: popups.menuMessageIsMine
-    readonly property alias menuMessageType: popups.menuMessageType
-    readonly property alias menuMessageUrl: popups.menuMessageUrl
+    property string savingUrl: ""
+    property string savingName: ""
 
     property bool focusSearchPending: false
     function openSearch(): void {
@@ -1166,12 +1163,19 @@ Rectangle {
         onFileRequested: documentFileDialog.open()
         onDrawingRequested: root.openDrawing()
         onFormattingToggleRequested: composerBox.formattingActive = !composerBox.formattingActive
-        onStyleChosen: function(st: string): void { composerBox.applyStyle(st); }
+        onStyleChosen: function(st: string): void { composerBox.runAction(st); }
         onJumpRequested: function(msgId: string, cliMsgId: string, after: int): void { root.jumpToMessage(msgId, cliMsgId, after); }
         onViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
         onSelectionRequested: function(msgId: string): void { selection.enter(msgId); }
-        onSaveImageRequested: saveImageDialog.open()
-        onSaveFileRequested: saveFileDialog.open()
+        onSaveImageRequested: function(url: string): void {
+            root.savingUrl = url;
+            saveImageDialog.open();
+        }
+        onSaveFileRequested: function(url: string, name: string): void {
+            root.savingUrl = url;
+            root.savingName = name;
+            saveFileDialog.open();
+        }
         onDeleteSelectedAccepted: {
             ZaloClient.removal.deleteMessagesForMe(selection.selectedIds);
             selection.exit();
@@ -1182,18 +1186,17 @@ Rectangle {
         id: saveImageDialog
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
-        currentFile: ZaloClient.mediaSaver.photoSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.mediaSaver.savePhoto(root.menuMessageUrl, root.fileUrlText(selectedFile))
+        currentFile: ZaloClient.mediaSaver.photoSaveUrl(root.savingUrl)
+        onAccepted: ZaloClient.mediaSaver.savePhoto(root.savingUrl, root.fileUrlText(selectedFile))
     }
 
     ZFilePicker {
         id: saveFileDialog
         title: I18n.t("Lưu tệp", "Save file")
         fileMode: ZFilePicker.SaveFile
-        currentFile: root.menuMessageType === "file" && root.menuMessageText !== ""
-                     ? ZaloClient.files.fileUrl(root.menuMessageText)
-                     : ZaloClient.mediaSaver.mediaSaveUrl(root.menuMessageUrl || "")
-        onAccepted: ZaloClient.mediaSaver.saveMedia(root.menuMessageUrl, root.fileUrlText(selectedFile))
+        currentFile: root.savingName !== "" ? ZaloClient.files.fileUrl(root.savingName)
+                                            : ZaloClient.mediaSaver.mediaSaveUrl(root.savingUrl)
+        onAccepted: ZaloClient.mediaSaver.saveMedia(root.savingUrl, root.fileUrlText(selectedFile))
     }
 
     ZFilePicker {

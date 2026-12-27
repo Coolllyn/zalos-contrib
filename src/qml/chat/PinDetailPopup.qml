@@ -20,6 +20,11 @@ ZPopup {
         pinDetailText.deselect();
         pinDetailFlick.contentY = 0;
     }
+    property ZConfirmDialog editNoteItem: null
+    function openEditNote(): void {
+        if (!pinDetailPopup.editNoteItem) pinDetailPopup.editNoteItem = editNoteComponent.createObject(pinDetailColumn) as ZConfirmDialog;
+        pinDetailPopup.editNoteItem.open();
+    }
     readonly property PinDetailView pinView: ZaloClient.pinDetailView(pinDetailPopup.topicId)
     readonly property string fullText: pinView.text
     readonly property string senderName: pinView.senderName
@@ -214,7 +219,7 @@ ZPopup {
                 visible: pinDetailPopup.detailType === 1 && ZaloClient.currentConversationIsGroup
                 variant: "secondary"
                 text: I18n.t("Sửa", "Edit")
-                onClicked: editNoteDialog.open()
+                onClicked: pinDetailPopup.openEditNote()
             }
             Item { Layout.fillWidth: true }
             ZButton {
@@ -234,22 +239,24 @@ ZPopup {
                                                                                   : pinDetailPopup.fullText)
             }
         }
-        ZConfirmDialog {
-            id: editNoteDialog
-            objectName: "editNoteDialog"
-            maxWidth: 360
-            title: I18n.t("Sửa ghi chú", "Edit note")
-            okText: I18n.t("Lưu", "Save")
-            okEnabled: TextUtils.trimmed(noteField.text) !== "" && TextUtils.trimmed(noteField.text) !== pinDetailPopup.fullText
-            onAboutToShow: noteField.text = pinDetailPopup.fullText
-            onAccepted: {
-                ZaloClient.pins.editNote(pinDetailPopup.pinView.topicId, noteField.text);
-                pinDetailPopup.close();
-            }
-            ZTextField {
-                id: noteField
-                Layout.fillWidth: true
-                placeholderText: I18n.t("Nội dung ghi chú", "Note text")
+        Component {
+            id: editNoteComponent
+            ZConfirmDialog {
+                objectName: "editNoteDialog"
+                maxWidth: 360
+                title: I18n.t("Sửa ghi chú", "Edit note")
+                okText: I18n.t("Lưu", "Save")
+                okEnabled: TextUtils.trimmed(noteField.text) !== "" && TextUtils.trimmed(noteField.text) !== pinDetailPopup.fullText
+                onAboutToShow: noteField.text = pinDetailPopup.fullText
+                onAccepted: {
+                    ZaloClient.pins.editNote(pinDetailPopup.pinView.topicId, noteField.text);
+                    pinDetailPopup.close();
+                }
+                ZTextField {
+                    id: noteField
+                    Layout.fillWidth: true
+                    placeholderText: I18n.t("Nội dung ghi chú", "Note text")
+                }
             }
         }
     }

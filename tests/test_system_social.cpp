@@ -2473,8 +2473,18 @@ private slots:
 
         view.setActive(true);
         QCOMPARE(view.sharedMedia().size(), 2);
+        auto* rows = view.detailModel();
+        QCOMPARE(rows->count(), 0);
+        client.ui()->openConversationInfoSection(QStringLiteral("media"));
+        QCOMPARE(rows->countForCategory(QStringLiteral("media")), 2);
+        client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81003"))});
+        QTRY_COMPARE(rows->count(), 3);
+        view.setDetailSection(QStringLiteral("members"));
+        QCOMPARE(rows->count(), 6);
+        QCOMPARE(rows->countForCategory(QStringLiteral("members")), 6);
         client.ui()->openConversationInfoSection(QStringLiteral("files"));
         QCOMPARE(view.detailSection(), QStringLiteral("files"));
+        QCOMPARE(rows->count(), 0);
         client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Fixture Peer"), QString());
         QTRY_VERIFY(view.detailSection().isEmpty());
         QCOMPARE(view.membersCount(), 0);
@@ -2755,6 +2765,11 @@ private slots:
             client.ui()->openConversationInfoSection(QString::fromLatin1(section));
             TestSupport::waitForUiSettled(window, 400);
             QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("infoDetailBack")) != nullptr);
+            for (const auto& [owner, name] : {std::pair{"files", "infoFileRow"}, std::pair{"links", "infoLinkRow"}}) {
+                QList<QQuickItem*> rows;
+                findVisual(window->contentItem(), QString::fromLatin1(name), rows);
+                QCOMPARE(rows.size(), qstrcmp(owner, section) == 0 ? 3 : 0);
+            }
             window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_info_detail_%1.png").arg(QString::fromLatin1(section)));
         }
 

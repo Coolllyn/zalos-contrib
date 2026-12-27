@@ -9,6 +9,7 @@
 #include "test_support_loopback.h"
 #include "core/models/mention_tracker.h"
 #include <QTextDocument>
+#include "core/models/emoji_catalog.h"
 #include "core/models/rich_composer.h"
 #include "core/platform/theme_manager.h"
 #include "core/network/zalo_api_client.h"
@@ -390,6 +391,111 @@ private slots:
         QVERIFY(msgList != nullptr);
         QMetaObject::invokeMethod(msgList, "scrollMessagesBy", Q_ARG(double, -160.0));
         QVERIFY(msgList->property("contentY").isValid());
+    }
+
+    void testComposerActionKeys() {
+        const RichComposer composer;
+        const auto action = [&composer](int key, Qt::KeyboardModifiers modifiers) { return composer.actionForKey(key, modifiers.toInt()); };
+        const Qt::KeyboardModifiers ctrl = Qt::ControlModifier;
+        const Qt::KeyboardModifiers ctrlShift = Qt::ControlModifier | Qt::ShiftModifier;
+        QCOMPARE(action(Qt::Key_V, ctrl), QStringLiteral("paste"));
+        QCOMPARE(action(Qt::Key_V, ctrlShift), QStringLiteral("paste"));
+        QCOMPARE(action(Qt::Key_B, ctrl), QStringLiteral("b"));
+        QCOMPARE(action(Qt::Key_I, ctrl), QStringLiteral("i"));
+        QCOMPARE(action(Qt::Key_U, ctrlShift), QStringLiteral("u"));
+        QCOMPARE(action(Qt::Key_X, ctrlShift), QStringLiteral("s"));
+        QCOMPARE(action(Qt::Key_N, ctrlShift), QStringLiteral("clear"));
+        QCOMPARE(action(Qt::Key_Z, ctrl), QStringLiteral("undo"));
+        QCOMPARE(action(Qt::Key_Z, ctrlShift), QStringLiteral("redo"));
+        QCOMPARE(action(Qt::Key_Y, ctrl), QStringLiteral("redo"));
+        QCOMPARE(action(Qt::Key_PageUp, Qt::NoModifier), QStringLiteral("page_up"));
+        QCOMPARE(action(Qt::Key_PageDown, Qt::NoModifier), QStringLiteral("page_down"));
+        for (const auto& [key, modifiers] : QList<std::pair<int, Qt::KeyboardModifiers>>{
+                 {Qt::Key_X, ctrl}, {Qt::Key_N, ctrl}, {Qt::Key_A, ctrl}, {Qt::Key_B, Qt::NoModifier}, {Qt::Key_Z, Qt::ShiftModifier},
+                 {Qt::Key_V, Qt::AltModifier}, {Qt::Key_PageUp, Qt::ShiftModifier}, {Qt::Key_PageDown, ctrl},
+                 {Qt::Key_PageUp, Qt::KeypadModifier}, {Qt::Key_Return, ctrl}, {Qt::Key_Escape, Qt::NoModifier}}) {
+            QVERIFY2(action(key, modifiers).isEmpty(), qPrintable(QStringLiteral("key %1").arg(key)));
+        }
+    }
+
+    void testComposerPerformsActions() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nTextEdit { text: \"fixture words\" }", QUrl());
+        const QScopedPointer<QObject> edit(component.create());
+        QVERIFY2(edit, qPrintable(component.errorString()));
+        RichComposer composer;
+        composer.attach(edit->property("textDocument").value<QQuickTextDocument*>(), edit.data());
+        const auto styles = [&composer] {
+            QStringList out;
+            for (const QVariant& style : composer.styles()) out << style.toMap().value(QStringLiteral("st")).toString();
+            return out;
+        };
+        QVERIFY(composer.perform(QStringLiteral("b"), 0, 7));
+        QCOMPARE(styles(), QStringList{QStringLiteral("b")});
+        QVERIFY(composer.perform(QStringLiteral("undo"), 0, 7));
+        QVERIFY(styles().isEmpty());
+        QVERIFY(composer.perform(QStringLiteral("redo"), 0, 7));
+        QCOMPARE(styles(), QStringList{QStringLiteral("b")});
+        QVERIFY(composer.perform(QStringLiteral("clear"), 0, 0));
+        QVERIFY(styles().isEmpty());
+        QVERIFY(composer.perform(QStringLiteral("lst_2"), 0, 0));
+        QCOMPARE(styles(), QStringList{QStringLiteral("lst_2")});
+        QVERIFY(composer.perform(QStringLiteral("lst_2"), 0, 0));
+        QVERIFY(styles().isEmpty());
+        QVERIFY(composer.perform(QStringLiteral("ind_inc"), 0, 0));
+        QCOMPARE(styles(), QStringList{QStringLiteral("ind_10")});
+        QVERIFY(composer.perform(QStringLiteral("ind_dec"), 0, 0));
+        QVERIFY(styles().isEmpty());
+        QVERIFY(edit->setProperty("text", QString()));
+        QVERIFY(!composer.perform(QStringLiteral("b"), 0, 0));
+        QVERIFY(composer.perform(QStringLiteral("clear"), 0, 0));
+    }
+
+    void testEmojiKeyMovesAcrossRowsAndSections() {
+        using Zalos::Core::Models::EmojiCatalog;
+        using Zalos::Core::Models::EmojiRowModel;
+        EmojiCatalog catalog(EmojiCatalog::RecentStore{[] { return QStringList{QStringLiteral("🔥"), QStringLiteral("🌟"), QStringLiteral("🎉")}; },
+                                                       [](const QStringList&) {}});
+        EmojiRowModel rows;
+        QVERIFY(!rows.moveKey(1, 0));
+        rows.setColumns(8);
+        rows.setCatalog(&catalog);
+        QCOMPARE(rows.keyRow(), -1);
+        QCOMPARE(rows.cellCountAt(1), 3);
+        QCOMPARE(rows.cellCountAt(2), 0);
+        QCOMPARE(rows.cellCountAt(3), 8);
+        const auto at = [&rows] { return QPoint(rows.keyCol(), rows.keyRow()); };
+
+        QVERIFY(rows.moveKey(1, 0));
+        QCOMPARE(at(), QPoint(0, 1));
+        QVERIFY(!rows.moveKey(0, -1));
+        QVERIFY(!rows.moveKey(-1, 0));
+        QCOMPARE(at(), QPoint(0, 1));
+        QVERIFY(rows.moveKey(0, 1) && rows.moveKey(0, 1));
+        QCOMPARE(at(), QPoint(2, 1));
+        QVERIFY(rows.moveKey(0, 1));
+        QCOMPARE(at(), QPoint(0, 3));
+        QVERIFY(rows.moveKey(0, -1));
+        QCOMPARE(at(), QPoint(2, 1));
+        QVERIFY(rows.moveKey(1, 0));
+        QCOMPARE(at(), QPoint(2, 3));
+        for (int col = 3; col < 8; ++col) QVERIFY(rows.moveKey(0, 1));
+        QCOMPARE(at(), QPoint(7, 3));
+        QVERIFY(rows.moveKey(-1, 0));
+        QCOMPARE(at(), QPoint(2, 1));
+
+        while (rows.moveKey(1, 0)) {}
+        QCOMPARE(rows.keyRow(), rows.rowCount() - 1);
+        while (rows.moveKey(0, 1)) {}
+        QCOMPARE(at(), QPoint(rows.cellCountAt(rows.rowCount() - 1) - 1, rows.rowCount() - 1));
+
+        const QPoint kept = at();
+        catalog.recordRecent(QStringLiteral("🍀"));
+        QCOMPARE(at(), kept);
+        catalog.search(QStringLiteral("zzzz-no-such-emoji"));
+        QCOMPARE(at(), QPoint(0, -1));
+        QVERIFY(!rows.moveKey(0, 1));
     }
 
     void testRichComposerMediaRunsAndCompositeAvatars() {

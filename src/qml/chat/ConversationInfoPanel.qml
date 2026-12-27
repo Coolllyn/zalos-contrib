@@ -18,14 +18,6 @@ Rectangle {
         I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
     readonly property list<var> noMemberAvatars: []
 
-    ConversationInfoView {
-        id: infoView
-        client: ZaloClient
-        active: root.visible
-        onViewerRequested: function(items: var, index: int): void { ImageViewerState.show(items, index); }
-        onViewerUpgraded: function(shownUrl: string, items: var): void { ImageViewerState.replaceShown(shownUrl, items); }
-    }
-
     ConversationInfoPopups {
         id: popups
         anchors.fill: root
@@ -483,14 +475,8 @@ Rectangle {
             active: infoView.detailSection !== ""
             visible: active
             sourceComponent: ConversationInfoDetailView {
-                section: infoView.detailSection
-                reminders: ZaloClient.reminderBoard.items
-                members: infoView.members
+                info: infoView
                 totalMemberCount: ZaloClient.currentConversationMemberCount
-                myRole: infoView.myRole
-                sharedMedia: infoView.sharedMedia
-                sharedFiles: infoView.sharedFiles
-                sharedLinks: infoView.sharedLinks
                 onBackRequested: infoView.detailSection = ""
                 onAddReminderRequested: popups.openReminderEditor("", "", "", 0, 0)
                 onDeleteReminderRequested: function(id: string): void { popups.confirmRemoveReminder(id); }
@@ -500,5 +486,13 @@ Rectangle {
                 }
             }
         }
+    }
+
+    ConversationInfoView {
+        id: infoView
+        client: ZaloClient
+        active: root.visible
+        onViewerRequested: function(items: var, index: int): void { ImageViewerState.show(items, index); }
+        onViewerUpgraded: function(shownUrl: string, items: var): void { ImageViewerState.replaceShown(shownUrl, items); }
     }
 }

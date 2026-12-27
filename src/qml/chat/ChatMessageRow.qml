@@ -128,7 +128,6 @@ MessageRowItem {
     readonly property bool isPhoto: (msgRow.layoutFlags & ChatMessageRow.FlagPhoto) !== 0
     readonly property bool isSticker: (msgRow.layoutFlags & ChatMessageRow.FlagSticker) !== 0
     readonly property bool isSystem: msgRow.rowKind === ChatMessageRow.RowSystem
-    readonly property bool isEcard: msgRow.rowKind === ChatMessageRow.RowEcard
     readonly property bool isPoll: msgRow.rowKind === ChatMessageRow.RowPoll
     readonly property bool isBubble: msgRow.rowKind === ChatMessageRow.RowBubble
     readonly property bool hasMedia: msgRow.runHead || msgRow.isSticker
@@ -394,12 +393,6 @@ MessageRowItem {
                 ColumnLayout {
                     spacing: 4
 
-                    MessageExtraView {
-                        id: systemExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-
                     ZRichText {
                         Layout.fillWidth: true
                         Layout.leftMargin: 40
@@ -416,12 +409,12 @@ MessageRowItem {
                         MouseArea {
                             id: systemLinkMouse
                             anchors.fill: parent
-                            enabled: msgRow.isSystem && systemExtra.hasReminderEvent
+                            enabled: msgRow.isSystem && rowExtra.hasReminderEvent
                             hoverEnabled: true
                             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: {
                                 ZaloClient.ui.showConversationInfo = true;
-                                if (systemExtra.reminderEventId !== "") ZaloClient.reminderBoard.openDetail(systemExtra.reminderEventId);
+                                if (rowExtra.reminderEventId !== "") ZaloClient.reminderBoard.openDetail(rowExtra.reminderEventId);
                             }
                         }
                     }
@@ -441,8 +434,8 @@ MessageRowItem {
                         id: waveButton
                         objectName: "groupWaveButton"
                         property bool waved: false
-                        readonly property int waveCount: systemExtra.waveCount
-                        readonly property int waveNameCount: systemExtra.waveNameCount
+                        readonly property int waveCount: rowExtra.waveCount
+                        readonly property int waveNameCount: rowExtra.waveNameCount
                         visible: waveButton.waveCount > 0 && waveButton.waveCount === waveButton.waveNameCount
                                  && !waveButton.waved && ZaloClient.composerLockReason === ""
                         Layout.alignment: Qt.AlignHCenter
@@ -456,7 +449,7 @@ MessageRowItem {
                         border.width: 1
 
                         function sendWave(): void {
-                            ZaloClient.sendMessageWithMentions(systemExtra.waveText(), systemExtra.waveMentions());
+                            ZaloClient.sendMessageWithMentions(rowExtra.waveText(), rowExtra.waveMentions());
                             waveButton.waved = true;
                         }
 
@@ -484,16 +477,16 @@ MessageRowItem {
                     id: ecardParent
                     implicitWidth: ecardCard.implicitWidth
                     implicitHeight: ecardCard.implicitHeight + 8
-                    MessageExtraView {
-                        id: ecardExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
+                    Binding {
+                        target: rowExtra
+                        property: "fallbackStickers"
+                        value: ZaloClient.stickers.birthdayStickers
                     }
                     ChatEcardCard {
                         id: ecardCard
                         anchors.horizontalCenter: ecardParent.horizontalCenter
                         y: 4
-                        extra: ecardExtra
+                        extra: rowExtra
                         msgId: msgRow.msgId
                         senderAvatar: msgRow.senderAvatar
                         senderName: msgRow.senderName
@@ -509,11 +502,6 @@ MessageRowItem {
                 Item {
                     implicitWidth: msgRow.listWidth
                     implicitHeight: pollBlock.implicitHeight + 12
-                    MessageExtraView {
-                        id: pollExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
                     ChatPollBlock {
                         id: pollBlock
                         width: msgRow.listWidth
@@ -521,7 +509,7 @@ MessageRowItem {
                         isMine: msgRow.isMine
                         senderName: msgRow.senderName
                         pollData: msgRow.pollData
-                        extra: pollExtra
+                        extra: rowExtra
                         showCard: msgRow.pollCard
                         question: msgRow.text
                         availableWidth: msgRow.listWidth
@@ -537,31 +525,21 @@ MessageRowItem {
 
             Component {
                 id: photoComponent
-                Item {
-                    implicitWidth: photoBubble.implicitWidth
-                    implicitHeight: photoBubble.implicitHeight
-                    MessageExtraView {
-                        id: photoExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
+                ChatPhotoBubble {
+                    extra: rowExtra
+                    messageType: msgRow.messageType
+                    href: msgRow.href
+                    mediaUrl: msgRow.mediaUrl
+                    mediaTooLarge: msgRow.mediaTooLarge
+                    ts: msgRow.ts
+                    maxBubble: msgRow.maxBubble
+                    listWidth: msgRow.listWidth
+                    inViewport: msgRow.inViewport
+                    bubbleless: msgRow.bubbleless
+                    onMenuRequested: function(item: Item, mx: real, my: real): void {
+                        msgRow.openMessageMenuRequested(item, msgRow.menuInfo(), mx, my);
                     }
-                    ChatPhotoBubble {
-                        id: photoBubble
-                        extra: photoExtra
-                        messageType: msgRow.messageType
-                        href: msgRow.href
-                        mediaUrl: msgRow.mediaUrl
-                        mediaTooLarge: msgRow.mediaTooLarge
-                        ts: msgRow.ts
-                        maxBubble: msgRow.maxBubble
-                        listWidth: msgRow.listWidth
-                        inViewport: msgRow.inViewport
-                        bubbleless: msgRow.bubbleless
-                        onMenuRequested: function(item: Item, mx: real, my: real): void {
-                            msgRow.openMessageMenuRequested(item, msgRow.menuInfo(), mx, my);
-                        }
-                        onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
-                    }
+                    onViewerRequested: msgRow.openViewerRequested(msgRow.msgId)
                 }
             }
 
@@ -571,15 +549,10 @@ MessageRowItem {
                     id: stickerBox
                     implicitWidth: Theme.dp(130)
                     implicitHeight: Theme.dp(130)
-                    MessageExtraView {
-                        id: stickerExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
                     ZSticker {
                         id: stickerImage
                         anchors.fill: stickerBox
-                        info: stickerExtra.stickerInfo
+                        info: rowExtra.stickerInfo
                         fallbackUrl: msgRow.mediaUrl
                         playing: msgRow.visible && msgRow.inViewport
                     }
@@ -713,140 +686,68 @@ MessageRowItem {
 
             Component {
                 id: contactCardComponent
-                Item {
-                    id: contactParent
-                    implicitWidth: contactCard.implicitWidth
-                    implicitHeight: contactCard.implicitHeight
-                    MessageExtraView {
-                        id: contactExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-                    ChatContactCard {
-                        id: contactCard
-                        width: contactParent.width
-                        extra: contactExtra
-                        mediaUrl: msgRow.mediaUrl
-                        text: msgRow.text
-                    }
+                ChatContactCard {
+                    extra: rowExtra
+                    mediaUrl: msgRow.mediaUrl
+                    text: msgRow.text
                 }
             }
 
             Component {
                 id: linkCardComponent
-                Item {
-                    id: linkParent
-                    implicitWidth: linkCard.implicitWidth
-                    implicitHeight: linkCard.implicitHeight
-                    MessageExtraView {
-                        id: linkExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-                    ChatLinkCard {
-                        id: linkCard
-                        width: linkParent.width
-                        extra: linkExtra
-                        href: msgRow.href
-                        mediaUrl: msgRow.mediaUrl
-                        text: msgRow.text
-                        linkifiedText: msgRow.linkifiedText
-                        linkifiedDesc: msgRow.linkifiedDesc
-                    }
+                ChatLinkCard {
+                    extra: rowExtra
+                    href: msgRow.href
+                    mediaUrl: msgRow.mediaUrl
+                    text: msgRow.text
+                    linkifiedText: msgRow.linkifiedText
+                    linkifiedDesc: msgRow.linkifiedDesc
                 }
             }
 
             Component {
                 id: bankCardComponent
-                Item {
-                    id: bankParent
-                    implicitWidth: bankCard.implicitWidth
-                    implicitHeight: bankCard.implicitHeight
-                    MessageExtraView {
-                        id: bankExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-                    ChatBankCard {
-                        id: bankCard
-                        width: bankParent.width
-                        extra: bankExtra
-                        isBankCard: msgRow.cardKind === ChatMessageRow.CardBank
-                        text: msgRow.text
-                    }
+                ChatBankCard {
+                    extra: rowExtra
+                    isBankCard: msgRow.cardKind === ChatMessageRow.CardBank
+                    text: msgRow.text
                 }
             }
 
             Component {
                 id: locationCardComponent
-                Item {
-                    id: locationParent
-                    implicitWidth: locationCard.implicitWidth
-                    implicitHeight: locationCard.implicitHeight
-                    MessageExtraView {
-                        id: locationExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-                    ChatLocationCard {
-                        id: locationCard
-                        width: locationParent.width
-                        extra: locationExtra
-                        href: msgRow.href
-                        isLocation: msgRow.cardKind === ChatMessageRow.CardLocation
-                        mediaUrl: msgRow.mediaUrl
-                        mine: msgRow.mine
-                        senderAvatar: msgRow.senderAvatar
-                        senderName: msgRow.senderName
-                        text: msgRow.text
-                        onMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void {
-                            msgRow.openMapPickerRequested(anchor, lat, lng, label, fallbackHref);
-                        }
+                ChatLocationCard {
+                    extra: rowExtra
+                    href: msgRow.href
+                    isLocation: msgRow.cardKind === ChatMessageRow.CardLocation
+                    mediaUrl: msgRow.mediaUrl
+                    mine: msgRow.mine
+                    senderAvatar: msgRow.senderAvatar
+                    senderName: msgRow.senderName
+                    text: msgRow.text
+                    onMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void {
+                        msgRow.openMapPickerRequested(anchor, lat, lng, label, fallbackHref);
                     }
                 }
             }
 
             Component {
                 id: voiceCardComponent
-                Item {
-                    id: voiceParent
-                    implicitWidth: voiceCard.implicitWidth
-                    implicitHeight: voiceCard.implicitHeight
-                    MessageExtraView {
-                        id: voiceExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-                    ChatVoiceCard {
-                        id: voiceCard
-                        width: voiceParent.width
-                        extra: voiceExtra
-                        href: msgRow.href
-                        isVoice: msgRow.cardKind === ChatMessageRow.CardVoice
-                        msgId: msgRow.msgId
-                    }
+                ChatVoiceCard {
+                    extra: rowExtra
+                    href: msgRow.href
+                    isVoice: msgRow.cardKind === ChatMessageRow.CardVoice
+                    msgId: msgRow.msgId
                 }
             }
 
             Component {
                 id: callCardComponent
-                Item {
-                    id: callParent
-                    implicitWidth: callCard.implicitWidth
-                    implicitHeight: callCard.implicitHeight
-                    MessageExtraView {
-                        id: callExtra
-                        source: msgRow.extra
-                        fallbackStickers: ZaloClient.stickers.birthdayStickers
-                    }
-                    ChatCallCard {
-                        id: callCard
-                        width: callParent.width
-                        extra: callExtra
-                        isCall: msgRow.isCall
-                        text: msgRow.text
-                        time: msgRow.time
-                    }
+                ChatCallCard {
+                    extra: rowExtra
+                    isCall: msgRow.isCall
+                    text: msgRow.text
+                    time: msgRow.time
                 }
             }
 
@@ -871,14 +772,8 @@ MessageRowItem {
                         sourceComponent: ColumnLayout {
                             spacing: 0
 
-                            MessageExtraView {
-                                id: headExtra
-                                source: msgRow.extra
-                                fallbackStickers: ZaloClient.stickers.birthdayStickers
-                            }
-
                             Loader {
-                                active: headExtra.sharedMsgId !== "" && !msgRow.isRecalled
+                                active: rowExtra.sharedMsgId !== "" && !msgRow.isRecalled
                                 visible: active
                                 Layout.fillWidth: true
                                 sourceComponent: Item {
@@ -897,19 +792,19 @@ MessageRowItem {
                                             ZAvatar {
                                                 anchors.fill: shareAvatarBox
                                                 size: 22
-                                                avatarUrl: headExtra.sharedAvatar
-                                                name: headExtra.sharedName
+                                                avatarUrl: rowExtra.sharedAvatar
+                                                name: rowExtra.sharedName
                                                 showStatusDot: false
                                             }
                                             MouseArea {
                                                 anchors.fill: shareAvatarBox
                                                 cursorShape: Qt.PointingHandCursor
-                                                onClicked: ZaloClient.openMessageFromSearch(headExtra.sharedConvId, headExtra.sharedMsgId)
+                                                onClicked: ZaloClient.openMessageFromSearch(rowExtra.sharedConvId, rowExtra.sharedMsgId)
                                             }
                                         }
                                         ZText {
                                             width: Math.min(implicitWidth, shareHeader.width - Theme.dp(40))
-                                            text: I18n.t("Đã chia sẻ từ ", "Shared from ") + headExtra.sharedConvName
+                                            text: I18n.t("Đã chia sẻ từ ", "Shared from ") + rowExtra.sharedConvName
                                             font.pixelSize: Theme.fontCaption
                                             color: ThemeManager.secondaryTextColor
                                             elide: Text.ElideRight
@@ -919,14 +814,14 @@ MessageRowItem {
                             }
 
                             Loader {
-                                active: headExtra.urgency > 0
+                                active: rowExtra.urgency > 0
                                 visible: active
                                 Layout.alignment: msgRow.bubbleRight ? Qt.AlignRight : Qt.AlignLeft
                                 Layout.bottomMargin: 4
                                 sourceComponent: Rectangle {
                                     id: urgencyBadge
                                     objectName: "urgencyLabel"
-                                    readonly property int urgency: headExtra.urgency
+                                    readonly property int urgency: rowExtra.urgency
                                     implicitWidth: urgencyText.implicitWidth + 12
                                     implicitHeight: 18
                                     radius: 9
@@ -955,6 +850,11 @@ MessageRowItem {
                         }
                     }
                 }
+            }
+
+            MessageExtraView {
+                id: rowExtra
+                source: msgRow.extra
             }
         }
     }

@@ -10,7 +10,6 @@ Rectangle {
     property real availableHeight: 0
     property list<string> hits: []
     property int cursor: -1
-    readonly property string focusId: bar.cursor >= 0 && bar.cursor < bar.hits.length ? bar.hits[bar.cursor] : ""
     readonly property bool resultsOpen: searchResultsPopup.visible
     signal hitRequested()
     signal closeRequested()

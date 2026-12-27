@@ -27,6 +27,12 @@ constexpr int kCardLineGap = 3;
 constexpr int kCardDetailGap = 8;
 constexpr int kFileWidth = 40;
 constexpr int kFileHeight = 48;
+constexpr int kCompactRadius = 6;
+constexpr int kCompactInset = 4;
+constexpr int kTileCompactGap = 8;
+constexpr int kCompactTile = 32;
+constexpr int kCompactIcon = 16;
+constexpr int kCompactLinkBand = 44;
 constexpr int kInset = 12;
 constexpr int kTile = 48;
 constexpr int kLineGap = 2;
@@ -85,7 +91,29 @@ void TileRowItem::setCard(bool card) {
     assign(m_card, card, &TileRowItem::cardChanged);
 }
 
+TileRowItem::Parts TileRowItem::compactParts() const {
+    Parts parts;
+    const qreal band = isFile() ? height() : qMin<qreal>(height(), ScenePaint::dp(kCompactLinkBand));
+    const QRectF area(0.0, height() - band, width(), band);
+    const QSizeF tile = square(isFile() ? kCompactTile : kCompactIcon);
+    parts.tile = QRectF(QPointF(ScenePaint::dp(kCompactInset), ScenePaint::centered(area, tile).y()), tile);
+    const qreal left = parts.tile.right() + ScenePaint::dp(kTileCompactGap);
+    const qreal room = qMax(0.0, width() - ScenePaint::dp(kCompactInset) - left);
+    const qreal big = lineHeight(headlineFont());
+    const qreal small = m_detail.isEmpty() ? 0.0 : lineHeight(detailFont());
+    const qreal gap = m_detail.isEmpty() ? 0.0 : 1.0;
+    const qreal top = ScenePaint::centered(area, QSizeF(0.0, big + gap + small)).y();
+    parts.headline = QRectF(left, top, room, big);
+    parts.detail = QRectF(left, top + big + gap, room, small);
+    return parts;
+}
+
 void TileRowItem::measure() {
+    if (m_compact) {
+        m_parts = compactParts();
+        placePlayMark();
+        return;
+    }
     Parts parts;
     const QSizeF tile = !m_card  ? square(kTile)
                       : isFile() ? QSizeF(ScenePaint::dp(kFileWidth), ScenePaint::dp(kFileHeight))
@@ -186,7 +214,7 @@ void TileRowItem::timerEvent(QTimerEvent* event) {
 void TileRowItem::paintBack(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     const bool lit = hovered() || m_highlighted;
-    const qreal radius = ScenePaint::dp(kTileRowRadius);
+    const qreal radius = ScenePaint::dp(m_compact ? kCompactRadius : kTileRowRadius);
     if (m_card) {
         const QColor fill = m_picked ? theme->accentTonalColor() : lit ? theme->hoverColor() : theme->surfaceColor();
         ScenePaint::addBox(parent, window(), boundingRect(),
@@ -199,9 +227,13 @@ void TileRowItem::paintBack(QSGNode* parent, qreal dpr) const {
 void TileRowItem::paintTile(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (isFile()) {
-        ScenePaint::addBox(parent, window(), m_parts.tile, {.fill = m_fileColor, .radius = qreal(ScenePaint::dp(6))}, dpr);
+        ScenePaint::addBox(parent, window(), m_parts.tile, {.fill = m_fileColor, .radius = qreal(ScenePaint::dp(m_compact ? 4 : 6))}, dpr);
         const ScenePaint::TextLine line(tileText(), tinyFont(QFont::DemiBold), m_parts.tile.width() - ScenePaint::dp(4));
         ScenePaint::addText(parent, window(), line, ScenePaint::centered(m_parts.tile, QSizeF(line.width(), line.height())), Qt::white);
+        return;
+    }
+    if (m_compact) {
+        ScenePaint::addIcon(parent, window(), tileIcon(), theme->iconColor(), m_parts.tile, dpr);
         return;
     }
     if (!isBank()) {
@@ -223,7 +255,8 @@ void TileRowItem::paintFront(QSGNode* parent, qreal dpr) const {
     paintTile(parent, dpr);
     const QColor muted = theme->secondaryTextColor();
     write(m_overline, detailFont(), m_parts.overline, muted);
-    write(m_headline, headlineFont(), m_parts.headline, theme->textColor(), m_card ? Qt::ElideMiddle : Qt::ElideRight);
+    write(m_headline, headlineFont(), m_parts.headline, m_compact && !isFile() ? theme->uiLinkColor() : theme->textColor(),
+          m_card || isFile() ? Qt::ElideMiddle : Qt::ElideRight);
     write(m_detail, detailFont(), m_parts.detail, muted);
     write(m_timeText, m_card ? detailFont() : tinyFont(), m_parts.time, muted);
     if (!m_parts.dot.isEmpty()) {

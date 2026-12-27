@@ -57,6 +57,9 @@ void ConversationInfoView::setClient(Network::ZaloClient* client) {
     });
     connect(client->ui(), &Platform::UiState::conversationInfoSectionRequested,
             this, &ConversationInfoView::consumeSectionRequest);
+    connect(client->reminderBoard(), &Network::ReminderBoard::changed, this, [this]() {
+        if (m_client) syncDetail(QStringLiteral("reminders"), m_client->reminderBoard()->items());
+    });
     connect(client->groupAdmin(), &Network::GroupAdmin::settingsChanged, this, &ConversationInfoView::updateFlags);
     connect(client->groupAdmin(), &Network::GroupAdmin::groupMetaChanged, this, &ConversationInfoView::updateFlags);
     const auto restartSharedTimer = [this]() { m_sharedTimer.start(); };
@@ -89,7 +92,17 @@ void ConversationInfoView::setActive(bool active) {
 void ConversationInfoView::setDetailSection(const QString& section) {
     if (m_detailSection == section) return;
     m_detailSection = section;
+    m_detailModel.clear();
+    if (m_client) syncDetail(QStringLiteral("reminders"), m_client->reminderBoard()->items());
+    syncDetail(QStringLiteral("members"), m_members);
+    syncDetail(QStringLiteral("media"), m_sharedMedia);
+    syncDetail(QStringLiteral("files"), m_sharedFiles);
+    syncDetail(QStringLiteral("links"), m_sharedLinks);
     emit detailSectionChanged();
+}
+
+void ConversationInfoView::syncDetail(const QString& section, const QVariantList& rows) {
+    if (m_detailSection == section) m_detailModel.setCategoryItems(section, rows);
 }
 
 int ConversationInfoView::ttlIndex() const {
@@ -185,6 +198,7 @@ void ConversationInfoView::refreshMembers() {
         m_myRole = m_client->myGroupRole(cid);
     }
     m_memberPreview = m_members.mid(0, kMemberPreviewLimit);
+    syncDetail(QStringLiteral("members"), m_members);
     emit membersChanged();
     updateFlags();
 }
@@ -204,6 +218,9 @@ void ConversationInfoView::refreshShared() {
     m_sharedMedia = shared->items(cid, QStringLiteral("media"), 200);
     m_sharedFiles = shared->items(cid, QStringLiteral("file"), 100);
     m_sharedLinks = shared->items(cid, QStringLiteral("link"), 100);
+    syncDetail(QStringLiteral("media"), m_sharedMedia);
+    syncDetail(QStringLiteral("files"), m_sharedFiles);
+    syncDetail(QStringLiteral("links"), m_sharedLinks);
     emit sharedChanged();
 }
 

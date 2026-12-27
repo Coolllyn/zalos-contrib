@@ -77,6 +77,8 @@ class EmojiRowModel : public QAbstractListModel {
     Q_PROPERTY(int columns READ columns WRITE setColumns NOTIFY columnsChanged FINAL)
     Q_PROPERTY(bool empty READ empty NOTIFY countChanged FINAL)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(int keyRow READ keyRow NOTIFY keyCellChanged FINAL)
+    Q_PROPERTY(int keyCol READ keyCol NOTIFY keyCellChanged FINAL)
 
 public:
     enum Roles {
@@ -109,12 +111,17 @@ public:
     Q_INVOKABLE QStringList insertsAt(int row) const;
     Q_INVOKABLE QString insertTextAt(int row, int col) const;
     Q_INVOKABLE QString iconAt(int row, int col) const;
-    Q_INVOKABLE int nextContentRow(int start, int step) const;
+    int nextContentRow(int start, int step) const;
+
+    int keyRow() const { return m_keyRow; }
+    int keyCol() const { return m_keyCol; }
+    Q_INVOKABLE bool moveKey(int rowStep, int colStep);
 
 signals:
     void catalogChanged();
     void columnsChanged();
     void countChanged();
+    void keyCellChanged();
 
 private:
     struct RowSlice {
@@ -131,10 +138,13 @@ private:
     };
 
     void rebuild();
+    void setKeyCell(int row, int col);
     const CellEntry* cellAt(int row, int col) const;
 
     QPointer<EmojiCatalog> m_catalog;
     int m_columns{8};
+    int m_keyRow{-1};
+    int m_keyCol{0};
     QVector<RowSlice> m_rows;
     QVector<CellEntry> m_cells;
     QVector<QString> m_recentGlyphs;

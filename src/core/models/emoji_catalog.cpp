@@ -404,7 +404,40 @@ int EmojiRowModel::nextContentRow(int start, int step) const {
     return -1;
 }
 
+void EmojiRowModel::setKeyCell(int row, int col) {
+    if (m_keyRow == row && m_keyCol == col) return;
+    m_keyRow = row;
+    m_keyCol = col;
+    emit keyCellChanged();
+}
+
+bool EmojiRowModel::moveKey(int rowStep, int colStep) {
+    if (m_keyRow < 0) {
+        const int first = nextContentRow(0, 1);
+        if (first < 0) return false;
+        setKeyCell(first, 0);
+        return true;
+    }
+    if (colStep != 0) {
+        const int col = m_keyCol + colStep;
+        if (col >= 0 && col < cellCountAt(m_keyRow)) {
+            setKeyCell(m_keyRow, col);
+            return true;
+        }
+        const int step = col < 0 ? -1 : 1;
+        const int row = nextContentRow(m_keyRow + step, step);
+        if (row < 0) return false;
+        setKeyCell(row, step < 0 ? cellCountAt(row) - 1 : 0);
+        return true;
+    }
+    const int row = nextContentRow(m_keyRow + rowStep, rowStep);
+    if (row < 0) return false;
+    setKeyCell(row, qMin(m_keyCol, cellCountAt(row) - 1));
+    return true;
+}
+
 void EmojiRowModel::rebuild() {
+    const qsizetype oldRows = m_rows.size();
     beginResetModel();
     m_rows.clear();
     m_cells.clear();
@@ -456,6 +489,7 @@ void EmojiRowModel::rebuild() {
     }
 
     endResetModel();
+    if (m_rows.size() != oldRows) setKeyCell(-1, 0);
     emit countChanged();
 }
 

@@ -374,6 +374,26 @@ bool RichComposer::sendsOnKey(int key, int modifiers) const {
     return !m_ctrlEnterSends;
 }
 
+QString RichComposer::actionForKey(int key, int modifiers) const {
+    if (modifiers == Qt::NoModifier) {
+        if (key == Qt::Key_PageUp) return QStringLiteral("page_up");
+        if (key == Qt::Key_PageDown) return QStringLiteral("page_down");
+    }
+    if ((modifiers & Qt::ControlModifier) == 0) return {};
+    const bool shift = (modifiers & Qt::ShiftModifier) != 0;
+    switch (key) {
+    case Qt::Key_V: return QStringLiteral("paste");
+    case Qt::Key_B: return QStringLiteral("b");
+    case Qt::Key_I: return QStringLiteral("i");
+    case Qt::Key_U: return QStringLiteral("u");
+    case Qt::Key_X: return shift ? QStringLiteral("s") : QString();
+    case Qt::Key_N: return shift ? QStringLiteral("clear") : QString();
+    case Qt::Key_Z: return shift ? QStringLiteral("redo") : QStringLiteral("undo");
+    case Qt::Key_Y: return QStringLiteral("redo");
+    default: return {};
+    }
+}
+
 bool RichComposer::eventFilter(QObject* watched, QEvent* event) {
     if (!m_inFilter && watched == m_item && event && event->type() == QEvent::InputMethod) {
         auto* imEv = static_cast<QInputMethodEvent*>(event);
@@ -411,6 +431,21 @@ bool RichComposer::eventFilter(QObject* watched, QEvent* event) {
         }
     }
     return QObject::eventFilter(watched, event);
+}
+
+bool RichComposer::perform(const QString& action, int start, int end) {
+    if (action == QLatin1String("undo") || action == QLatin1String("redo")) {
+        if (m_item) QMetaObject::invokeMethod(m_item.data(), action == QLatin1String("undo") ? "undo" : "redo");
+    } else if (action.startsWith(QLatin1String("lst_"))) {
+        toggleList(action, start, end);
+    } else if (action == QLatin1String("ind_inc") || action == QLatin1String("ind_dec")) {
+        changeIndent(action == QLatin1String("ind_inc") ? 1 : -1, start, end);
+    } else if (action == QLatin1String("clear")) {
+        clearFormatting(start, end);
+    } else {
+        return apply(action, start, end);
+    }
+    return true;
 }
 
 bool RichComposer::apply(const QString& st, int start, int end) {

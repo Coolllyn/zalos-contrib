@@ -2,6 +2,7 @@
 
 #include "models/message_model.h"
 #include "models/rich_composer.h"
+#include "network/bank_directory.h"
 #include "network/zalo_client.h"
 
 namespace Zalos::Core::Views {
@@ -54,6 +55,14 @@ QVariantMap ChatController::menuInfoFor(const QString& msgId) const {
         {QStringLiteral("bankAccount"), item.value(QStringLiteral("bankAccount")).toString()},
         {QStringLiteral("bankHolder"), item.value(QStringLiteral("bankHolder")).toString()},
     };
+}
+
+QString ChatController::bankPrefill(const QString& text, int bin, const QString& bankName, const QString& account,
+                                    const QString& holder) const {
+    const QString shortName = bin > 0 ? m_client->bankDirectory()->shortName(bin) : QString();
+    QStringList parts{shortName.isEmpty() ? bankName : shortName, account, holder};
+    parts.removeAll(QString());
+    return parts.isEmpty() ? text : parts.join(QLatin1Char(' '));
 }
 
 QVariantMap ChatController::switchConversation(const QString& previousConvId, const QString& previousDraft) {

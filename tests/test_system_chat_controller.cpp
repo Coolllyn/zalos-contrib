@@ -1,6 +1,7 @@
 #include "test_system_chat_support.h"
 #include <QClipboard>
 #include <QMimeData>
+#include "core/network/bank_directory.h"
 #include "core/views/chat_controller_views.h"
 
 class TestSystemChatController : public QObject {
@@ -87,6 +88,22 @@ private slots:
         ZaloClient client;
         const QVariantMap info = client.chatController()->menuInfoFor(QStringLiteral("u-ctl-missing"));
         QCOMPARE(info.value(QStringLiteral("hasMenu")).toBool(), false);
+    }
+
+    void testBankPrefillJoinsWhatTheCardHas() {
+        ZaloClient client;
+        const auto* controller = client.chatController();
+        const QString text = QStringLiteral("Fixture card");
+        const QString bank = QStringLiteral("Fixture Bank");
+        const QString account = QStringLiteral("0000000001");
+        const QString holder = QStringLiteral("FIXTURE HOLDER");
+        QCOMPARE(controller->bankPrefill(text, 0, bank, account, holder), bank + QLatin1Char(' ') + account + QLatin1Char(' ') + holder);
+        QCOMPARE(controller->bankPrefill(text, 0, QString(), account, holder), account + QLatin1Char(' ') + holder);
+        QCOMPARE(controller->bankPrefill(text, 0, bank, account, QString()), bank + QLatin1Char(' ') + account);
+        QCOMPARE(controller->bankPrefill(text, 0, QString(), QString(), QString()), text);
+        const QString known = client.bankDirectory()->shortName(970436);
+        QVERIFY(!known.isEmpty());
+        QCOMPARE(controller->bankPrefill(text, 970436, bank, account, QString()), known + QLatin1Char(' ') + account);
     }
 };
 

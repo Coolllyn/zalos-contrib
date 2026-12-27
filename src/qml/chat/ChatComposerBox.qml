@@ -217,24 +217,9 @@ Rectangle {
         suggest.close();
     }
 
-    function applyStyle(st: string): void {
-        if (!ZaloClient.composer.apply(st, msgInput.selectionStart, msgInput.selectionEnd))
+    function runAction(action: string): void {
+        if (!ZaloClient.composer.perform(action, msgInput.selectionStart, msgInput.selectionEnd))
             ZaloClient.showNotice(I18n.t("Chọn đoạn chữ cần định dạng", "Select the text to format"));
-        msgInput.forceActiveFocus();
-    }
-
-    function toggleList(st: string): void {
-        ZaloClient.composer.toggleList(st, msgInput.selectionStart, msgInput.selectionEnd);
-        msgInput.forceActiveFocus();
-    }
-
-    function changeIndent(delta: int): void {
-        ZaloClient.composer.changeIndent(delta, msgInput.selectionStart, msgInput.selectionEnd);
-        msgInput.forceActiveFocus();
-    }
-
-    function clearFormatting(): void {
-        ZaloClient.composer.clearFormatting(msgInput.selectionStart, msgInput.selectionEnd);
         msgInput.forceActiveFocus();
     }
 
@@ -298,13 +283,7 @@ Rectangle {
             onCloseRequested: composer.formattingActive = false
             onActionTriggered: function(st: string, anchor: Item): void {
                 if (st === "size" || st === "color") composer.formatMenuRequested(st, anchor);
-                else if (st === "lst_1" || st === "lst_2") composer.toggleList(st);
-                else if (st === "ind_inc") composer.changeIndent(1);
-                else if (st === "ind_dec") composer.changeIndent(-1);
-                else if (st === "undo") { msgInput.undo(); msgInput.forceActiveFocus(); }
-                else if (st === "redo") { msgInput.redo(); msgInput.forceActiveFocus(); }
-                else if (st === "clear") composer.clearFormatting();
-                else composer.applyStyle(st);
+                else composer.runAction(st);
             }
         }
 
@@ -391,9 +370,9 @@ Rectangle {
                         ZEditMenuTap {
                             field: msgInput
                             formattingEnabled: true
-                            onFormatStyleRequested: function(st: string): void { composer.applyStyle(st); }
-                            onFormatListRequested: function(st: string): void { composer.toggleList(st); }
-                            onClearFormattingRequested: composer.clearFormatting()
+                            onFormatStyleRequested: function(st: string): void { composer.runAction(st); }
+                            onFormatListRequested: function(st: string): void { composer.runAction(st); }
+                            onClearFormattingRequested: composer.runAction("clear")
                         }
                         objectName: "msgInput"
                         wrapMode: TextEdit.Wrap
@@ -414,46 +393,22 @@ Rectangle {
                         background: null
 
                         Keys.onPressed: function(event: KeyEvent): void {
-                            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
-                                if (ZaloClient.pasteClipboardToDraft()) {
-                                    event.accepted = true;
-                                    return;
-                                }
-                            } else if (event.key === Qt.Key_Escape && composer.drafts.count > 0) {
+                            if (event.key === Qt.Key_Escape) {
+                                if (composer.drafts.count === 0) return;
                                 composer.drafts.removeAt(composer.drafts.count - 1);
                                 event.accepted = true;
                                 return;
-                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
-                                event.accepted = true;
-                                composer.applyStyle("b");
-                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_I) {
-                                event.accepted = true;
-                                composer.applyStyle("i");
-                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_U) {
-                                event.accepted = true;
-                                composer.applyStyle("u");
-                            } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
-                                event.accepted = true;
-                                composer.applyStyle("s");
-                            } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_N) {
-                                event.accepted = true;
-                                composer.clearFormatting();
-                            } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_Z) {
-                                event.accepted = true;
-                                msgInput.redo();
-                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
-                                event.accepted = true;
-                                msgInput.undo();
-                            } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
-                                event.accepted = true;
-                                msgInput.redo();
-                            } else if (event.modifiers === Qt.NoModifier && event.key === Qt.Key_PageUp) {
-                                composer.listPageRequested(-1);
-                                event.accepted = true;
-                            } else if (event.modifiers === Qt.NoModifier && event.key === Qt.Key_PageDown) {
-                                composer.listPageRequested(1);
-                                event.accepted = true;
                             }
+                            const action = ZaloClient.composer.actionForKey(event.key, event.modifiers);
+                            if (action === "") return;
+                            if (action === "paste") {
+                                if (ZaloClient.pasteClipboardToDraft()) event.accepted = true;
+                                return;
+                            }
+                            event.accepted = true;
+                            if (action === "page_up") composer.listPageRequested(-1);
+                            else if (action === "page_down") composer.listPageRequested(1);
+                            else composer.runAction(action);
                         }
 
                         onTextChanged: {

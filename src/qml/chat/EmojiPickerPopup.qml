@@ -153,51 +153,17 @@ ZSurface {
                     model: emojiRows
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                     property string hoveredCode: ""
-                    property int keyRow: -1
-                    property int keyCol: 0
                     activeFocusOnTab: true
                     TapHandler {
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onTapped: emojiSectionList.forceActiveFocus()
                     }
-                    onCountChanged: {
-                        emojiSectionList.keyRow = -1;
-                        emojiSectionList.keyCol = 0;
-                    }
                     function moveKey(rowStep: int, colStep: int): void {
-                        if (emojiSectionList.count <= 0) return;
-                        if (emojiSectionList.keyRow < 0) {
-                            const first = emojiRows.nextContentRow(0, 1);
-                            if (first < 0) return;
-                            emojiSectionList.keyRow = first;
-                            emojiSectionList.keyCol = 0;
-                        } else if (colStep !== 0) {
-                            let row = emojiSectionList.keyRow;
-                            let col = emojiSectionList.keyCol + colStep;
-                            if (col < 0) {
-                                const prev = emojiRows.nextContentRow(row - 1, -1);
-                                if (prev < 0) return;
-                                row = prev;
-                                col = emojiRows.cellCountAt(prev) - 1;
-                            } else if (col >= emojiRows.cellCountAt(row)) {
-                                const next = emojiRows.nextContentRow(row + 1, 1);
-                                if (next < 0) return;
-                                row = next;
-                                col = 0;
-                            }
-                            emojiSectionList.keyRow = row;
-                            emojiSectionList.keyCol = col;
-                        } else {
-                            const target = emojiRows.nextContentRow(emojiSectionList.keyRow + rowStep, rowStep);
-                            if (target < 0) return;
-                            emojiSectionList.keyRow = target;
-                            emojiSectionList.keyCol = Math.min(emojiSectionList.keyCol, emojiRows.cellCountAt(target) - 1);
-                        }
-                        emojiSectionList.positionViewAtIndex(emojiSectionList.keyRow, ListView.Contain);
+                        if (emojiRows.moveKey(rowStep, colStep)) emojiSectionList.positionViewAtIndex(emojiRows.keyRow, ListView.Contain);
                     }
                     function pickCurrent(): void {
-                        if (emojiSectionList.keyRow < 0) return;
-                        const text = emojiRows.insertTextAt(emojiSectionList.keyRow, emojiSectionList.keyCol);
+                        if (emojiRows.keyRow < 0) return;
+                        const text = emojiRows.insertTextAt(emojiRows.keyRow, emojiRows.keyCol);
                         if (text === "") return;
                         ZaloClient.emojis.recordRecent(text);
                         root.emojiSelected(text);
@@ -231,7 +197,7 @@ ZSurface {
                             inserts: rowDelegate.isHeader ? [] : emojiRows.insertsAt(rowDelegate.index)
                             cellSize: emojiListContainer.cellSize
                             emojiPixelSize: Math.round(Theme.fontEmojiPicker)
-                            focusCol: (!rowDelegate.isHeader && rowDelegate.index === emojiSectionList.keyRow && emojiSectionList.activeFocus) ? emojiSectionList.keyCol : -1
+                            focusCol: (!rowDelegate.isHeader && rowDelegate.index === emojiRows.keyRow && emojiSectionList.activeFocus) ? emojiRows.keyCol : -1
                             onHoveredColChanged: emojiSectionList.hoveredCode = emojiRow.hoveredCode
                             onPicked: function(insertText: string): void {
                                 ZaloClient.emojis.recordRecent(insertText);

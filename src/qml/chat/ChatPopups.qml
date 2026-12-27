@@ -27,19 +27,9 @@ Item {
     signal jumpRequested(string msgId, string cliMsgId, int after)
     signal viewerRequested(string msgId)
     signal selectionRequested(string msgId)
-    signal saveImageRequested()
-    signal saveFileRequested()
+    signal saveImageRequested(string url)
+    signal saveFileRequested(string url, string name)
     signal deleteSelectedAccepted()
-
-    MessageMenuMessageView { id: menuSource }
-    MessageMenuInfoView { id: menuInfoSource }
-
-    property string menuMessageId: ""
-    property string menuMessageText: ""
-    property bool menuMessageIsMine: false
-    property string menuMessageType: ""
-    property string menuMessageUrl: ""
-    property string menuMessageSelection: ""
 
     property string reactionMsgId: ""
     readonly property ReactionDetailView reactionView: popups.reactionMsgId !== "" ? ZaloClient.reactionBoard.detailView(popups.reactionMsgId) : null
@@ -256,29 +246,8 @@ Item {
     }
 
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
-        menuSource.source = msg;
-        menuInfoSource.source = ZaloClient.chatController.menuInfoFor(menuSource.messageId);
-        if (!menuInfoSource.hasMenu) return;
         const menu = popups.messageMenuPopup();
-        menu.canReact = menuInfoSource.canReact;
-        menu.canReply = menuInfoSource.canReply;
-        menu.canForward = menuInfoSource.canForward;
-        menu.canCopy = menuInfoSource.canCopy;
-        menu.albumCount = menuInfoSource.albumCount;
-        menu.messageHasCoords = menuInfoSource.hasCoords;
-        menu.messageLat = menuInfoSource.lat;
-        menu.messageLng = menuInfoSource.lng;
-        menu.messageBankBin = Math.round(menuInfoSource.bankBin);
-        menu.messageBankName = menuInfoSource.bankName;
-        menu.messageBankAccount = menuInfoSource.bankAccount;
-        menu.messageBankHolder = menuInfoSource.bankHolder;
-        popups.menuMessageId = menuSource.messageId;
-        popups.menuMessageText = menuSource.text;
-        popups.menuMessageIsMine = menuSource.isMine;
-        popups.menuMessageType = menuSource.messageType;
-        popups.menuMessageUrl = menuSource.url;
-        popups.menuMessageSelection = menuSource.selection;
-        menu.canModerate = ZaloClient.canModerateCurrent();
+        if (!menu.load(msg)) return;
         const p = popups.mappedPoint(item, mx, my);
         popups.placePopup(menu, p.x, p.y);
         menu.open();
@@ -442,18 +411,12 @@ Item {
         ChatMessageMenu {
             id: messageMenu
             input: popups.input
-            messageId: popups.menuMessageId
-            messageText: popups.menuMessageText
-            messageIsMine: popups.menuMessageIsMine
-            messageType: popups.menuMessageType
-            messageUrl: popups.menuMessageUrl
-            selectedText: popups.menuMessageSelection
             onViewerRequested: function(msgId: string): void { popups.viewerRequested(msgId); }
             onSelectionRequested: function(msgId: string): void { popups.selectionRequested(msgId); }
             onQuickMessageRequested: function(text: string): void { popups.openQuickMessageWithText(text); }
             onTranslateRequested: function(msgId: string, text: string): void { popups.requestTranslation(msgId, text); }
-            onSaveImageRequested: popups.saveImageRequested()
-            onSaveFileRequested: popups.saveFileRequested()
+            onSaveImageRequested: function(url: string): void { popups.saveImageRequested(url); }
+            onSaveFileRequested: function(url: string, name: string): void { popups.saveFileRequested(url, name); }
             onDeleteForEveryoneRequested: function(msgId: string): void {
                 popups.deleteEveryoneMsgId = msgId;
                 popups.deleteEveryonePopup().open();

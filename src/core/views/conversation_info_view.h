@@ -7,6 +7,8 @@
 #include <QVariant>
 #include <QVariantList>
 
+#include "models/conversation_shared_model.h"
+
 Q_MOC_INCLUDE("network/zalo_client.h")
 
 namespace Zalos::Core::Network { class ZaloClient; }
@@ -18,6 +20,7 @@ class ConversationInfoView : public QObject {
     Q_PROPERTY(Zalos::Core::Network::ZaloClient* client READ client WRITE setClient NOTIFY clientChanged FINAL)
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
     Q_PROPERTY(QString detailSection READ detailSection WRITE setDetailSection NOTIFY detailSectionChanged FINAL)
+    Q_PROPERTY(Zalos::Core::Models::ConversationSharedModel* detailModel READ detailModel CONSTANT FINAL)
     Q_PROPERTY(bool hasConversation READ hasConversation NOTIFY flagsChanged FINAL)
     Q_PROPERTY(bool hiddenNow READ hiddenNow NOTIFY flagsChanged FINAL)
     Q_PROPERTY(bool showHide READ showHide NOTIFY flagsChanged FINAL)
@@ -53,6 +56,7 @@ public:
     void setActive(bool active);
     QString detailSection() const { return m_detailSection; }
     void setDetailSection(const QString& section);
+    Models::ConversationSharedModel* detailModel() { return &m_detailModel; }
 
     bool hasConversation() const { return m_flags.hasConversation; }
     bool hiddenNow() const { return m_flags.hiddenNow; }
@@ -117,6 +121,7 @@ private:
     void refreshMembers();
     void refreshShared();
     void requestServerShared();
+    void syncDetail(const QString& section, const QVariantList& rows);
     void refreshTtl();
     void refreshHide();
     void refreshGroupDesc();
@@ -130,6 +135,7 @@ private:
     QPointer<Network::ZaloClient> m_client;
     bool m_active{false};
     QString m_detailSection;
+    Models::ConversationSharedModel m_detailModel;
     QString m_trackedConvId;
     QString m_shownThumb;
     Flags m_flags;

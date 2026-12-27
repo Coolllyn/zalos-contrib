@@ -22,9 +22,7 @@ Item {
     readonly property int stripCount: Math.max(1, ZaloClient.calls.groupTiles.count - 1)
     readonly property real stripCellHeight: (groupVideoGrid.height - groupVideoGrid.spacing * (groupVideoGrid.stripCount - 1)) / groupVideoGrid.stripCount
     readonly property string viewMode: ZaloClient.calls.groupTiles.viewMode
-    readonly property int pinnedSid: ZaloClient.calls.groupTiles.pinnedSid
     readonly property int presenterSid: ZaloClient.calls.groupTiles.presenterSid
-    readonly property int featuredIndex: ZaloClient.calls.groupTiles.featuredIndex
     readonly property int featuredSid: ZaloClient.calls.groupTiles.featuredSid
     readonly property bool featuredHasVideo: ZaloClient.calls.groupTiles.featuredHasVideo
 

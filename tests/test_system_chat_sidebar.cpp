@@ -873,6 +873,42 @@ private slots:
         QCOMPARE(clicks.count(), 3);
     }
 
+    void testCompactTileRowLaysOutFilesAndLinks() {
+        using Zalos::Core::Paint::TileRowItem;
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        QQuickWindow window;
+        window.resize(300, 300);
+        TileRowItem row;
+        row.setParentItem(window.contentItem());
+        row.setSize(QSizeF(280, 48));
+        row.setCompact(true);
+        row.setItemType(QStringLiteral("file"));
+        row.setFileExt(QStringLiteral("pdf"));
+        row.setHeadline(QStringLiteral("fixture-report.pdf"));
+        row.setDetail(QStringLiteral("46,9 KB"));
+        static_cast<QQmlParserStatus&>(row).componentComplete();
+
+        QCOMPARE(row.tileText(), QStringLiteral("PDF"));
+        QCOMPARE(row.layoutParts().tile, QRectF(4, 8, 32, 32));
+        QCOMPARE(row.layoutParts().headline.left(), 44.0);
+        QCOMPARE(row.layoutParts().headline.right(), 276.0);
+        QCOMPARE(row.layoutParts().detail.top(), row.layoutParts().headline.bottom() + 1.0);
+        QVERIFY(row.layoutParts().overline.isEmpty() && row.layoutParts().time.isEmpty() && row.layoutParts().dot.isEmpty());
+        const qreal two = row.layoutParts().headline.top();
+        row.setDetail(QString());
+        QVERIFY(row.layoutParts().headline.top() > two);
+
+        row.setItemType(QStringLiteral("link"));
+        row.setIcon(QStringLiteral("link"));
+        row.setHeight(44);
+        QCOMPARE(row.tileIcon(), QStringLiteral("link"));
+        QCOMPARE(row.layoutParts().tile, QRectF(4, 14, 16, 16));
+        QCOMPARE(row.layoutParts().headline.left(), 28.0);
+        row.setHeight(200);
+        QCOMPARE(row.layoutParts().tile, QRectF(4, 200 - 44 + 14, 16, 16));
+    }
+
     void testSearchRowsShowGroupMemberPictures() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError|Unable to assign")));
         using Zalos::Core::Models::MessageSearchModel;

@@ -17,6 +17,7 @@ class TileRowItem : public PressableItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(TileRowItem)
     Q_PROPERTY(bool card READ card WRITE setCard NOTIFY cardChanged FINAL)
+    Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged FINAL)
     Q_PROPERTY(QString itemType READ itemType WRITE setItemType NOTIFY itemTypeChanged FINAL)
     Q_PROPERTY(QString icon READ icon WRITE setIcon NOTIFY iconChanged FINAL)
     Q_PROPERTY(QString fileExt READ fileExt WRITE setFileExt NOTIFY fileExtChanged FINAL)
@@ -49,6 +50,8 @@ public:
 
     bool card() const { return m_card; }
     void setCard(bool card);
+    bool compact() const { return m_compact; }
+    void setCompact(bool compact) { assign(m_compact, compact, &TileRowItem::compactChanged); }
     QString itemType() const { return m_itemType; }
     void setItemType(const QString& type) { assign(m_itemType, type, &TileRowItem::itemTypeChanged); }
     QString icon() const { return m_icon; }
@@ -76,6 +79,7 @@ public:
 
 signals:
     void cardChanged();
+    void compactChanged();
     void itemTypeChanged();
     void iconChanged();
     void fileExtChanged();
@@ -104,6 +108,7 @@ private:
     bool isFile() const { return m_itemType == QLatin1String("file"); }
     bool isBank() const { return m_itemType == QLatin1String("bank"); }
     QFont headlineFont() const;
+    Parts compactParts() const;
     void placePlayMark();
     void paintTile(QSGNode* parent, qreal dpr) const;
 
@@ -121,6 +126,7 @@ private:
     QString m_timeText;
     QColor m_fileColor;
     bool m_card{false};
+    bool m_compact{false};
     bool m_seen{true};
     bool m_picked{false};
     bool m_highlighted{false};
