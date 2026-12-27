@@ -671,8 +671,10 @@ T.ApplicationWindow {
     }
 
     component LazyOverlay: Loader {
+        id: lazyOverlay
         anchors.fill: parent
         z: 900
+        onActiveChanged: if (!lazyOverlay.active) ZaloClient.requestMemoryTrim()
     }
     LazyOverlay { active: ZaloClient.ui.showSettingsModal; source: active ? Qt.resolvedUrl("settings/SettingsModal.qml") : "" }
     LazyOverlay { id: profileOverlay; z: 920; active: ZaloClient.ui.showUserProfileModal; source: active ? Qt.resolvedUrl("modals/UserProfileModal.qml") : "" }
@@ -741,7 +743,6 @@ T.ApplicationWindow {
         z: 1500
         active: ImageViewerState.open || ZaloClient.screenshot.previewOpen
         source: active ? Qt.resolvedUrl("chat/ImageViewer.qml") : ""
-        onActiveChanged: if (!active) ZaloClient.requestMemoryTrim()
     }
 
     LazyOverlay {

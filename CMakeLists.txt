@@ -608,6 +608,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/welcome_art_item.cpp
     src/core/paint/page_dots_item.h
     src/core/paint/page_dots_item.cpp
+    src/core/paint/label_folder_item.h
+    src/core/paint/label_folder_item.cpp
     src/core/paint/centered_flow_item.h
     src/core/paint/centered_flow_item.cpp
     src/core/paint/person_row_item.h
@@ -819,6 +821,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZIconButton.qml
         src/qml/common/ZBadge.qml
         src/qml/common/ZLinkText.qml
+        src/qml/common/ZLoadingRow.qml
         src/qml/common/ZRichText.qml
         src/qml/common/ZLazyTip.qml
         src/qml/sidebar/SearchHitRow.qml

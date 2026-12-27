@@ -6,6 +6,7 @@
 #include "core/network/profile_json.h"
 #include "core/call/call_bridge.h"
 #include "core/views/bank_views.h"
+#include "core/network/bank_accounts.h"
 #include "core/platform/app_lock.h"
 #include "core/network/app_preferences.h"
 #include "core/platform/avatar_image_provider.h"
@@ -3383,6 +3384,147 @@ Item {
             for (QQuickItem* child : item->childItems()) checkChildren(child);
         };
         checkChildren(contentItem);
+    }
+
+    void testBankAccountDraftReadsHintsAndRejectsDuplicates() {
+        using Zalos::Core::Network::BankAccounts;
+        using Zalos::Core::Network::BankDirectory;
+        BankDirectory directory;
+        BankAccounts accounts(Zalos::Core::Network::ServiceHooks{}, &directory);
+        Zalos::Core::Views::BankAccountDraft draft;
+        draft.setAccounts(&accounts);
+        draft.setDirectory(&directory);
+
+        draft.prefill(QStringLiteral("ACB 9489627\nFIXTURE HOLDER"));
+        QVERIFY(draft.hintFound() && !draft.hintMissed());
+        QCOMPARE(draft.pasteText(), QStringLiteral("ACB 9489627 FIXTURE HOLDER"));
+        QCOMPARE(draft.bin(), 970416);
+        QCOMPARE(draft.number(), QStringLiteral("9489627"));
+        QCOMPARE(draft.holder(), QStringLiteral("FIXTURE HOLDER"));
+        QVERIFY(draft.canSave() && !draft.editing());
+
+        accounts.setAccountsForTesting({QVariantMap{
+            {QStringLiteral("accountId"), 7},
+            {QStringLiteral("bin"), 970416},
+            {QStringLiteral("bankName"), QStringLiteral("ACB")},
+            {QStringLiteral("numAccBank"), QStringLiteral("948 9627")},
+            {QStringLiteral("nameAccBank"), QStringLiteral("FIXTURE HOLDER")}}});
+        QVERIFY(draft.duplicate());
+        QVERIFY(!draft.canSave() && !draft.submit());
+        draft.setNumber(QStringLiteral("94896"));
+        QVERIFY(!draft.duplicate() && !draft.canSave());
+        QCOMPARE(draft.qrBin(), 0);
+        draft.setNumber(QStringLiteral("94896271"));
+        QVERIFY(draft.canSave());
+        draft.setNumber(QString(20, QLatin1Char('1')));
+        QVERIFY(!draft.canSave());
+
+        draft.edit(accounts.list()->at(0));
+        QVERIFY(draft.editing() && !draft.duplicate() && draft.canSave());
+        QVERIFY(!draft.hintFound() && !draft.hintMissed());
+
+        draft.clear();
+        draft.setBankQuery(QStringLiteral("ACB"));
+        QCOMPARE(draft.bankQuery(), QStringLiteral("ACB"));
+        QCOMPARE(draft.bin(), 0);
+        draft.setBankQuery(QStringLiteral("ACB 9489627"));
+        QCOMPARE(draft.bankQuery(), QString());
+        QCOMPARE(draft.bin(), 970416);
+
+        draft.clear();
+        draft.setPasteText(QStringLiteral("Fixture Late 4455667788"));
+        QVERIFY(draft.hintMissed());
+        QCOMPARE(draft.number(), QString());
+        directory.setBanks(QJsonArray{QJsonObject{{"bin", 999999}, {"short_name", "Fixture Late"}}});
+        QVERIFY(draft.hintFound());
+        QCOMPARE(draft.bin(), 999999);
+        QCOMPARE(draft.number(), QStringLiteral("4455667788"));
+        draft.setNumber(QStringLiteral("4455667799"));
+        directory.setBanks(QJsonArray{QJsonObject{{"bin", 999999}, {"short_name", "Fixture Late"}}});
+        QCOMPARE(draft.number(), QStringLiteral("4455667799"));
+    }
+
+    void testContactsSearchFollowsWindowWidth() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        const auto contact = [](const QString& id, const QString& name, const QString& category) {
+            Zalos::Core::Models::ContactItem c;
+            c.id = id;
+            c.name = name;
+            c.category = category;
+            c.isGroup = category == QLatin1String("groups");
+            return c;
+        };
+        client.contactModel()->setContacts({
+            contact(QStringLiteral("u-one"), QStringLiteral("Fixture Alpha"), QStringLiteral("friends")),
+            contact(QStringLiteral("u-two"), QStringLiteral("Fixture Beta"), QStringLiteral("friends")),
+            contact(QStringLiteral("g-one"), QStringLiteral("Fixture Group"), QStringLiteral("groups")),
+        });
+        client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+
+        QQuickWindow win;
+        win.resize(960, 640);
+        std::unique_ptr<QObject> viewObj(comp.create());
+        auto* viewItem = qobject_cast<QQuickItem*>(viewObj.get());
+        QVERIFY(viewItem != nullptr);
+        viewItem->setParentItem(win.contentItem());
+        viewItem->setSize(QSizeF(960, 640));
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findShown = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (!item || !item->isVisible()) return nullptr;
+            if (item->objectName() == name) return item;
+            for (QQuickItem* child : item->childItems()) {
+                if (auto* found = findShown(child, name)) return found;
+            }
+            return nullptr;
+        };
+        const QString wide = QStringLiteral("contactsSearch");
+        const QString narrow = QStringLiteral("contactsCompactSearch");
+
+        QQuickItem* field = findShown(viewItem, wide);
+        QVERIFY(field != nullptr);
+        QVERIFY(findShown(viewItem, narrow) == nullptr);
+        field->setProperty("text", QStringLiteral("Beta"));
+        QTRY_COMPARE_WITH_TIMEOUT(client.contactModel()->searchQuery(), QStringLiteral("Beta"), 2000);
+        QCOMPARE(client.contactModel()->count(), 1);
+
+        viewItem->setSize(QSizeF(480, 640));
+        QTRY_VERIFY_WITH_TIMEOUT((field = findShown(viewItem, narrow)) != nullptr, 2000);
+        QVERIFY(findShown(viewItem, wide) == nullptr);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("Beta"));
+        QTRY_VERIFY_WITH_TIMEOUT(field->width() > 300.0, 2000);
+        field->setProperty("text", QString());
+        QCOMPARE(client.contactModel()->searchQuery(), QString());
+        QCOMPARE(client.contactModel()->count(), 2);
+
+        client.contactModel()->setCategoryFilter(QStringLiteral("groups"));
+        QVERIFY(findShown(viewItem, narrow) != nullptr);
+        client.contactModel()->setCategoryFilter(QStringLiteral("invites"));
+        QVERIFY(findShown(viewItem, narrow) != nullptr);
+        QVERIFY(findShown(viewItem, QStringLiteral("inviteSubTabsBar")) != nullptr);
+        viewItem->setProperty("invitesTab", QStringLiteral("sent"));
+        QVERIFY(findShown(viewItem, narrow) == nullptr);
+
+        client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
+        field = findShown(viewItem, narrow);
+        QVERIFY(field != nullptr);
+        field->setProperty("text", QStringLiteral("Alpha"));
+        QTRY_COMPARE_WITH_TIMEOUT(client.contactModel()->searchQuery(), QStringLiteral("Alpha"), 2000);
+        viewItem->setSize(QSizeF(960, 640));
+        QTRY_VERIFY_WITH_TIMEOUT((field = findShown(viewItem, wide)) != nullptr, 2000);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("Alpha"));
     }
 
     void testContactRowInviteAndShareActions() {

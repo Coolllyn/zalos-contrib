@@ -33,7 +33,6 @@ Item {
 
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && TextUtils.urlText(img.source) !== "") || root.animReady
-    readonly property real screenDpr: Screen.devicePixelRatio || 1
     readonly property bool needsMipmap: root.gpu && root.decodeEdge(root.width) >= 2 * root.width
     readonly property int roundedRadius: Math.max(0, Math.round(root.radius))
     readonly property bool cropMode: img.fillMode === Image.PreserveAspectCrop

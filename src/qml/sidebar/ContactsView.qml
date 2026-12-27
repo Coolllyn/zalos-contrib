@@ -22,6 +22,7 @@ Rectangle {
         if (addToGroupsLoader.item) (addToGroupsLoader.item as AddToGroupsPopup).openFor(uid, name);
     }
     readonly property bool showingSentRequests: root.activeCategory === "invites" && root.invitesTab === "sent"
+    readonly property bool showingContacts: root.activeCategory !== "invites" || root.invitesTab === "received"
     function subTabCount(k: string): int {
         if (k === "received") return ZaloClient.contactModel.inviteCount;
         if (k === "sent") return ZaloClient.friendRequests.sent.length;
@@ -128,7 +129,7 @@ Rectangle {
                 }
 
                 RowLayout {
-                    visible: root.activeCategory === "invites"
+                    visible: root.activeCategory === "invites" || compactSearch.active
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.max(Theme.dp(44), subTabsRow.implicitHeight + Theme.dp(12))
                     Layout.leftMargin: Theme.dp(20)
@@ -183,20 +184,24 @@ Rectangle {
                         }
                     }
 
-                    Item {
-                        visible: root.activeCategory !== "invites" && !root.compact
-                        Layout.fillWidth: true
-                    }
-                    ZSearchField {
-                        visible: root.compact
+                    Loader {
+                        id: compactSearch
+                        active: root.compact && root.showingContacts
+                        visible: active
+                        Layout.fillWidth: root.activeCategory !== "invites"
                         Layout.preferredWidth: Math.min(Theme.dp(200), root.width * 0.45)
                         Layout.preferredHeight: Theme.dp(32)
-                        showIcon: false
-                        startInset: Theme.dp(8)
-                        endInset: Theme.dp(8)
-                        placeholderText: I18n.t("Tìm kiếm", "Search")
-                        font.pixelSize: Theme.fontSmall
-                        onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
+                        sourceComponent: ZSearchField {
+                            id: compactSearchField
+                            objectName: "contactsCompactSearch"
+                            showIcon: false
+                            startInset: Theme.dp(8)
+                            endInset: Theme.dp(8)
+                            placeholderText: I18n.t("Tìm kiếm", "Search")
+                            font.pixelSize: Theme.fontSmall
+                            onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
+                            Component.onCompleted: compactSearchField.text = ZaloClient.contactModel.searchQuery
+                        }
                     }
                 }
 
@@ -326,7 +331,7 @@ Rectangle {
                     ZKeyList {
                         id: contactsList
                         objectName: "contactsList"
-                        visible: !root.showingSentRequests && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
+                        visible: root.showingContacts
                         anchors.fill: parent
                         clip: true
                         model: contactsList.visible ? ZaloClient.contactModel : null
@@ -609,7 +614,7 @@ Rectangle {
                         objectName: "contactsEmptyState"
                         anchors.centerIn: parent
                         width: Math.min(contactsArea.width - 48, 360)
-                        visible: !root.showingSentRequests && contactsList.count === 0 && !ZaloClient.isSyncing && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
+                        visible: root.showingContacts && contactsList.count === 0 && !ZaloClient.isSyncing
                         iconName: ZaloClient.contactModel.searchQuery !== "" ? "search"
                                   : root.activeCategory === "groups" ? "group_add"
                                   : root.activeCategory === "invites" ? "user_add"

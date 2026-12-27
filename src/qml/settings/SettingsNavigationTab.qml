@@ -8,111 +8,10 @@ ColumnLayout {
     property bool compact: false
     spacing: 18
 
-    component PreviewLabelDot: Item {
-        id: pItem
-        property string styleMode: "classic"
-        property color dotColor: "#E5484D"
-        property color darkDotColor: "#FF6F74"
-        property string initials: "CV"
-        property int badgeCount: 0
-        property bool active: false
-        readonly property color outlineColor: ThemeManager.railIsLight ? pItem.dotColor : pItem.darkDotColor
-
-        width: Theme.dp(24)
-        height: Theme.dp(24)
-
-        Rectangle {
-            visible: pItem.styleMode === "squircle" && pItem.active
-            anchors.left: pItem.left
-            anchors.leftMargin: -Theme.dp(5)
-            anchors.verticalCenter: pItem.verticalCenter
-            width: Theme.dp(3)
-            height: Theme.dp(12)
-            radius: width / 2
-            color: ThemeManager.railForegroundColor
-        }
-
-        Rectangle {
-            id: pDisc
-            anchors.centerIn: parent
-            width: Theme.dp(22)
-            height: Theme.dp(22)
-            radius: pItem.styleMode === "squircle" ? Theme.dp(6) : width / 2
-            color: {
-                if (pItem.styleMode === "outline")
-                    return pItem.active ? ThemeManager.railSurfaceActiveTint : ThemeManager.railHoverClearColor;
-                if (pItem.styleMode === "glass")
-                    return pItem.active ? ThemeManager.railSurfaceActiveTint : ThemeManager.railSurfaceTint;
-                if (pItem.styleMode === "squircle")
-                    return pItem.active ? pItem.dotColor : ThemeManager.railSurfaceTint;
-                return pItem.dotColor;
-            }
-            border.width: pItem.styleMode === "outline" ? Theme.dp(2) : (pItem.active ? 1.5 : 1)
-            border.color: {
-                if (pItem.styleMode === "outline")
-                    return pItem.outlineColor;
-                if (pItem.styleMode === "glass")
-                    return pItem.active ? ThemeManager.railForegroundColor : ThemeManager.railSurfaceActiveTint;
-                return pItem.active ? ThemeManager.railForegroundColor : "#40FFFFFF";
-            }
-
-            ZText {
-                visible: ZaloClient.settings.labelFolderBadge === "initials"
-                anchors.centerIn: parent
-                text: pItem.initials
-                font.pixelSize: Theme.fontMicro
-                font.weight: Font.DemiBold
-                color: (pItem.styleMode === "classic" || (pItem.styleMode === "squircle" && pItem.active))
-                       ? "#FFFFFF" : ThemeManager.railForegroundColor
-            }
-
-            ZIcon {
-                visible: ZaloClient.settings.labelFolderBadge !== "initials"
-                anchors.centerIn: parent
-                name: ZaloClient.settings.labelFolderBadge === "folder" ? "folder" : "label"
-                size: 11
-                color: (pItem.styleMode === "classic" || (pItem.styleMode === "squircle" && pItem.active))
-                       ? "#FFFFFF"
-                       : (pItem.styleMode === "outline"
-                          ? pItem.outlineColor
-                          : ThemeManager.railForegroundColor)
-            }
-        }
-
-        Rectangle {
-            visible: pItem.styleMode === "glass"
-            anchors.right: pDisc.right
-            anchors.bottom: pDisc.bottom
-            anchors.rightMargin: -1
-            anchors.bottomMargin: -1
-            width: Theme.dp(7)
-            height: Theme.dp(7)
-            radius: width / 2
-            color: pItem.dotColor
-            border.width: 1
-            border.color: ThemeManager.railBackgroundColor
-        }
-
-        Rectangle {
-            visible: ZaloClient.settings.labelFolderShowCount && pItem.badgeCount > 0
-            anchors.top: pDisc.top
-            anchors.right: pDisc.right
-            anchors.topMargin: -Theme.dp(2)
-            anchors.rightMargin: -Theme.dp(3)
-            width: Theme.dp(10)
-            height: Theme.dp(10)
-            radius: width / 2
-            color: ThemeManager.surfaceColor
-            border.width: 1
-            border.color: ThemeManager.railBackgroundColor
-
-            ZText {
-                anchors.centerIn: parent
-                text: "" + pItem.badgeCount
-                font.pixelSize: Theme.dp(7)
-                font.weight: Font.Bold
-            }
-        }
+    component PreviewLabel: LabelFolderItem {
+        enabled: false
+        size: 22
+        badge: ZaloClient.settings.labelFolderBadge
     }
 
     component LabelStyleTile: ColumnLayout {
@@ -134,10 +33,10 @@ ColumnLayout {
 
             Row {
                 anchors.centerIn: parent
-                spacing: Theme.dp(10)
+                spacing: Theme.dp(12)
 
-                PreviewLabelDot { styleMode: tile.styleMode; dotColor: "#E5484D"; darkDotColor: "#FF6F74"; initials: "CV"; badgeCount: 3; active: true }
-                PreviewLabelDot { styleMode: tile.styleMode; dotColor: "#2B974F"; darkDotColor: "#36BC63"; initials: "KH"; badgeCount: 2; active: false }
+                PreviewLabel { style: tile.styleMode; dotColor: "#E5484D"; initials: "CV"; count: ZaloClient.settings.labelFolderShowCount ? 3 : 0; active: true }
+                PreviewLabel { style: tile.styleMode; dotColor: "#2B974F"; initials: "KH"; count: ZaloClient.settings.labelFolderShowCount ? 2 : 0 }
             }
 
             Rectangle {

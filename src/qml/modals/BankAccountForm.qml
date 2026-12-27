@@ -7,33 +7,37 @@ ColumnLayout {
     id: form
     objectName: "bankFormSection"
 
-    required property int editingId
-    required property int selectedBin
-    required property string selectedBankName
-    required property string numberText
-    required property string holderText
-    required property string hintLine
-    required property string pasteText
-    required property bool isDuplicate
-    required property bool canSave
-    required property BankQrView bankQr
-    required property BankSearchView bankRows
+    required property BankAccountDraft draft
+    signal closeRequested()
 
-    signal pasteEdited()
-    signal pasteChanged(string text)
-    signal bankSearchChanged(string text)
-    signal bankSelected(int bin, string name)
-    signal bankCleared()
-    signal numberEdited(string text)
-    signal holderEdited(string text)
-    signal cancelRequested()
-    signal saveRequested()
-
-    property alias pasteInputText: pasteInput.text
-    property alias bankSearchText: bankSearch.text
+    function fillInputs(): void {
+        pasteInput.text = form.draft.pasteText;
+        bankSearchInput.text = form.draft.bankQuery;
+        numberInput.text = form.draft.number;
+        holderInput.text = form.draft.holder;
+    }
 
     Layout.fillWidth: true
     spacing: 10
+    Component.onCompleted: form.fillInputs()
+
+    Connections {
+        target: form.draft
+        function onRefilled(): void { form.fillInputs(); }
+    }
+
+    BankQrView {
+        id: bankQr
+        bin: form.draft.qrBin
+        account: form.draft.number
+        holder: form.draft.holder
+    }
+    BankSearchView {
+        id: bankRows
+        directory: ZaloClient.bankDirectory
+        query: form.draft.bankQuery
+        limit: 6
+    }
 
     ZText {
         Layout.fillWidth: true
@@ -47,17 +51,19 @@ ColumnLayout {
         id: pasteInput
         objectName: "bankPasteInput"
         Layout.fillWidth: true
-        text: form.pasteText
         placeholderText: I18n.t("Ví dụ: Vietcombank 0123456789 NGUYEN VAN A",
                                 "e.g. Vietcombank 0123456789 NGUYEN VAN A")
-        onTextEdited: form.pasteEdited()
-        onTextChanged: form.pasteChanged(text)
+        onTextChanged: form.draft.pasteText = text
     }
 
     ZText {
-        visible: form.hintLine.length > 0
+        visible: form.draft.hintFound || form.draft.hintMissed
         Layout.fillWidth: true
-        text: form.hintLine
+        text: form.draft.hintFound
+              ? I18n.t("Đã nhận diện: ", "Detected: ")
+                + (form.draft.hintBank !== "" ? form.draft.hintBank : I18n.t("chưa rõ ngân hàng", "bank not recognised"))
+                + " · " + form.draft.hintNumber
+              : I18n.t("Chưa nhận diện được tài khoản trong đoạn này.", "No bank account found in this text.")
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontCaption
         color: Theme.zaloBlueTonalText
@@ -65,7 +71,7 @@ ColumnLayout {
 
     Rectangle {
         objectName: "bankPreviewCard"
-        visible: form.selectedBin > 0 || form.numberText.length > 0
+        visible: form.draft.bin > 0 || form.draft.number !== ""
         Layout.fillWidth: true
         implicitHeight: previewRow.implicitHeight + Theme.dp(20)
         radius: Theme.dp(10)
@@ -80,26 +86,26 @@ ColumnLayout {
             spacing: 10
             ZQrCode {
                 objectName: "bankPreviewQr"
-                visible: form.bankQr.size > 0
+                visible: bankQr.size > 0
                 zoomable: true
                 zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
                 implicitWidth: Theme.dp(84)
-                qr: form.bankQr
+                qr: bankQr
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
                 ZText {
                     Layout.fillWidth: true
-                    text: form.selectedBin > 0 ? form.selectedBankName
+                    text: form.draft.bin > 0 ? form.draft.bankName
                                                : I18n.t("Chưa chọn ngân hàng", "No bank selected")
                     elide: Text.ElideRight
                     font.weight: Font.DemiBold
                 }
                 ZText {
                     Layout.fillWidth: true
-                    visible: form.numberText.length > 0
-                    text: form.numberText
+                    visible: form.draft.number !== ""
+                    text: form.draft.number
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSubtitle
                     font.weight: Font.Bold
@@ -107,7 +113,7 @@ ColumnLayout {
                 }
                 ZText {
                     Layout.fillWidth: true
-                    text: form.holderText.length > 0 ? form.holderText
+                    text: form.draft.holder !== "" ? form.draft.holder
                                                      : I18n.t("Chưa có tên chủ tài khoản", "Account holder not set")
                     elide: Text.ElideRight
                     font.pixelSize: Theme.fontSmall
@@ -115,20 +121,20 @@ ColumnLayout {
                 }
             }
             ZIconButton {
-                visible: form.selectedBin > 0
+                visible: form.draft.bin > 0
                 width: Theme.dp(26)
                 height: Theme.dp(26)
                 iconName: "close"
                 iconSize: 14
                 iconColor: ThemeManager.secondaryTextColor
                 tooltip: I18n.t("Bỏ chọn ngân hàng", "Clear bank")
-                onClicked: form.bankCleared()
+                onClicked: form.draft.clearBank()
             }
         }
     }
 
     ZText {
-        visible: form.selectedBin === 0
+        visible: form.draft.bin === 0
         Layout.fillWidth: true
         text: I18n.t("Ngân hàng", "Bank")
         font.pixelSize: Theme.fontCaption
@@ -136,20 +142,20 @@ ColumnLayout {
         color: ThemeManager.secondaryTextColor
     }
     ZTextField {
-        id: bankSearch
+        id: bankSearchInput
         objectName: "bankSearchInput"
         Layout.fillWidth: true
-        visible: form.selectedBin === 0
+        visible: form.draft.bin === 0
         placeholderText: I18n.t("Tìm ngân hàng hoặc gõ: ACB 9489627", "Search bank or type e.g. ACB 9489627")
-        onTextChanged: form.bankSearchChanged(text)
+        onTextChanged: form.draft.bankQuery = text
     }
 
     Repeater {
-        model: form.selectedBin === 0 && !TextUtils.isBlank(bankSearch.text) ? form.bankRows.count : 0
+        model: form.draft.bin === 0 && !TextUtils.isBlank(form.draft.bankQuery) ? bankRows.count : 0
         delegate: Rectangle {
             id: bankRow
             required property int index
-            readonly property BankRowView row: form.bankRows.at(bankRow.index)
+            readonly property BankRowView row: bankRows.at(bankRow.index)
             Layout.fillWidth: true
             implicitHeight: Theme.dp(40)
             radius: Theme.radiusSmall
@@ -175,10 +181,7 @@ ColumnLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    form.bankSelected(bankRow.row.bin, bankRow.row.shortName);
-                    bankSearch.text = "";
-                }
+                onClicked: form.draft.selectBank(bankRow.row.bin, bankRow.row.shortName)
             }
         }
     }
@@ -196,12 +199,11 @@ ColumnLayout {
         Layout.fillWidth: true
         placeholderText: I18n.t("Số tài khoản", "Account number")
         inputMethodHints: Qt.ImhDigitsOnly
-        text: form.numberText
-        onTextEdited: form.numberEdited(text)
+        onTextEdited: form.draft.number = text
     }
     ZText {
         objectName: "bankDuplicateWarning"
-        visible: form.isDuplicate
+        visible: form.draft.duplicate
         Layout.fillWidth: true
         text: I18n.t("Tài khoản ngân hàng này đã tồn tại.", "This bank account already exists.")
         wrapMode: Text.Wrap
@@ -221,8 +223,7 @@ ColumnLayout {
         objectName: "bankHolderInput"
         Layout.fillWidth: true
         placeholderText: I18n.t("Tên chủ tài khoản (không dấu, viết hoa)", "Account holder (no accents, capitals)")
-        text: form.holderText
-        onTextEdited: form.holderEdited(text)
+        onTextEdited: form.draft.holder = text
     }
 
     RowLayout {
@@ -233,13 +234,13 @@ ColumnLayout {
             objectName: "bankCancelEditButton"
             variant: "secondary"
             text: I18n.t("Quay lại", "Back")
-            onClicked: form.cancelRequested()
+            onClicked: form.closeRequested()
         }
         ZButton {
             objectName: "bankSaveButton"
-            enabled: form.canSave
-            text: form.editingId > 0 ? I18n.t("Cập nhật", "Update") : I18n.t("Lưu tài khoản", "Save account")
-            onClicked: form.saveRequested()
+            enabled: form.draft.canSave
+            text: form.draft.editing ? I18n.t("Cập nhật", "Update") : I18n.t("Lưu tài khoản", "Save account")
+            onClicked: if (form.draft.submit()) form.closeRequested()
         }
     }
 }

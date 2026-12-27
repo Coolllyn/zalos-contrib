@@ -208,10 +208,166 @@ Item {
         tooltipDelay: 400
     }
 
+    Component {
+        id: selfActions
+        RowLayout {
+            spacing: Theme.dp(6)
+
+            ZButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.dp(36)
+                variant: "primary"
+                iconName: root.isEditing ? "check" : "edit"
+                text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...")
+                      : root.isEditing ? I18n.t("Lưu", "Save") : I18n.t("Chỉnh sửa thông tin", "Edit profile")
+                enabled: !root.profileSaving
+                onClicked: root.isEditing ? root.saveProfile() : root.beginEditing()
+            }
+
+            ProfileIconButton {
+                objectName: "myQrButton"
+                iconName: "qr_code"
+                tooltip: I18n.t("Xem mã QR của tôi", "View my QR code")
+                onClicked: root.openMyQr()
+            }
+
+            ProfileIconButton {
+                objectName: "myQrShareButton"
+                iconName: "qr_share"
+                tooltip: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
+                onClicked: {
+                    if (ZaloClient.profile.myQr.imageUrl !== "") {
+                        if (ZaloClient.profile.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
+                    } else {
+                        root.myQrSharePending = true;
+                        ZaloClient.profile.loadMyQr();
+                    }
+                }
+            }
+
+            ProfileIconButton {
+                objectName: "profileSelfShareContact"
+                visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
+                iconName: "contact_card"
+                tooltip: I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
+                onClicked: {
+                    const uid = ZaloClient.profile.userId;
+                    const name = ZaloClient.profile.displayName;
+                    ZaloClient.ui.showUserProfileModal = false;
+                    ZaloClient.openShareCard(uid, name);
+                }
+            }
+
+            ProfileIconButton {
+                objectName: "profileSelfBankAccounts"
+                visible: ZaloClient.isLoggedIn
+                iconName: "bank"
+                tooltip: I18n.t("Tài khoản ngân hàng", "Bank accounts")
+                onClicked: {
+                    ZaloClient.ui.showUserProfileModal = false;
+                    ZaloClient.ui.openBankAccounts("");
+                }
+            }
+        }
+    }
+
+    Component {
+        id: otherActions
+        RowLayout {
+            spacing: Theme.dp(6)
+
+            ZButton {
+                objectName: "profileAddFriend"
+                visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== "" && !ZaloClient.profile.isSelf
+                         && !ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
+                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.dp(36)
+                variant: ZaloClient.profile.friendRequestState === 1 ? "tonal" : "primary"
+                iconName: ZaloClient.profile.friendRequestState === 0 ? "user_add" : "user_check"
+                enabled: !root.friendRequestPending
+                text: ZaloClient.profile.friendRequestState === 2
+                      ? I18n.t("Đồng ý kết bạn", "Accept request")
+                      : ZaloClient.profile.friendRequestState === 1
+                        ? I18n.t("Thu hồi lời mời", "Cancel request")
+                        : I18n.t("Kết bạn", "Add friend")
+                onClicked: {
+                    const uid = ZaloClient.profile.userId;
+                    if (ZaloClient.profile.friendRequestState === 2) {
+                        ZaloClient.friendRequests.accept(uid);
+                    } else if (ZaloClient.profile.friendRequestState === 1) {
+                        ZaloClient.friendRequests.cancelSent(uid);
+                    } else {
+                        root.friendRequestPending = true;
+                        ZaloClient.people.sendFriendRequest(uid,
+                            I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
+                    }
+                }
+            }
+
+            ZButton {
+                objectName: "profileChatButton"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.dp(36)
+                variant: "primary"
+                iconName: "chat"
+                text: I18n.t("Nhắn tin", "Chat")
+                onClicked: {
+                    ZaloClient.openConversationWithContact(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar);
+                    ZaloClient.ui.showUserProfileModal = false;
+                }
+            }
+
+            ProfileIconButton {
+                visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
+                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                iconName: "phone"
+                tooltip: I18n.t("Gọi thoại", "Voice call")
+                onClicked: {
+                    ZaloClient.ui.showUserProfileModal = false;
+                    ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, false);
+                }
+            }
+
+            ProfileIconButton {
+                visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
+                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                iconName: "video"
+                tooltip: I18n.t("Gọi video", "Video call")
+                onClicked: {
+                    ZaloClient.ui.showUserProfileModal = false;
+                    ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, true);
+                }
+            }
+
+            ProfileIconButton {
+                objectName: "profileShareContact"
+                visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
+                iconName: "contact_card"
+                tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
+                onClicked: {
+                    const uid = ZaloClient.profile.userId;
+                    const name = ZaloClient.profile.displayName;
+                    ZaloClient.ui.showUserProfileModal = false;
+                    ZaloClient.openShareCard(uid, name);
+                }
+            }
+
+            ProfileIconButton {
+                objectName: "profileAddToGroups"
+                visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
+                         && ZaloClient.profile.userId !== ZaloClient.myCloudId
+                iconName: "add_to_group"
+                tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
+                onClicked: root.openGroupPicker(ZaloClient.profile.userId, ZaloClient.profile.displayName)
+            }
+        }
+    }
+
     ZSurface {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(root.width - Theme.dp(32), Math.max(Theme.dp(396), footerRow.implicitWidth + 48)))
+        width: Math.max(0, Math.min(root.width - Theme.dp(32), Math.max(Theme.dp(396), footerLoader.implicitWidth + 48)))
         height: Math.max(0, Math.min(root.height - Theme.dp(40),
                 avatarBorder.y + avatarBorder.height + bodyScroll.anchors.topMargin + bodyColumn.implicitHeight + bodyScroll.anchors.bottomMargin))
         Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
@@ -234,20 +390,13 @@ Item {
             clip: true
 
             function refreshActionsBottom(): void {
-                const row = ZaloClient.profile.isSelf ? selfActionRow : otherActionRow;
-                coverBackdrop.actionsBottom = row.mapToItem(card, 0, row.height).y;
+                coverBackdrop.actionsBottom = actionRow.mapToItem(card, 0, actionRow.height).y;
             }
 
             Component.onCompleted: coverBackdrop.refreshActionsBottom()
 
             Connections {
-                target: selfActionRow
-                function onYChanged(): void { coverBackdrop.refreshActionsBottom(); }
-                function onHeightChanged(): void { coverBackdrop.refreshActionsBottom(); }
-            }
-
-            Connections {
-                target: otherActionRow
+                target: actionRow
                 function onYChanged(): void { coverBackdrop.refreshActionsBottom(); }
                 function onHeightChanged(): void { coverBackdrop.refreshActionsBottom(); }
             }
@@ -558,160 +707,10 @@ Item {
                                  "The cover photo can only be changed in the Zalo app on your phone.")
                 }
 
-                RowLayout {
-                    id: selfActionRow
-                    visible: ZaloClient.profile.isSelf
+                Loader {
+                    id: actionRow
                     Layout.fillWidth: true
-                    spacing: Theme.dp(6)
-
-                    ZButton {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
-                        variant: "primary"
-                        iconName: root.isEditing ? "check" : "edit"
-                        text: root.profileSaving ? I18n.t("Đang lưu...", "Saving...")
-                              : root.isEditing ? I18n.t("Lưu", "Save") : I18n.t("Chỉnh sửa thông tin", "Edit profile")
-                        enabled: !root.profileSaving
-                        onClicked: root.isEditing ? root.saveProfile() : root.beginEditing()
-                    }
-
-                    ProfileIconButton {
-                        objectName: "myQrButton"
-                        iconName: "qr_code"
-                        tooltip: I18n.t("Xem mã QR của tôi", "View my QR code")
-                        onClicked: root.openMyQr()
-                    }
-
-                    ProfileIconButton {
-                        objectName: "myQrShareButton"
-                        iconName: "qr_share"
-                        tooltip: I18n.t("Chia sẻ mã QR của tôi", "Share my QR code")
-                        onClicked: {
-                            if (ZaloClient.profile.myQr.imageUrl !== "") {
-                                if (ZaloClient.profile.shareMyQr()) ZaloClient.ui.showUserProfileModal = false;
-                            } else {
-                                root.myQrSharePending = true;
-                                ZaloClient.profile.loadMyQr();
-                            }
-                        }
-                    }
-
-                    ProfileIconButton {
-                        objectName: "profileSelfShareContact"
-                        visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
-                        iconName: "contact_card"
-                        tooltip: I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
-                        onClicked: {
-                            const uid = ZaloClient.profile.userId;
-                            const name = ZaloClient.profile.displayName;
-                            ZaloClient.ui.showUserProfileModal = false;
-                            ZaloClient.openShareCard(uid, name);
-                        }
-                    }
-
-                    ProfileIconButton {
-                        objectName: "profileSelfBankAccounts"
-                        visible: ZaloClient.isLoggedIn
-                        iconName: "bank"
-                        tooltip: I18n.t("Tài khoản ngân hàng", "Bank accounts")
-                        onClicked: {
-                            ZaloClient.ui.showUserProfileModal = false;
-                            ZaloClient.ui.openBankAccounts("");
-                        }
-                    }
-                }
-
-                RowLayout {
-                    id: otherActionRow
-                    visible: !ZaloClient.profile.isSelf
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(6)
-
-                    ZButton {
-                        objectName: "profileAddFriend"
-                        visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== "" && !ZaloClient.profile.isSelf
-                                 && !ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
-                                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
-                        variant: ZaloClient.profile.friendRequestState === 1 ? "tonal" : "primary"
-                        iconName: ZaloClient.profile.friendRequestState === 0 ? "user_add" : "user_check"
-                        enabled: !root.friendRequestPending
-                        text: ZaloClient.profile.friendRequestState === 2
-                              ? I18n.t("Đồng ý kết bạn", "Accept request")
-                              : ZaloClient.profile.friendRequestState === 1
-                                ? I18n.t("Thu hồi lời mời", "Cancel request")
-                                : I18n.t("Kết bạn", "Add friend")
-                        onClicked: {
-                            const uid = ZaloClient.profile.userId;
-                            if (ZaloClient.profile.friendRequestState === 2) {
-                                ZaloClient.friendRequests.accept(uid);
-                            } else if (ZaloClient.profile.friendRequestState === 1) {
-                                ZaloClient.friendRequests.cancelSent(uid);
-                            } else {
-                                root.friendRequestPending = true;
-                                ZaloClient.people.sendFriendRequest(uid,
-                                    I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
-                            }
-                        }
-                    }
-
-                    ZButton {
-                        objectName: "profileChatButton"
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Theme.dp(36)
-                        variant: "primary"
-                        iconName: "chat"
-                        text: I18n.t("Nhắn tin", "Chat")
-                        onClicked: {
-                            ZaloClient.openConversationWithContact(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar);
-                            ZaloClient.ui.showUserProfileModal = false;
-                        }
-                    }
-
-                    ProfileIconButton {
-                        visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
-                                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
-                        iconName: "phone"
-                        tooltip: I18n.t("Gọi thoại", "Voice call")
-                        onClicked: {
-                            ZaloClient.ui.showUserProfileModal = false;
-                            ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, false);
-                        }
-                    }
-
-                    ProfileIconButton {
-                        visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend && !ZaloClient.profile.isOfficial
-                                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
-                        iconName: "video"
-                        tooltip: I18n.t("Gọi video", "Video call")
-                        onClicked: {
-                            ZaloClient.ui.showUserProfileModal = false;
-                            ZaloClient.startCallWithUser(ZaloClient.profile.userId, ZaloClient.profile.displayName, ZaloClient.profile.avatar, true);
-                        }
-                    }
-
-                    ProfileIconButton {
-                        objectName: "profileShareContact"
-                        visible: ZaloClient.isLoggedIn && ZaloClient.profile.userId !== ""
-                        iconName: "contact_card"
-                        tooltip: I18n.t("Chia sẻ danh thiếp", "Share contact card")
-                        onClicked: {
-                            const uid = ZaloClient.profile.userId;
-                            const name = ZaloClient.profile.displayName;
-                            ZaloClient.ui.showUserProfileModal = false;
-                            ZaloClient.openShareCard(uid, name);
-                        }
-                    }
-
-                    ProfileIconButton {
-                        objectName: "profileAddToGroups"
-                        visible: ZaloClient.isLoggedIn && !ZaloClient.profile.isSelf && !ZaloClient.profile.isOfficial
-                                 && ZaloClient.profile.userId !== ZaloClient.myCloudId
-                        iconName: "add_to_group"
-                        tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
-                        onClicked: root.openGroupPicker(ZaloClient.profile.userId, ZaloClient.profile.displayName)
-                    }
+                    sourceComponent: ZaloClient.profile.isSelf ? selfActions : otherActions
                 }
 
                 ColumnLayout {
@@ -739,20 +738,28 @@ Item {
                         Layout.fillWidth: true
                         spacing: 8
 
-                        UserProfileMutualGroups {}
-
-                        ZDivider {
-                            visible: !root.isEditing && !ZaloClient.profile.isSelf
-                            Layout.topMargin: Theme.dp(4)
-                            color: ThemeManager.dividerColor
+                        Loader {
+                            active: !ZaloClient.profile.isSelf
+                            Layout.fillWidth: true
+                            sourceComponent: ColumnLayout {
+                                spacing: 8
+                                UserProfileMutualGroups {}
+                                ZDivider {
+                                    Layout.topMargin: Theme.dp(4)
+                                    color: ThemeManager.dividerColor
+                                }
+                            }
                         }
 
-                        UserProfileFooter {
-                            id: footerRow
-                            isEditing: root.isEditing
-                            onReportRequested: root.openReportConfirm()
-                            onBlockRequested: root.openBlockConfirm()
-                            onUnfriendRequested: root.openUnfriendConfirm()
+                        Loader {
+                            id: footerLoader
+                            active: !ZaloClient.profile.isSelf
+                            Layout.fillWidth: true
+                            sourceComponent: UserProfileFooter {
+                                onReportRequested: root.openReportConfirm()
+                                onBlockRequested: root.openBlockConfirm()
+                                onUnfriendRequested: root.openUnfriendConfirm()
+                            }
                         }
                     }
                 }

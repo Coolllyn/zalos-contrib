@@ -13,69 +13,40 @@ Item {
     z: 998
 
     readonly property var systemSounds: ZaloClient.soundPreview.systemSounds
-    readonly property list<string> tabKeys: ["general", "appearance", "navigation", "conversations", "chat", "notifications", "privacy", "security", "data", "cache", "about"]
-    property string currentTab: normalizeTab(ZaloClient.ui.settingsInitialTab)
+    property int currentIndex: -1
+    property string currentTab: ""
+    property string currentPage: ""
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
 
     property string pendingSection: ""
 
-    ListModel {
-        id: navTabsModel
-        ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General" }
-        ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện chung"; en: "Appearance" }
-        ListElement { key: "navigation"; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar" }
-        ListElement { key: "conversations"; iconName: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations" }
-        ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings" }
-        ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications" }
-        ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy" }
-        ListElement { key: "security"; iconName: "shield"; vi: "Bảo mật"; en: "Security" }
-        ListElement { key: "data"; iconName: "archive"; vi: "Dữ liệu"; en: "Data" }
-        ListElement { key: "cache"; iconName: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache" }
-        ListElement { key: "about"; iconName: "info"; vi: "Về ứng dụng"; en: "About" }
+    function openTab(index: int): void {
+        const tab = tabRepeater.itemAt(index) as NavTab;
+        if (!tab) return;
+        root.currentIndex = index;
+        root.currentTab = tab.key;
+        root.currentPage = tab.page;
     }
 
     function stepTab(delta: int): void {
-        let index = -1;
-        for (let i = 0; i < root.tabKeys.length; ++i) {
-            if (root.tabKeys[i] === root.currentTab) {
-                index = i;
-                break;
-            }
-        }
-        const next = Math.max(0, Math.min(root.tabKeys.length - 1, index + delta));
-        root.currentTab = root.tabKeys[next];
+        root.openTab(Math.max(0, Math.min(tabRepeater.count - 1, root.currentIndex + delta)));
     }
 
-    function normalizeTab(key: string): string {
-        for (let i = 0; i < tabKeys.length; ++i) {
-            const tab = tabKeys[i];
-            if (key === tab || TextUtils.startsWith(key, tab + ":"))
-                return tab;
-        }
-        return "general";
-    }
-
-    function sectionOf(key: string): string {
-        let first = -1;
-        for (let i = 0; i < key.length; ++i) {
-            if (TextUtils.substring(key, i, i + 1) !== ":")
-                continue;
-            if (first < 0) {
-                if (i === 0)
-                    return "";
-                first = i + 1;
-            } else {
-                return TextUtils.substring(key, first, i);
+    function openInitialTab(): void {
+        for (let i = 0; i < tabRepeater.count; ++i) {
+            const tab = tabRepeater.itemAt(i) as NavTab;
+            if (tab && tab.key === ZaloClient.ui.settingsInitialTab) {
+                root.openTab(i);
+                return;
             }
         }
-        return first < 0 ? "" : TextUtils.substring(key, first, key.length);
+        root.openTab(0);
     }
 
     function applyInitialTab(): void {
-        const key = ZaloClient.ui.settingsInitialTab;
-        currentTab = normalizeTab(key);
-        pendingSection = sectionOf(key);
+        root.openInitialTab();
+        pendingSection = ZaloClient.ui.settingsInitialSection;
         pendingScrollY = -1;
         scrollToPendingSection(0);
     }
@@ -136,6 +107,75 @@ Item {
         function onSettingsModalChanged(): void {
             if (ZaloClient.ui.showSettingsModal)
                 root.applyInitialTab();
+        }
+    }
+
+    component NavTab: Rectangle {
+        id: tabItem
+        objectName: "settingsNavTab"
+        required property int index
+        required property string key
+        required property string iconName
+        required property string vi
+        required property string en
+        required property string page
+        readonly property string tabLabel: I18n.t(tabItem.vi, tabItem.en)
+        readonly property bool active: root.currentIndex === tabItem.index
+
+        TextMetrics {
+            id: tabMetrics
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            font.weight: Font.DemiBold
+            text: tabItem.tabLabel
+        }
+
+        Layout.fillWidth: true
+        implicitWidth: Theme.dp(12) + tabIcon.scaledSize + Theme.dp(10)
+                       + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
+                       + Theme.dp(14)
+        Layout.preferredHeight: Theme.dp(40)
+        radius: Theme.dp(8)
+        color: active ? (ThemeManager.selectedColor)
+                      : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
+
+        ZIcon {
+            id: tabIcon
+            objectName: "settingsNavIcon"
+            x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp(12)
+            anchors.verticalCenter: tabItem.verticalCenter
+            name: tabItem.iconName
+            size: 18
+            color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
+        }
+
+        ZText {
+            objectName: "settingsNavLabel"
+            visible: !root.compact
+            anchors.left: tabIcon.right
+            anchors.leftMargin: Theme.dp(10)
+            anchors.right: tabItem.right
+            anchors.rightMargin: Theme.dp(10)
+            anchors.verticalCenter: tabItem.verticalCenter
+            text: tabItem.tabLabel
+            font.weight: tabItem.active ? Font.DemiBold : Font.Normal
+            color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
+            elide: Text.ElideRight
+        }
+
+        MouseArea {
+            id: tabMouse
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            hoverEnabled: true
+            onClicked: root.openTab(tabItem.index)
+        }
+
+        ZLazyTip {
+            host: tabItem
+            shown: root.compact && tabMouse.containsMouse
+            openDelay: 400
+            text: tabItem.tabLabel
         }
     }
 
@@ -253,74 +293,21 @@ Item {
                             spacing: Theme.dp(2)
 
                             Repeater {
-                                model: navTabsModel
-
-                                Rectangle {
-                                    id: tabItem
-                                    objectName: "settingsNavTab"
-                                    required property string key
-                                    required property string iconName
-                                    required property string vi
-                                    required property string en
-                                    readonly property string tabLabel: I18n.t(tabItem.vi, tabItem.en)
-                                    readonly property bool active: root.currentTab === tabItem.key
-
-                                    TextMetrics {
-                                        id: tabMetrics
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontBody
-                                        font.weight: Font.DemiBold
-                                        text: tabItem.tabLabel
-                                    }
-
-                                    Layout.fillWidth: true
-                                    implicitWidth: Theme.dp(12) + tabIcon.scaledSize + Theme.dp(10)
-                                                   + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
-                                                   + Theme.dp(14)
-                                    Layout.preferredHeight: Theme.dp(40)
-                                    radius: Theme.dp(8)
-                                    color: active ? (ThemeManager.selectedColor)
-                                                  : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
-
-                                    ZIcon {
-                                        id: tabIcon
-                                        objectName: "settingsNavIcon"
-                                        x: root.compact ? Math.round((tabItem.width - width) / 2) : Theme.dp(12)
-                                        anchors.verticalCenter: tabItem.verticalCenter
-                                        name: tabItem.iconName
-                                        size: 18
-                                        color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
-                                    }
-
-                                    ZText {
-                                        objectName: "settingsNavLabel"
-                                        visible: !root.compact
-                                        anchors.left: tabIcon.right
-                                        anchors.leftMargin: Theme.dp(10)
-                                        anchors.right: tabItem.right
-                                        anchors.rightMargin: Theme.dp(10)
-                                        anchors.verticalCenter: tabItem.verticalCenter
-                                        text: tabItem.tabLabel
-                                        font.weight: tabItem.active ? Font.DemiBold : Font.Normal
-                                        color: tabItem.active ? Theme.zaloBlueTonalText : ThemeManager.textColor
-                                        elide: Text.ElideRight
-                                    }
-
-                                    MouseArea {
-                                        id: tabMouse
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        hoverEnabled: true
-                                        onClicked: root.currentTab = tabItem.key
-                                    }
-
-                                    ZLazyTip {
-                                        host: tabItem
-                                        shown: root.compact && tabMouse.containsMouse
-                                        openDelay: 400
-                                        text: tabItem.tabLabel
-                                    }
+                                id: tabRepeater
+                                model: ListModel {
+                                    ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General"; page: "SettingsGeneralTab.qml" }
+                                    ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện chung"; en: "Appearance"; page: "SettingsAppearanceTab.qml" }
+                                    ListElement { key: "navigation"; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar"; page: "SettingsNavigationTab.qml" }
+                                    ListElement { key: "conversations"; iconName: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations"; page: "SettingsConversationTab.qml" }
+                                    ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings"; page: "SettingsChatTab.qml" }
+                                    ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications"; page: "SettingsNotificationsTab.qml" }
+                                    ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy"; page: "SettingsPrivacyTab.qml" }
+                                    ListElement { key: "security"; iconName: "shield"; vi: "Bảo mật"; en: "Security"; page: "SettingsSecurityTab.qml" }
+                                    ListElement { key: "data"; iconName: "archive"; vi: "Dữ liệu"; en: "Data"; page: "SettingsDataTab.qml" }
+                                    ListElement { key: "cache"; iconName: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache"; page: "SettingsCacheTab.qml" }
+                                    ListElement { key: "about"; iconName: "info"; vi: "Về ứng dụng"; en: "About"; page: "SettingsAboutTab.qml" }
                                 }
+                                delegate: NavTab {}
                             }
                         }
                     }
@@ -342,22 +329,6 @@ Item {
                         implicitHeight: tabLoader.implicitHeight + 2 * contentPadding
 
                         readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(20)
-
-                        function tabSourceUrl(tab: string): url {
-                            switch (tab) {
-                            case "appearance": return Qt.resolvedUrl("SettingsAppearanceTab.qml");
-                            case "navigation": return Qt.resolvedUrl("SettingsNavigationTab.qml");
-                            case "conversations": return Qt.resolvedUrl("SettingsConversationTab.qml");
-                            case "chat": return Qt.resolvedUrl("SettingsChatTab.qml");
-                            case "notifications": return Qt.resolvedUrl("SettingsNotificationsTab.qml");
-                            case "privacy": return Qt.resolvedUrl("SettingsPrivacyTab.qml");
-                            case "security": return Qt.resolvedUrl("SettingsSecurityTab.qml");
-                            case "data": return Qt.resolvedUrl("SettingsDataTab.qml");
-                            case "cache": return Qt.resolvedUrl("SettingsCacheTab.qml");
-                            case "about": return Qt.resolvedUrl("SettingsAboutTab.qml");
-                            default: return Qt.resolvedUrl("SettingsGeneralTab.qml");
-                            }
-                        }
 
                         function syncTabProps(): void {
                             if (!tabLoader.item) return;
@@ -381,7 +352,7 @@ Item {
                             x: contentContainer.contentPadding
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: contentContainer.tabSourceUrl(root.currentTab)
+                            source: root.currentPage !== "" ? Qt.resolvedUrl(root.currentPage) : ""
                             onLoaded: {
                                 contentContainer.syncTabProps();
                                 if (root.currentTab === "data") root.scrollToPendingSection(0);

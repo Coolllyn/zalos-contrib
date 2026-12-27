@@ -12,19 +12,11 @@ ColumnLayout {
         text: I18n.t("Về ứng dụng", "About")
     }
 
-    Rectangle {
-        id: aboutHeaderCard
-        Layout.fillWidth: true
-        Layout.preferredHeight: aboutHeaderRow.implicitHeight + 28
-        radius: Theme.radiusMedium
-        color: ThemeManager.cardBackgroundColor
+    SettingsGroupCard {
+        padding: 14
 
         RowLayout {
-            id: aboutHeaderRow
-            anchors.left: aboutHeaderCard.left
-            anchors.right: aboutHeaderCard.right
-            anchors.verticalCenter: aboutHeaderCard.verticalCenter
-            anchors.margins: 14
+            Layout.fillWidth: true
             spacing: 14
 
             Image {

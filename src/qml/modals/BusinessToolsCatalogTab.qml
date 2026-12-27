@@ -410,6 +410,7 @@ Item {
 
             ListView {
                 id: prodList
+                reuseItems: true
                 T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
                 anchors.fill: parent
                 clip: true

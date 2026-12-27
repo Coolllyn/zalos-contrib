@@ -173,13 +173,9 @@ Item {
                 spacing: Theme.dp(6)
 
                 SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
-                RowLayout {
-                    id: linkLoadingRow
+                ZLoadingRow {
                     visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && ZaloClient.isLoggedIn
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(8)
-                    ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: linkLoadingRow.visible }
-                    SettingsSectionHint { text: I18n.t("Đang tải…", "Loading…") }
+                    text: I18n.t("Đang tải…", "Loading…")
                 }
                 SettingsSectionHint {
                     visible: !ZaloClient.groupAdmin.link.loaded && ZaloClient.groupAdmin.link.error !== true && !ZaloClient.isLoggedIn
@@ -254,13 +250,9 @@ Item {
                 ZDivider { color: ThemeManager.dividerColor }
 
                 SectionTitle { text: I18n.t("Cho phép thành viên", "Members can") }
-                RowLayout {
-                    id: settingsLoadingRow
+                ZLoadingRow {
                     visible: !root.settingsKnown
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(8)
-                    ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: settingsLoadingRow.visible }
-                    SettingsSectionHint { text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…") }
+                    text: I18n.t("Đang tải cài đặt nhóm…", "Loading group settings…")
                 }
                 SettingsSectionHint {
                     visible: root.settingsKnown && !root.canEdit
@@ -289,13 +281,9 @@ Item {
                         onClicked: ZaloClient.groupAdmin.reviewAll(true)
                     }
                 }
-                RowLayout {
-                    id: pendingLoadingRow
+                ZLoadingRow {
                     visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(8)
-                    ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: pendingLoadingRow.visible }
-                    SettingsSectionHint { text: I18n.t("Đang tải…", "Loading…") }
+                    text: I18n.t("Đang tải…", "Loading…")
                 }
                 SettingsSectionHint {
                     visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && ZaloClient.groupAdmin.pendingLoaded
@@ -325,13 +313,9 @@ Item {
                     text: I18n.t("Chặn khỏi nhóm", "Blocked from the group")
                           + (ZaloClient.social.groupBlocked.length > 0 ? " (" + ZaloClient.social.groupBlocked.length + ")" : "")
                 }
-                RowLayout {
-                    id: blockedLoadingRow
+                ZLoadingRow {
                     visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(8)
-                    ZBusyIndicator { width: Theme.dp(16); height: Theme.dp(16); running: blockedLoadingRow.visible }
-                    SettingsSectionHint { text: I18n.t("Đang tải…", "Loading…") }
+                    text: I18n.t("Đang tải…", "Loading…")
                 }
                 SettingsSectionHint {
                     visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && ZaloClient.groupAdmin.blockedLoaded

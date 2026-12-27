@@ -286,18 +286,15 @@ void TestQmlGates::qmlStyle() {
     }
 
     const QString settingsText = readLines(qmlDir + QStringLiteral("/settings/SettingsModal.qml")).join(QLatin1Char('\n'));
-    const QRegularExpression tabKeysRe(QStringLiteral(R"re(tabKeys:\s*\[([^\]]+)\])re"));
-    const QRegularExpressionMatch tkMatch = tabKeysRe.match(settingsText);
-    if (tkMatch.hasMatch()) {
-        QStringList keys;
-        const QRegularExpression keyLitRe(QStringLiteral(R"re("([a-z_]+)")re"));
-        for (auto it = keyLitRe.globalMatch(tkMatch.captured(1)); it.hasNext();) keys << it.next().captured(1);
-        for (const QString& k : keys) {
-            if (!settingsText.contains(QStringLiteral("key: \"%1\"").arg(k)))
-                errors << QStringLiteral("SettingsModal.qml: R10 rail model missing tab \"%1\"").arg(k);
-            if (k != QLatin1String("general") && !settingsText.contains(QStringLiteral("case \"%1\":").arg(k)))
-                errors << QStringLiteral("SettingsModal.qml: R10 activeTabHeight() missing case \"%1\"").arg(k);
-        }
+    const QRegularExpression settingsTabRe(QStringLiteral(R"re(ListElement \{ key: "[a-z_]+";.*page: "(Settings\w+Tab\.qml)" \})re"));
+    QStringList settingsPages;
+    for (auto it = settingsTabRe.globalMatch(settingsText); it.hasNext();) settingsPages << it.next().captured(1);
+    const QStringList settingsFiles = QDir(qmlDir + QStringLiteral("/settings")).entryList({QStringLiteral("Settings*Tab.qml")}, QDir::Files);
+    for (const QString& page : settingsPages) {
+        if (!settingsFiles.contains(page)) errors << QStringLiteral("SettingsModal.qml: R10 tab page \"%1\" does not exist").arg(page);
+    }
+    for (const QString& file : settingsFiles) {
+        if (settingsPages.count(file) != 1) errors << QStringLiteral("SettingsModal.qml: R10 rail model must list \"%1\" once").arg(file);
     }
     for (const QString& e : errors) qInfo("%s", qPrintable(e));
     QVERIFY2(errors.isEmpty(), qPrintable(QStringLiteral("QML style: %1 problem(s)").arg(errors.size())));

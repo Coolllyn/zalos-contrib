@@ -63,6 +63,7 @@
 #include "paint/avatar_item.h"
 #include "paint/button_item.h"
 #include "paint/icon_item.h"
+#include "paint/label_folder_item.h"
 #include "paint/seek_bar_item.h"
 #include <QQuickAsyncImageProvider>
 #include <QTimer>
@@ -275,6 +276,80 @@ Window {
         const QPoint middle = avatar->mapToScene(QPointF(24, 24)).toPoint();
         QTRY_COMPARE(window->grabWindow().pixelColor(middle * window->devicePixelRatio()), QColor(Qt::magenta));
         QCOMPARE(strayPixels(), 0);
+    }
+
+    void testSettingsTargetSplitsTabAndSection() {
+        Zalos::Core::Platform::UiState ui;
+        ui.showSettings(QStringLiteral("data:backup"));
+        QCOMPARE(ui.settingsInitialTab(), QStringLiteral("data"));
+        QCOMPARE(ui.settingsInitialSection(), QStringLiteral("backup"));
+        ui.showSettings(QStringLiteral("chat"));
+        QCOMPARE(ui.settingsInitialTab(), QStringLiteral("chat"));
+        QCOMPARE(ui.settingsInitialSection(), QString());
+        ui.showSettings(QString());
+        QCOMPARE(ui.settingsInitialTab(), QStringLiteral("appearance"));
+        QCOMPARE(ui.settingsInitialSection(), QString());
+    }
+
+    void testLabelFolderLooksTheSameAtEverySize() {
+        ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(100);
+        const int savedMode = themeMgr.themeMode();
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQuick
+import Zalos
+Window {
+    width: 200; height: 120; visible: true; color: "white"
+    property int menus: 0
+    property int clicks: 0
+    id: host
+    LabelFolderItem { objectName: "rail"; x: 20; y: 20; dotColor: Qt.rgba(0.9, 0.28, 0.3, 1); initials: "FX"; count: 120; onClicked: ++host.clicks; onMenuRequested: ++host.menus }
+    LabelFolderItem { objectName: "preview"; x: 100; y: 20; size: 22; enabled: false; dotColor: Qt.rgba(0.9, 0.28, 0.3, 1); initials: "FX"; count: 3 }
+})", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* rail = window->findChild<Paint::LabelFolderItem*>(QStringLiteral("rail"));
+        auto* preview = window->findChild<Paint::LabelFolderItem*>(QStringLiteral("preview"));
+        QVERIFY(rail != nullptr && preview != nullptr);
+        QCOMPARE(rail->width(), 44.0);
+        QCOMPARE(preview->width(), 22.0);
+        QVERIFY(rail->childItems().isEmpty());
+
+        for (const int mode : {0, 1}) {
+            themeMgr.setThemeMode(mode);
+            for (const char* style : {"classic", "squircle", "outline", "glass"}) {
+                for (const bool active : {false, true}) {
+                    for (auto* item : {rail, preview}) {
+                        item->setStyle(QString::fromLatin1(style));
+                        item->setActive(active);
+                    }
+                    QCOMPARE(preview->discColor(), rail->discColor());
+                    QCOMPARE(preview->ringColor(), rail->ringColor());
+                    QCOMPARE(preview->inkColor(), rail->inkColor());
+                }
+            }
+            rail->setStyle(QStringLiteral("classic"));
+            rail->setActive(false);
+            QCOMPARE(rail->discColor().alpha(), themeMgr.isDarkMode() ? 0 : 255);
+        }
+
+        const QPoint middle = rail->mapToScene(QPointF(22, 22)).toPoint();
+        QTest::mouseMove(window, middle);
+        QTRY_VERIFY(rail->hovered());
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, middle);
+        QCOMPARE(root->property("menus").toInt(), 1);
+        QCOMPARE(root->property("clicks").toInt(), 0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, middle);
+        QCOMPARE(root->property("menus").toInt(), 1);
+        QCOMPARE(root->property("clicks").toInt(), 1);
+        themeMgr.setThemeMode(savedMode);
     }
 
     void testCenteredFlowWrapsRows() {

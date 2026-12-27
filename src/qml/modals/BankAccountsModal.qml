@@ -11,15 +11,6 @@ Item {
     z: 215
 
     property string viewMode: "list"
-    property int editingId: 0
-    property int selectedBin: 0
-    property string selectedBankName: ""
-    property string numberText: ""
-    property string holderText: ""
-    property string hintLine: ""
-    property string pendingPrefill: ""
-    property string pasteText: ""
-    property string bankSearchText: ""
     property int pendingDeleteId: 0
     property bool pendingDeleteDefault: false
     property ZConfirmDialog deleteDialogItem: null
@@ -31,76 +22,38 @@ Item {
     readonly property int listVisibleRows: Math.max(5, Math.min(7, ZaloClient.bankAccounts.list.count))
     readonly property real listPreferredHeight: root.listVisibleRows * Theme.dp(74) + (root.listVisibleRows - 1) * Theme.dp(10) + Theme.dp(128)
     BankQrView {
-        id: bankQr
-        bin: root.numberText.length >= 6 ? root.selectedBin : 0
-        account: root.numberText
-        holder: root.holderText
-    }
-    BankQrView {
         id: accountQrView
         bin: root.qrBin
         account: root.qrAccount
         holder: root.qrHolder
     }
-    BankHintsView {
-        id: bankHints
+    BankAccountDraft {
+        id: bankDraft
+        accounts: ZaloClient.bankAccounts
         directory: ZaloClient.bankDirectory
-    }
-    BankSearchView {
-        id: bankRows
-        directory: ZaloClient.bankDirectory
-        query: root.bankSearchText
-        limit: 6
-    }
-    readonly property bool isDuplicate: ZaloClient.bankAccounts.list.count > 0 && root.selectedBin > 0
-                                        && root.numberText.length >= 6
-                                        && ZaloClient.bankAccounts.contains(root.selectedBin, root.numberText, root.editingId)
-    readonly property bool canSave: root.selectedBin > 0 && root.numberText.length >= 6 && root.numberText.length <= 19
-                                    && root.holderText.length > 0 && !root.isDuplicate
-
-    function resetForm(): void {
-        root.editingId = 0;
-        root.selectedBin = 0;
-        root.selectedBankName = "";
-        root.numberText = "";
-        root.holderText = "";
-        root.hintLine = "";
-        root.pendingPrefill = "";
-        root.pasteText = "";
-        root.bankSearchText = "";
-        if (bankFormLoader.item) {
-            (bankFormLoader.item as BankAccountForm).pasteInputText = "";
-            (bankFormLoader.item as BankAccountForm).bankSearchText = "";
-        }
     }
 
     function showList(): void {
-        root.resetForm();
+        bankDraft.clear();
         root.viewMode = "list";
     }
 
     function showCreateForm(): void {
-        root.resetForm();
+        bankDraft.clear();
         root.viewMode = "form";
     }
 
     function initOnOpen(): void {
         ZaloClient.bankAccounts.refresh();
-        root.resetForm();
-        const prefill = ZaloClient.ui.bankPrefillText;
-        if (prefill !== "") {
-            root.viewMode = "form";
-            root.pendingPrefill = prefill;
-            root.pasteText = TextUtils.flattenLines(prefill);
-            root.applyHints(prefill);
-        } else {
-            root.viewMode = "list";
-        }
+        bankDraft.clear();
+        const text = ZaloClient.ui.bankPrefillText;
+        root.viewMode = text !== "" ? "form" : "list";
+        if (text !== "") bankDraft.prefill(text);
     }
 
     function closeModal(): void {
         root.closeAccountQr();
-        root.resetForm();
+        bankDraft.clear();
         ZaloClient.ui.closeBankAccounts();
     }
 
@@ -118,43 +71,9 @@ Item {
         root.qrHolder = "";
     }
 
-    function applyHints(text: string): void {
-        bankHints.text = text;
-        if (bankHints.count === 0) {
-            root.hintLine = !TextUtils.isBlank(text) ? I18n.t("Chưa nhận diện được tài khoản trong đoạn này.",
-                                                             "No bank account found in this text.") : "";
-            return;
-        }
-        const hint = bankHints.first;
-        if (hint.bin > 0) {
-            root.selectedBin = hint.bin;
-            root.selectedBankName = hint.bankName;
-        }
-        root.numberText = hint.accountNumber;
-        if (hint.holderName !== "") root.holderText = hint.holderName;
-        root.hintLine = I18n.t("Đã nhận diện: ", "Detected: ") + (hint.bankName !== "" ? hint.bankName : I18n.t("chưa rõ ngân hàng", "bank not recognised"))
-                        + " · " + hint.accountNumber;
-    }
-
     function startEdit(account: BankAccountView): void {
-        root.resetForm();
-        root.editingId = account.accountId;
-        root.selectedBin = account.bin;
-        root.selectedBankName = account.bankName;
-        root.numberText = account.numAccBank;
-        root.holderText = account.nameAccBank;
-        root.hintLine = "";
+        bankDraft.edit(account);
         root.viewMode = "form";
-    }
-
-    function submit(): void {
-        if (!root.canSave) return;
-        if (root.editingId > 0) {
-            ZaloClient.bankAccounts.update(root.editingId, root.selectedBin, root.numberText, root.holderText);
-        } else {
-            ZaloClient.bankAccounts.create(root.selectedBin, root.numberText, root.holderText);
-        }
-        root.showList();
     }
 
     Component.onCompleted: {
@@ -163,15 +82,6 @@ Item {
 
     onVisibleChanged: {
         if (visible) root.initOnOpen();
-    }
-
-    Connections {
-        target: ZaloClient.bankDirectory
-        function onChanged(): void {
-            if (!root.visible || root.selectedBin > 0) return;
-            const src = root.pendingPrefill !== "" ? root.pendingPrefill : root.pasteText;
-            if (src !== "") root.applyHints(src);
-        }
     }
 
     ZModalScrim {
@@ -183,7 +93,7 @@ Item {
         width: Math.min(root.width - Theme.dp(32), Theme.dp(480))
         height: Math.min(root.height - Theme.dp(40), root.viewMode === "list" ? root.listPreferredHeight : Theme.dp(680))
         title: root.viewMode === "form"
-               ? (root.editingId > 0 ? I18n.t("Chỉnh sửa tài khoản", "Edit bank account")
+               ? (bankDraft.editing ? I18n.t("Chỉnh sửa tài khoản", "Edit bank account")
                                      : I18n.t("Thêm tài khoản ngân hàng", "Add bank account"))
                : I18n.t("Tài khoản ngân hàng", "Bank accounts")
         leadingVisible: root.viewMode === "form"
@@ -212,49 +122,12 @@ Item {
                 spacing: 10
 
                 Loader {
-                    id: bankFormLoader
                     active: root.viewMode === "form"
                     visible: active
                     Layout.fillWidth: true
                     sourceComponent: BankAccountForm {
-                        id: bankForm
-                        editingId: root.editingId
-                        selectedBin: root.selectedBin
-                        selectedBankName: root.selectedBankName
-                        numberText: root.numberText
-                        holderText: root.holderText
-                        hintLine: root.hintLine
-                        pasteText: root.pasteText
-                        isDuplicate: root.isDuplicate
-                        canSave: root.canSave
-                        bankQr: bankQr
-                        bankRows: bankRows
-                        onPasteEdited: root.pendingPrefill = ""
-                        onPasteChanged: function(text: string): void {
-                            root.pasteText = text;
-                            root.applyHints(text);
-                        }
-                        onBankSearchChanged: function(text: string): void {
-                            root.bankSearchText = text;
-                            if (TextUtils.hasSixDigits(text) && ZaloClient.bankAccounts.hintCount(text) > 0) {
-                                root.applyHints(text);
-                                bankForm.bankSearchText = "";
-                                root.bankSearchText = "";
-                            }
-                        }
-                        onBankSelected: function(bin: int, name: string): void {
-                            root.selectedBin = bin;
-                            root.selectedBankName = name;
-                            root.bankSearchText = "";
-                        }
-                        onBankCleared: {
-                            root.selectedBin = 0;
-                            root.selectedBankName = "";
-                        }
-                        onNumberEdited: function(text: string): void { root.numberText = text; }
-                        onHolderEdited: function(text: string): void { root.holderText = text; }
-                        onCancelRequested: root.showList()
-                        onSaveRequested: root.submit()
+                        draft: bankDraft
+                        onCloseRequested: root.showList()
                     }
                 }
 
