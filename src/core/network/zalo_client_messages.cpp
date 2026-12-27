@@ -327,13 +327,17 @@ void ZaloClient::keepMergedBankCard(const QString& threadId, Models::MessageItem
 
 void ZaloClient::keepMergedStyles(const QString& threadId, Models::MessageItem* item, QJsonObject* raw) {
     if (!item->extra.value(QStringLiteral("styles")).toList().isEmpty()) return;
-    Models::MessageItem merged = m_messageModel->message(threadId, item->id);
-    const QVariantList styles = merged.extra.value(QStringLiteral("styles")).toList();
-    if (styles.isEmpty()) return;
-    raw->insert(QStringLiteral("textProperties"), QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)},
-                                                              {QStringLiteral("ver"), 0}});
-    m_rawMessages.insert(item->id, *raw);
-    *item = std::move(merged);
+    const auto& thread = m_messageModel->threadOf(threadId);
+    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
+        if (it->id != item->id) continue;
+        const QVariantList styles = it->extra.value(QStringLiteral("styles")).toList();
+        if (styles.isEmpty()) return;
+        raw->insert(QStringLiteral("textProperties"), QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)},
+                                                                  {QStringLiteral("ver"), 0}});
+        m_rawMessages.insert(item->id, *raw);
+        *item = *it;
+        return;
+    }
 }
 
 void ZaloClient::applyRecalls(const IncomingBatch& batch) {
@@ -453,10 +457,14 @@ void ZaloClient::finishSelectConversation(const QString& id) {
     collectCurrentMentions(id, m_conversationModel->conversation(id).hasUnreadMention
                                    ? m_conversationModel->conversation(id).unreadCount : 0);
     qulonglong newestRead = 0;
-    for (const auto& m : m_messageModel->threadOf(id)) {
+    const auto& thread = m_messageModel->threadOf(id);
+    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
         bool ok = false;
-        const qulonglong mid = m.id.toULongLong(&ok);
-        if (ok && mid > newestRead) newestRead = mid;
+        const qulonglong mid = it->id.toULongLong(&ok);
+        if (ok && mid > 0) {
+            newestRead = mid;
+            break;
+        }
     }
     if (newestRead > 0) m_readState->advancePoint(id, QString::number(newestRead));
     m_conversationModel->clearUnread(id);
@@ -473,8 +481,9 @@ void ZaloClient::finishSelectConversation(const QString& id) {
         sendSeenForCurrent();
         refreshStrangerRank(id);
         if (!currentConversationIsGroup() && id != myCloudId()) {
-            m_apiClient->session()->fetchLastOnline(id, [this, id](bool ok, const QJsonValue& data, const QString&, int) {
-                if (!ok || id != m_currentConvId) return;
+            const quint64 gen = m_logoutGen;
+            m_apiClient->session()->fetchLastOnline(id, [this, id, gen](bool ok, const QJsonValue& data, const QString&, int) {
+                if (!ok || gen != m_logoutGen || id != m_currentConvId) return;
                 const QJsonObject obj = data.toObject();
                 if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
                 qint64 ts = obj.value("lastOnline").toVariant().toLongLong();
@@ -488,7 +497,7 @@ void ZaloClient::finishSelectConversation(const QString& id) {
     fetchInitialConversationHistory(id);
 }
 
-void ZaloClient::fetchInitialConversationHistory(const QString& id) {
+void ZaloClient::fetchInitialConversationHistory(const QString& id, bool requestOld) {
     if (id.isEmpty() || !m_isLoggedIn || m_historyLoaded.contains(id)) return;
     const bool isGroup = isGroupThread(id) || m_conversationModel->conversation(id).isGroup;
     const bool isMyCloud = (id == myCloudId());
@@ -504,7 +513,7 @@ void ZaloClient::fetchInitialConversationHistory(const QString& id) {
         }
         m_historyLoaded.insert(id);
         if (m_messageModel->threadSize(id) < 20) loadOlderMessages();
-        m_apiClient->session()->requestOldMessages(false);
+        if (requestOld) m_apiClient->session()->requestOldMessages(false);
     }
 }
 
@@ -867,20 +876,17 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     const int urgency = m_pendingUrgency.take(cliMsgId);
     if (!quoted.isEmpty()) {
-        session->setNextUrgency(urgency);
-        session->sendQuote(convId, isGroup, text, quoted, done, cliMsgId, styles, mentions, ttl);
+        session->sendQuote(convId, isGroup, text, quoted, done, cliMsgId, styles, mentions, ttl, urgency);
         return;
     }
     if (!mentions.isEmpty()) {
-        session->setNextUrgency(urgency);
-        session->sendMention(convId, text, mentions, done, cliMsgId, styles, ttl);
+        session->sendMention(convId, text, mentions, done, cliMsgId, styles, ttl, urgency);
         return;
     }
     static const QRegularExpression urlRe(QStringLiteral(R"(https?://[^\s<>"']+)"));
     const QRegularExpressionMatch url = urlRe.match(text);
     if (!url.hasMatch() || !styles.isEmpty() || urgency > 0) {
-        session->setNextUrgency(urgency);
-        session->sendText(convId, isGroup, text, done, cliMsgId, styles, ttl);
+        session->sendText(convId, isGroup, text, done, cliMsgId, styles, ttl, urgency);
         return;
     }
     QString link = url.captured(0);
@@ -1031,9 +1037,9 @@ QString ZaloClient::avatarOf(const QString& uid) const {
 void ZaloClient::loadAliases(int page, QHash<QString, QString> collected) {
     if (!m_isLoggedIn) return;
     constexpr int kPage = 100;
-    m_apiClient->session()->fetchAliasList(page, kPage, [this, page, collected](bool ok, const QJsonValue& data,
+    m_apiClient->session()->fetchAliasList(page, kPage, [this, page, collected, gen = m_logoutGen](bool ok, const QJsonValue& data,
                                                                                const QString&, int) mutable {
-        if (!ok) return;
+        if (!ok || gen != m_logoutGen) return;
         const QJsonArray items = data.toObject().value("items").toArray();
         for (const QJsonValue& v : items) {
             const QJsonObject o = v.toObject();

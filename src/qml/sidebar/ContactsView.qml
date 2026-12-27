@@ -266,73 +266,36 @@ Rectangle {
                         clip: true
                         reuseItems: true
                         spacing: 4
-                        model: ZaloClient.social.sentRequests
+                        model: root.showingSentRequests ? ZaloClient.social.sentRequests : null
                         boundsBehavior: Flickable.StopAtBounds
                         T.ScrollBar.vertical: ZScrollBar {}
-                        delegate: Rectangle {
+                        delegate: PersonRowItem {
                             id: sentRow
                             required property SocialUserView modelData
                             width: sentList.width
                             height: Theme.dp(60)
-                            color: sentRowMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                            MouseArea {
-                                id: sentRowMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (sentRow.modelData.uid !== "")
-                                        ZaloClient.viewProfile(sentRow.modelData.uid);
-                                }
+                            avatarSize: 40
+                            leftInset: Theme.dp(22)
+                            rightInset: Theme.dp(22)
+                            itemSpacing: Theme.dp(10)
+                            avatarUrl: sentRow.modelData.avatar
+                            personName: sentRow.modelData.name
+                            title: sentRow.modelData.name
+                            titleBold: true
+                            detail: sentRow.modelData.message
+                            trailingWidth: cancelReqBtn.width
+                            onClicked: {
+                                if (sentRow.modelData.uid !== "")
+                                    ZaloClient.viewProfile(sentRow.modelData.uid);
                             }
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(22)
+                            ZButton {
+                                id: cancelReqBtn
+                                anchors.right: sentRow.right
                                 anchors.rightMargin: Theme.dp(22)
-                                spacing: Theme.dp(10)
-                                ZAvatar {
-                                    size: 40
-                                    avatarUrl: sentRow.modelData.avatar
-                                    name: sentRow.modelData.name
-                                    showStatusDot: false
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: sentRow.modelData.name
-                                        elide: Text.ElideRight
-                                        font.weight: Font.DemiBold
-                                    }
-                                    ZRichText {
-                                        Layout.fillWidth: true
-                                        visible: sentRow.modelData.message !== ""
-                                        source: sentRow.modelData.message
-                                        font.pixelSize: Theme.fontSmall
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.preferredWidth: cancelReqText.implicitWidth + 20
-                                    Layout.preferredHeight: 30
-                                    radius: 6
-                                    color: "transparent"
-                                    border.color: ThemeManager.borderColor
-                                    border.width: 1
-                                    ZText {
-                                        id: cancelReqText
-                                        anchors.centerIn: parent
-                                        text: I18n.t("Thu hồi", "Cancel")
-                                        font.pixelSize: Theme.fontSmall
-                                        color: Theme.badgeRed
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.friendRequests.cancelSent(sentRow.modelData.uid)
-                                    }
-                                }
+                                anchors.verticalCenter: sentRow.verticalCenter
+                                variant: "danger"
+                                text: I18n.t("Thu hồi", "Cancel")
+                                onClicked: ZaloClient.friendRequests.cancelSent(sentRow.modelData.uid)
                             }
                         }
                     }
@@ -356,7 +319,7 @@ Rectangle {
                         visible: !root.showingSentRequests && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
                         anchors.fill: parent
                         clip: true
-                        model: ZaloClient.contactModel
+                        model: contactsList.visible ? ZaloClient.contactModel : null
                         boundsBehavior: Flickable.StopAtBounds
                         T.ScrollBar.vertical: ZScrollBar {}
                         reuseItems: true
@@ -544,7 +507,7 @@ Rectangle {
                         clip: true
                         reuseItems: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "group_invites"
-                        model: ZaloClient.social.groupInvites
+                        model: groupInviteList.visible ? ZaloClient.social.groupInvites : null
                         delegate: PersonRowItem {
                             id: grpInvRow
                             required property GroupInviteView modelData
@@ -597,50 +560,37 @@ Rectangle {
                         clip: true
                         reuseItems: true
                         visible: root.activeCategory === "invites" && root.invitesTab === "recommended"
-                        model: ZaloClient.social.friendRecommendations
-                        delegate: Item {
+                        model: recommList.visible ? ZaloClient.social.friendRecommendations : null
+                        delegate: PersonRowItem {
                             id: recRow
                             required property SocialUserView modelData
                             readonly property string uid: recRow.modelData.uid
                             readonly property string userName: recRow.modelData.name !== "" ? recRow.modelData.name : recRow.uid
-                            readonly property string userAvatar: recRow.modelData.avatar
                             readonly property string recMsg: recRow.modelData.message
                             readonly property bool reqSent: recRow.modelData.isSent
                             width: recommList.width
                             height: Theme.dp(68)
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.dp(16)
+                            passive: true
+                            avatarSize: 40
+                            leftInset: Theme.dp(16)
+                            rightInset: Theme.dp(16)
+                            itemSpacing: Theme.dp(12)
+                            avatarUrl: recRow.modelData.avatar
+                            personName: recRow.userName
+                            title: recRow.userName
+                            titleBold: true
+                            detail: recRow.recMsg
+                            detailPixelSize: Theme.fontCaption
+                            trailingWidth: recAddBtn.width
+                            ZButton {
+                                id: recAddBtn
+                                anchors.right: recRow.right
                                 anchors.rightMargin: Theme.dp(16)
-                                spacing: Theme.dp(12)
-                                ZAvatar {
-                                    size: 40
-                                    avatarUrl: recRow.userAvatar
-                                    name: recRow.userName
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    ZText {
-                                        Layout.fillWidth: true
-                                        text: recRow.userName
-                                        elide: Text.ElideRight
-                                        font.weight: Font.DemiBold
-                                    }
-                                    ZRichText {
-                                        Layout.fillWidth: true
-                                        visible: recRow.recMsg !== ""
-                                        source: recRow.recMsg
-                                        font.pixelSize: Theme.fontCaption
-                                        color: ThemeManager.secondaryTextColor
-                                    }
-                                }
-                                ZButton {
-                                    variant: "primary"
-                                    enabled: !recRow.reqSent
-                                    text: recRow.reqSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
-                                    onClicked: ZaloClient.people.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
-                                }
+                                anchors.verticalCenter: recRow.verticalCenter
+                                variant: "primary"
+                                enabled: !recRow.reqSent
+                                text: recRow.reqSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
+                                onClicked: ZaloClient.people.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
                             }
                         }
                     }
@@ -700,5 +650,10 @@ Rectangle {
         active: wanted
         source: active ? Qt.resolvedUrl("../modals/AddToGroupsPopup.qml") : ""
         onLoaded: (item as AddToGroupsPopup).openFor(root.inviteUserId, root.inviteUserName)
+    }
+    Connections {
+        target: addToGroupsLoader.item
+        ignoreUnknownSignals: true
+        function onClosed(): void { addToGroupsLoader.wanted = false; }
     }
 }

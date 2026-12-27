@@ -95,6 +95,7 @@ ZPopup {
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
                 source: linkQr.imageUrl
+                asynchronous: true
                 smooth: false
                 fillMode: Image.PreserveAspectFit
             }

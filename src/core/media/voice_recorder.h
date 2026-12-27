@@ -56,6 +56,7 @@ private:
 
     void finish(bool keep);
     void settleStopped();
+    void teardown();
     void ensurePassiveProbe() const;
 
     QMediaCaptureSession* m_session{nullptr};

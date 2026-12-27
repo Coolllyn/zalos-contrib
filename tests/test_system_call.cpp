@@ -1438,8 +1438,8 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(sentSpy.count(), 1, 1000);
         QCOMPARE(sentSpy.at(0).at(0).toString(), QStringLiteral("dang goi"));
 
-        auto* expandBtn = window->findChild<QQuickItem*>(QStringLiteral("callExpandBtn"));
-        QVERIFY(expandBtn != nullptr);
+        QQuickItem* expandBtn = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((expandBtn = window->findChild<QQuickItem*>(QStringLiteral("callExpandBtn"))) != nullptr, 1000);
         const QPoint expCenter = expandBtn->mapToScene(QPointF(expandBtn->width() / 2.0, expandBtn->height() / 2.0)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, expCenter);
         QTRY_VERIFY_WITH_TIMEOUT(!overlay->property("minimized").toBool(), 1000);
@@ -1490,13 +1490,13 @@ private slots:
         QCOMPARE(calls->devices()->micVolume(), 82);
         QCOMPARE(calls->devices()->micLevel(), 6);
         auto* settingsBtn = window->findChild<QQuickItem*>(QStringLiteral("callSettingsBtn"));
-        auto* deviceMenu = window->findChild<QQuickItem*>(QStringLiteral("callDeviceMenu"));
-        QVERIFY(settingsBtn && deviceMenu);
+        QVERIFY(settingsBtn != nullptr);
+        QVERIFY(window->findChild<QQuickItem*>(QStringLiteral("callDeviceMenu")) == nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(settingsBtn->isVisible(), 1000);
-        QCOMPARE(deviceMenu->isVisible(), false);
         const QPoint settingsCenter = settingsBtn->mapToScene(QPointF(settingsBtn->width() / 2.0, settingsBtn->height() / 2.0)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, settingsCenter);
-        QTRY_VERIFY_WITH_TIMEOUT(deviceMenu->isVisible(), 1000);
+        QQuickItem* deviceMenu = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((deviceMenu = window->findChild<QQuickItem*>(QStringLiteral("callDeviceMenu"))) != nullptr && deviceMenu->isVisible(), 1000);
         calls->devices()->setMicVolume(65);
         QCOMPARE(calls->devices()->micVolume(), 65);
         calls->devices()->selectAudioDevice(QStringLiteral("mic"), QStringLiteral("test_mic_id"));
@@ -2304,6 +2304,23 @@ private slots:
         QCOMPARE(args.at(1).toBool(), true);
         QCOMPARE(args.at(2).toInt(), 0);
         QCOMPARE(args.at(4).toBool(), true);
+    }
+
+    void testCallBridgeShutdownCleansVideoThread() {
+        CallBridge bridge(nullptr);
+        QVERIFY(bridge.findChild<QThread*>() == nullptr);
+        if (!CallBridge::videoSupported()) {
+            bridge.shutdown();
+            QVERIFY(!bridge.peerVideoActive());
+            return;
+        }
+        QByteArray frame(R"({"type":"video","key":true,"codec":"avc1.42E01E","bin":4})");
+        frame.append("\n\x00\x00\x00\x01", 5);
+        bridge.injectUiBytesForTesting(frame);
+        QVERIFY(bridge.findChild<QThread*>() != nullptr);
+        bridge.shutdown();
+        QVERIFY(bridge.findChild<QThread*>() == nullptr);
+        QVERIFY(!bridge.peerVideoActive());
     }
 
 };

@@ -8,7 +8,7 @@
 #include "base/memory_tuning.h"
 #include "platform/storage_manager.h"
 #include "base/url_policy.h"
-#include "zalo_client_internal.h"
+#include "message_parse_helpers.h"
 
 #include <QClipboard>
 #include <QColor>

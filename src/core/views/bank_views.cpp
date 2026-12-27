@@ -96,6 +96,7 @@ void BankHintsView::refresh() {
         ? Network::BankCatalog::findHints(m_text, m_directory->banks())
         : QList<Network::BankCatalog::BankHint>{};
     m_hints.resize(this, hints.size());
+    m_hints.shrink(8);
     for (qsizetype i = 0; i < hints.size(); ++i) m_hints[i]->apply(hints.at(i));
     emit changed();
 }
@@ -134,6 +135,7 @@ void BankSearchView::setLimit(int limit) {
 void BankSearchView::refresh() {
     const QVariantList rows = m_directory ? m_directory->search(m_query, m_limit) : QVariantList{};
     m_rows.resize(this, rows.size());
+    m_rows.shrink(16);
     for (qsizetype i = 0; i < rows.size(); ++i) m_rows[i]->apply(rows.at(i).toMap());
     emit changed();
 }

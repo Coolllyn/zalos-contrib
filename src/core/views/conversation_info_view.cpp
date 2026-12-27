@@ -190,7 +190,15 @@ void ConversationInfoView::refreshMembers() {
 }
 
 void ConversationInfoView::refreshShared() {
-    if (!m_client || !m_active) return;
+    if (!m_client) return;
+    if (!m_active) {
+        if (m_sharedMedia.isEmpty() && m_sharedFiles.isEmpty() && m_sharedLinks.isEmpty()) return;
+        m_sharedMedia.clear();
+        m_sharedFiles.clear();
+        m_sharedLinks.clear();
+        emit sharedChanged();
+        return;
+    }
     const QString cid = m_client->currentConversationId();
     const Network::SharedMedia* shared = m_client->sharedMedia();
     m_sharedMedia = shared->items(cid, QStringLiteral("media"), 200);

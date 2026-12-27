@@ -294,6 +294,7 @@ class AnnotationStroke : public QObject {
 
 public:
     explicit AnnotationStroke(QObject* parent = nullptr);
+    void reset();
     void start(const QString& type, const QString& color, qreal posX, qreal posY);
     void startText(const QString& color, const QString& text, qreal posX, qreal posY);
     QString type() const { return m_type; }
@@ -371,7 +372,7 @@ public:
 
     explicit GifGridModel(QObject* parent = nullptr);
 
-    QVariantList source() const { return m_source; }
+    QVariantList source() const;
     void setSource(const QVariantList& value);
     bool active() const { return m_active; }
     void setActive(bool active);
@@ -391,9 +392,9 @@ private:
         QString url;
         int width{0};
         int height{0};
+        bool operator==(const Entry& other) const = default;
     };
 
-    QVariantList m_source;
     QList<Entry> m_items;
     bool m_active{true};
 };
@@ -419,7 +420,7 @@ public:
 
     explicit StickerGridModel(QObject* parent = nullptr);
 
-    QVariantList source() const { return m_source; }
+    QVariantList source() const;
     void setSource(const QVariantList& value);
     bool active() const { return m_active; }
     void setActive(bool active);
@@ -444,9 +445,9 @@ private:
         int duration{100};
         QString stickerText;
         QVariantMap raw;
+        bool operator==(const Entry& other) const = default;
     };
 
-    QVariantList m_source;
     QList<Entry> m_items;
     bool m_active{true};
 };

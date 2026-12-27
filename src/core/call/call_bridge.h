@@ -11,7 +11,6 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
-#include <QTemporaryFile>
 #include <QVariantMap>
 #include <QVector>
 #include <QVideoSink>
@@ -19,6 +18,7 @@
 #include <QStringList>
 #include "call_capture.h"
 #include "call_devices.h"
+#include "call_engine_process.h"
 #include "call_texts.h"
 #include "call_views.h"
 #include "call_wire.h"
@@ -28,9 +28,6 @@
 #include <functional>
 #include <memory>
 
-class QProcess;
-class QTcpServer;
-class QTcpSocket;
 class QThread;
 class QTimer;
 class QVideoFrame;
@@ -159,7 +156,7 @@ public:
     void injectEngineFrameForTesting(const QJsonObject& frame) { onEngineFrame(frame); }
     void injectUiBytesForTesting(const QByteArray& bytes) { m_uiBuffer += bytes; drainUiBuffer(); }
     void callSendSignalForTesting(int command, const QJsonObject& data) { onSendSignal(command, data); }
-    int pendingEngineFrameCountForTesting() const { return m_pending.size(); }
+    int pendingEngineFrameCountForTesting() const { return m_engine.pendingCount(); }
     void recordUiActionsForTesting() { m_recordUiActions = true; }
     QList<QJsonObject> sentUiActionsForTesting() const { return m_sentUiActions; }
 
@@ -190,7 +187,6 @@ signals:
 private:
     bool ensureEngine();
     void sendToEngine(const QJsonObject& frame);
-    void flushPending();
     void onEngineFrame(const QJsonObject& frame);
     void onSendSignal(int command, const QJsonObject& data);
     void noteSentSignal(int command, const QJsonObject& data);
@@ -212,22 +208,9 @@ private:
     std::function<QVariantList()> m_quickMessagesSource;
     std::function<bool(const QString&, const QString&)> m_quickReplySender;
     QString m_unavailableReason;
-    QString m_enginePath;
-    QString m_keyFilePath;
-    QByteArray m_key;
-    std::unique_ptr<QTemporaryFile> m_keyFile;
-    QString m_token;
-    QString m_uiToken;
     QJsonObject m_local;
 
-    QProcess* m_process{nullptr};
-    QTcpServer* m_recvServer{nullptr};
-    QTcpServer* m_sendServer{nullptr};
-    QTcpServer* m_uiServer{nullptr};
-    QPointer<QTcpSocket> m_recvSocket;
-    QPointer<QTcpSocket> m_sendSocket;
-    QPointer<QTcpSocket> m_uiSocket;
-    QByteArray m_recvBuffer;
+    CallEngineProcess m_engine;
     QByteArray m_uiBuffer;
     qint64 m_uiSkipBytes{0};
     qint64 m_uiDiscardBytes{0};
@@ -260,8 +243,6 @@ private:
     CallCapture* m_capture{nullptr};
     CallCapture::Link captureLink();
     bool m_cameraOffAnnounced{false};
-    void retireEngine(QProcess* p);
-    void runQueuedStart();
     bool deferUntilEngineRetired(std::function<void()> start);
     void syncStateViews();
     void syncGroupVideoViews();
@@ -274,14 +255,8 @@ private:
     QTimer* m_peerVideoIdle{nullptr};
     QTimer* m_idleShutdownTimer{nullptr};
     QTimer* m_hangupWatchdog{nullptr};
-    QList<QProcess*> m_retiringEngines;
-    std::function<void()> m_queuedStart;
     bool m_peerVideoActive{false};
     qint64 m_lastKeyRequestMs{0};
-    CallWire::FrameChunks m_chunks;
-    bool m_engineReady{false};
-    QList<QJsonObject> m_pending;
-    quint64 m_engineGen{0};
     std::atomic<int> m_pendingVideoFrames{0};
 
     QJsonObject m_ui;

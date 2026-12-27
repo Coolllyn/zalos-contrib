@@ -10,7 +10,7 @@ T.ToolTip {
     property int openDelay: 0
     readonly property bool wantsOpen: pop.shown && pop.text !== "" && !InputActivity.touchActive
 
-    x: Math.round(((parent ? parent.width : 0) - width) / 2)
+    x: Math.round(((pop.parent ? pop.parent.width : 0) - pop.width) / 2)
     y: -height - Theme.dp(6)
     closePolicy: T.Popup.NoAutoClose
     padding: Theme.dp(8)

@@ -250,6 +250,9 @@ void ThemeManager::setFontChoice(const QString& choice) {
 }
 
 QString ThemeManager::baseFontFamily(const QString& family, const QStringList& installed) {
+    QSet<QString> installedLower;
+    installedLower.reserve(installed.size());
+    for (const QString& name : installed) installedLower.insert(name.toLower());
     static const QSet<QString> kVariantWords{
         "thin", "hairline", "extralight", "ultralight", "light", "semilight", "demilight", "book", "regular",
         "normal", "medium", "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black",
@@ -260,7 +263,7 @@ QString ThemeManager::baseFontFamily(const QString& family, const QStringList& i
     while (words.size() > 1 && kVariantWords.contains(words.last().toLower())) {
         words.removeLast();
         const QString candidate = words.join(QLatin1Char(' '));
-        if (installed.contains(candidate, Qt::CaseInsensitive)) base = candidate;
+        if (installedLower.contains(candidate.toLower())) base = candidate;
     }
     return base;
 }
@@ -269,19 +272,40 @@ QStringList ThemeManager::availableFontFamilies() {
     if (!m_availableFontFamilies.isEmpty()) return m_availableFontFamilies;
     const QString defaultFamily = fallbackUiFamily();
     QStringList installed;
-    for (const QString& entry : QFontDatabase::families()) {
+    QSet<QString> installedLower;
+    const QStringList families = QFontDatabase::families();
+    installed.reserve(families.size());
+    installedLower.reserve(families.size());
+    for (const QString& entry : families) {
         if (QFontDatabase::isPrivateFamily(entry)) continue;
         QString name = entry;
         const int bracket = name.indexOf(QLatin1String(" ["));
         if (bracket > 0) name.truncate(bracket);
-        if (!name.startsWith(QLatin1Char('.')) && !installed.contains(name, Qt::CaseInsensitive)) installed << name;
+        const QString lower = name.toLower();
+        if (!name.startsWith(QLatin1Char('.')) && !installedLower.contains(lower)) {
+            installedLower.insert(lower);
+            installed << name;
+        }
     }
+    static const QSet<QString> kVariantWords{
+        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "demilight", "book", "regular",
+        "normal", "medium", "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black",
+        "extrablack", "ultrablack", "condensed", "semicondensed", "extracondensed", "ultracondensed", "narrow",
+        "expanded", "semiexpanded", "extraexpanded", "wide", "extra", "ultra", "semi", "demi"};
+    const auto isBaseFamily = [&installedLower](const QString& family) {
+        QStringList words = family.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        while (words.size() > 1 && kVariantWords.contains(words.last().toLower())) {
+            words.removeLast();
+            if (installedLower.contains(words.join(QLatin1Char(' ')).toLower())) return false;
+        }
+        return true;
+    };
     static const QSet<QString> kGenericAliases{"sans", "sans serif", "sans-serif", "serif", "monospace", "mono",
                                                "system-ui", "cursive", "fantasy", "emoji", "math"};
     QStringList out;
     for (const QString& name : installed) {
         if (name.compare(defaultFamily, Qt::CaseInsensitive) == 0 || kGenericAliases.contains(name.toLower())) continue;
-        if (baseFontFamily(name, installed).compare(name, Qt::CaseInsensitive) != 0) continue;
+        if (!isBaseFamily(name)) continue;
         if (isEmojiOrSymbolFamily(name)) continue;
         const QList<QFontDatabase::WritingSystem> systems = QFontDatabase::writingSystems(name);
         if (!systems.contains(QFontDatabase::Vietnamese)) {

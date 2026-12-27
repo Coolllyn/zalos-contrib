@@ -83,6 +83,7 @@ void LabelRowsView::refresh() {
     if (!m_source) return;
     const QVariantList labels = m_source->labels();
     m_rows.resize(this, labels.size());
+    m_rows.shrink(16);
     for (qsizetype i = 0; i < labels.size(); ++i) m_rows[i]->apply(labels.at(i).toMap());
     ++m_revision;
     emit changed();

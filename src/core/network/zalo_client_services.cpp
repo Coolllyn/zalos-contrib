@@ -88,7 +88,7 @@ void ZaloClient::wireGroupAdmin() {
     hooks.openGroup = [this](const QString& id, const QString& name, const QString& avatar) {
         selectConversation(id, name, avatar);
     };
-    m_groupAdmin = new GroupAdmin(std::move(hooks), this);
+    m_groupAdmin = registerService(new GroupAdmin(std::move(hooks), this));
     connect(m_groupAdmin, &GroupAdmin::groupInfoStale, this, [this](const QString& id) { loadGroupInfo({id}); });
     connect(m_groupAdmin, &GroupAdmin::groupCreated, this, [this](const QString& id, const QString& name) {
         m_groupIds.insert(id);
@@ -144,7 +144,7 @@ void ZaloClient::wireGroupAdmin() {
 }
 
 void ZaloClient::wireQuickMessages() {
-    m_quickMessages = new QuickMessages(baseHooks(), this);
+    m_quickMessages = registerService(new QuickMessages(baseHooks(), this));
 }
 
 void ZaloClient::wirePolls() {
@@ -157,7 +157,7 @@ void ZaloClient::wirePolls() {
     hooks.person = [this](const QString& uid) {
         return uid == m_myUid ? qMakePair(m_userName, m_userAvatar) : qMakePair(displayNameOf(uid), avatarOf(uid));
     };
-    m_polls = new PollBoard(std::move(hooks), this);
+    m_polls = registerService(new PollBoard(std::move(hooks), this));
     connect(m_polls, &PollBoard::viewChanged, m_messageModel, &Models::MessageModel::setPollData);
     connect(m_polls, &PollBoard::created, m_ui, &Platform::UiState::closeCreatePollModal);
 }
@@ -187,7 +187,7 @@ void ZaloClient::wirePeople() {
         if (chat) openConversationWithContact(uid, name, avatar);
         else viewProfile(uid);
     };
-    m_people = new PeopleFinder(std::move(hooks), this);
+    m_people = registerService(new PeopleFinder(std::move(hooks), this));
     connect(m_people, &PeopleFinder::friendRequestSent, this, [this](const QString& uid) { m_profile->setFriendRequestState(uid, 1); });
 }
 
@@ -200,7 +200,7 @@ void ZaloClient::wireBlockList() {
         if (!name.isEmpty()) p.name = name;
         if (!avatar.isEmpty()) p.avatar = avatar;
     };
-    m_blockList = new BlockedUsers(std::move(hooks), this);
+    m_blockList = registerService(new BlockedUsers(std::move(hooks), this));
     connect(m_blockList, &BlockedUsers::userChanged, this, [this](const QString& uid, bool blocked) {
         m_profile->setBlocked(uid, blocked);
         emit composerStateChanged();
@@ -250,7 +250,7 @@ void ZaloClient::wireReactionBoard() {
         const bool me = !m_myUid.isEmpty() && uid == m_myUid;
         return me ? qMakePair(m_userName, m_userAvatar) : qMakePair(displayNameOf(uid), m_users.value(uid).avatar);
     };
-    m_reactionBoard = new ReactionBoard(std::move(hooks), this);
+    m_reactionBoard = registerService(new ReactionBoard(std::move(hooks), this));
     m_messageModel->setUnreadReactionResolver([this](const QString& msgId) { return m_reactionBoard->hasUnread(msgId); });
     connect(m_apiClient->session(), &ZaloSession::reactionsReceived, m_reactionBoard, &ReactionBoard::receive);
     connect(m_reactionBoard, &ReactionBoard::sourcesChanged, this, &ZaloClient::notificationSourcesChanged);
@@ -279,7 +279,7 @@ void ZaloClient::wireRemoval() {
         if (id == m_currentConvId) openWelcomeScreen();
     };
     hooks.deleteConversation = [this](const QString& id) { deleteConversation(id); };
-    m_removal = new MessageRemoval(std::move(hooks), this);
+    m_removal = registerService(new MessageRemoval(std::move(hooks), this));
     connect(m_removal, &MessageRemoval::recalled, this, &ZaloClient::applyOwnRecall);
     connect(m_removal, &MessageRemoval::removed, this, &ZaloClient::dropRemovedMessage);
 }
@@ -294,7 +294,7 @@ void ZaloClient::wireSharedMedia() {
     };
     hooks.senderName = [this](const Models::MessageItem& item) { return resolvedSenderName(item); };
     hooks.personName = [this](const QString& uid) { return uid == m_myUid ? m_userName : displayNameOf(uid); };
-    m_sharedMedia = new SharedMedia(std::move(hooks), this);
+    m_sharedMedia = registerService(new SharedMedia(std::move(hooks), this));
 }
 
 void ZaloClient::wireProfile() {
@@ -337,7 +337,7 @@ void ZaloClient::wireProfile() {
     hooks.openQrForward = [this](const QString& path) {
         m_ui->openForward({QStringLiteral("qrImage"), {}, {}, L("Chia sẻ mã QR", "Share QR code"), {}, path});
     };
-    m_profile = new UserProfile(std::move(hooks), this);
+    m_profile = registerService(new UserProfile(std::move(hooks), this));
     connect(m_profile, &UserProfile::opened, m_ui, [this]() { m_ui->setShowUserProfileModal(true); });
     connect(m_profile, &UserProfile::myNameChanged, this, [this](const QString& name) { m_userName = name; });
     connect(m_profile, &UserProfile::myAvatarChanged, this, [this](const QString& avatar) {
@@ -354,7 +354,7 @@ void ZaloClient::wireQrLogin() {
     hooks.isLoggedIn = [this]() { return m_isLoggedIn; };
     hooks.isLoggingIn = [this]() { return m_isLoggingIn; };
     hooks.requestCode = [this]() { m_apiClient->generateQrToken(); };
-    m_qrLogin = new QrLogin(std::move(hooks), this);
+    m_qrLogin = registerService(new QrLogin(std::move(hooks), this));
     connect(m_apiClient, &ZaloApiClient::qrTokenGenerated, m_qrLogin, &QrLogin::showCode);
     connect(m_apiClient, &ZaloApiClient::qrScanned, m_qrLogin, &QrLogin::showScanned);
 }
@@ -410,7 +410,7 @@ void ZaloClient::wireFriendRequests() {
     hooks.viewingIncoming = [this]() {
         return m_currentNavigationTab == QLatin1String("contacts") && m_contactModel->activeCategory() == QLatin1String("invites");
     };
-    m_friendRequests = new FriendRequests(std::move(hooks), this);
+    m_friendRequests = registerService(new FriendRequests(std::move(hooks), this));
     const auto closeNotification = [this](const QString& uid) { m_notifications->close(QStringLiteral("friend_request:") + uid); };
     connect(m_friendRequests, &FriendRequests::arrived, this, &ZaloClient::showFriendRequestNotification);
     connect(m_friendRequests, &FriendRequests::incomingChanged, this, [this]() {
@@ -697,10 +697,46 @@ void ZaloClient::wireServices() {
     m_profileRefreshTimer = new QTimer(this);
     m_profileRefreshTimer->setInterval(15 * 60 * 1000);
     connect(m_profileRefreshTimer, &QTimer::timeout, this, [this]() {
-        if (!m_isLoggedIn) return;
+        if (!m_isLoggedIn || !m_windowVisible) return;
+        m_lastProfileRefreshMs = QDateTime::currentMSecsSinceEpoch();
         loadAccountData(true);
         loadAliases();
         m_readState->scheduleSync();
+    });
+    m_groupLookupTimer = new QTimer(this);
+    m_groupLookupTimer->setSingleShot(true);
+    m_groupLookupTimer->setInterval(50);
+    connect(m_groupLookupTimer, &QTimer::timeout, this, [this]() {
+        if (!m_isLoggedIn || m_pendingGroupLookups.isEmpty()) return;
+        QStringList batch;
+        for (auto it = m_pendingGroupLookups.begin(); it != m_pendingGroupLookups.end() && batch.size() < kGroupInfoBatch;) {
+            const QString id = *it;
+            it = m_pendingGroupLookups.erase(it);
+            if (!m_groups.contains(id) && !m_groupLookupInFlight.contains(id)) {
+                m_groupLookupInFlight.insert(id);
+                batch.append(id);
+            }
+        }
+        if (!batch.isEmpty()) loadGroupInfo(batch);
+        if (!m_pendingGroupLookups.isEmpty()) m_groupLookupTimer->start();
+    });
+    m_controlRefreshTimer = new QTimer(this);
+    m_controlRefreshTimer->setSingleShot(true);
+    m_controlRefreshTimer->setInterval(300);
+    connect(m_controlRefreshTimer, &QTimer::timeout, this, [this]() {
+        if (!m_isLoggedIn) {
+            m_controlRefreshPending = 0;
+            return;
+        }
+        const int pending = std::exchange(m_controlRefreshPending, 0);
+        if (pending & RefreshAlias) loadAliases();
+        if (pending & RefreshAccount) loadAccountData();
+        if (pending & RefreshPresence) refreshPresence();
+        if (pending & RefreshMute) requestMuteSnapshot();
+        if (pending & RefreshArchived) loadArchivedChats();
+        if (pending & RefreshAutoDelete) loadAutoDeleteSettings();
+        if (pending & RefreshServerSettings) loadServerSettings();
+        if (pending & RefreshQuickMessages) m_quickMessages->load();
     });
 
     m_scheduler = new MessageScheduler(this);
@@ -797,7 +833,7 @@ void ZaloClient::wireLinks() {
         }
     };
     hooks.openPerson = [this](const QString& key, bool byPhone, bool chat) { m_people->openFromLink(key, byPhone, chat); };
-    m_links = new LinkOpener(std::move(hooks), this);
+    m_links = registerService(new LinkOpener(std::move(hooks), this));
     connect(m_appLock, &Platform::AppLock::lockedChanged, m_links, &LinkOpener::flushPendingDeepLink);
     connect(this, &ZaloClient::loginStateChanged, m_links, &LinkOpener::flushPendingDeepLink, Qt::QueuedConnection);
 }
@@ -831,8 +867,8 @@ void ZaloClient::wireSocialServices() {
     wireHiddenChats();
     wireReminders();
     m_notificationCenter = new Views::NotificationCenterModel(this, this);
-    m_devices = new LinkedDevices(baseHooks(), this);
-    m_gifs = new GifLibrary(baseHooks(), this);
+    m_devices = registerService(new LinkedDevices(baseHooks(), this));
+    m_gifs = registerService(new GifLibrary(baseHooks(), this));
     wireConversationChanges();
 }
 
@@ -862,7 +898,7 @@ void ZaloClient::wireLabels() {
                 QString::fromUtf8(QJsonDocument(snapshot).toJson(QJsonDocument::Compact)));
         }
     };
-    m_labelManager = new LabelManager(std::move(hooks), this);
+    m_labelManager = registerService(new LabelManager(std::move(hooks), this));
     m_labelRows = new Views::LabelRowsView(m_labelManager, this);
 }
 
@@ -870,7 +906,7 @@ void ZaloClient::wireBankAccounts() {
     m_bankDirectory = new BankDirectory(this);
     m_translator = new MessageTranslator(
         [](const QString& key, const QString& value) { AppSettings::setValue(key, value); }, this);
-    m_bankAccounts = new BankAccounts(baseHooks(), m_bankDirectory, this);
+    m_bankAccounts = registerService(new BankAccounts(baseHooks(), m_bankDirectory, this));
     connect(m_bankAccounts, &BankAccounts::accountsChanged, this, &ZaloClient::backfillBankCardHolders);
 }
 
@@ -889,7 +925,7 @@ void ZaloClient::wireStickers() {
     };
     hooks.send = [this](qint64 id, qint64 cateId, int type) { sendStickerItem(id, cateId, type); };
     hooks.account = [this]() { return m_myUid; };
-    m_stickerStore = new StickerStore(std::move(hooks), this);
+    m_stickerStore = registerService(new StickerStore(std::move(hooks), this));
 
     Models::EmojiCatalog::RecentStore store;
     store.load = []() { return AppSettings::value(QStringLiteral("emoji/recent")).toStringList(); };
@@ -915,7 +951,7 @@ void ZaloClient::wirePinBoard() {
     hooks.myUid = [this]() { return m_myUid; };
     hooks.myName = [this]() { return m_userName; };
     hooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
-    m_pinBoard = new PinBoard(std::move(hooks), this);
+    m_pinBoard = registerService(new PinBoard(std::move(hooks), this));
     m_cloudItems = new Models::CloudItemsModel([this](const QString& kind) {
         return m_sharedMedia->cloudItems(kind);
     }, this);
@@ -1057,7 +1093,7 @@ void ZaloClient::wireReminders() {
     };
     reminderHooks.displayName = [this](const QString& uid) { return displayNameOf(uid); };
     reminderHooks.avatar = [this](const QString& uid) { return avatarOf(uid); };
-    m_reminderBoard = new ReminderBoard(std::move(reminderHooks), this);
+    m_reminderBoard = registerService(new ReminderBoard(std::move(reminderHooks), this));
     connect(m_reminderBoard, &ReminderBoard::detailChanged, this, [this]() { m_reminderDetailView->apply(m_reminderBoard->detail()); });
 }
 
@@ -1195,7 +1231,7 @@ void ZaloClient::wireRealtimeTimers(ZaloSession* session) {
             session->requestOldReactions(false);
             session->requestOldReactions(true);
             if (!m_currentConvId.isEmpty() && !m_historyLoaded.contains(m_currentConvId)) {
-                fetchInitialConversationHistory(m_currentConvId);
+                fetchInitialConversationHistory(m_currentConvId, false);
             }
             const quint64 epoch = ++m_syncSettleEpoch;
             QTimer::singleShot(8000, this, [this, epoch]() { if (epoch == m_syncSettleEpoch) setSyncing(false); });
@@ -1216,7 +1252,7 @@ void ZaloClient::wireFiles() {
     files.network = [this]() { return m_apiClient ? m_apiClient->session() : nullptr; };
     files.isLocalEcho = [this](const QString& url) { return m_messageModel && m_messageModel->hasLocalEchoMediaUrl(url); };
     files.openLocal = [this](const QString& path) { return m_links->openLocalFile(path); };
-    m_files = new FileTransfers(std::move(files), m_mediaArchive, this);
+    m_files = registerService(new FileTransfers(std::move(files), m_mediaArchive, this));
     MediaSaver::Hooks media{baseHooks()};
     media.albumUrls = [this](const QString& msgId) { return m_messageModel->albumUrls(msgId); };
     media.conversationName = [this]() { return m_currentConvName; };

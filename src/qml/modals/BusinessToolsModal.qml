@@ -4,23 +4,77 @@ import QtQuick.Layouts
 import Zalos
 
 Item {
-    ZConfirmDialog {
-        id: catalogLimitDialog
-        property string message: ""
-        showCancel: false
-        okText: I18n.t("Đóng", "Close")
-        ZText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: catalogLimitDialog.message
+    id: root
+    anchors.fill: parent
+
+    property string pendingLimitTitle: ""
+    property string pendingLimitMessage: ""
+    property string pendingDeleteCatalogId: ""
+    property string pendingDeleteProductCatId: ""
+    property string pendingDeleteProductId: ""
+    property real pendingDeleteAutoReplyId: 0
+
+    property ZConfirmDialog catalogLimitItem: null
+    property ZConfirmDialog deleteCatalogItem: null
+    property ZConfirmDialog deleteProductItem: null
+    property ZConfirmDialog deleteProductsItem: null
+    property ZConfirmDialog deleteAutoReplyItem: null
+
+    function openLimitDialog(title: string, message: string): void {
+        root.pendingLimitTitle = title;
+        root.pendingLimitMessage = message;
+        if (!root.catalogLimitItem)
+            root.catalogLimitItem = catalogLimitComponent.createObject(root) as ZConfirmDialog;
+        root.catalogLimitItem.open();
+    }
+    function openDeleteCatalog(targetId: string): void {
+        root.pendingDeleteCatalogId = targetId;
+        if (!root.deleteCatalogItem)
+            root.deleteCatalogItem = deleteCatalogComponent.createObject(root) as ZConfirmDialog;
+        root.deleteCatalogItem.open();
+    }
+    function openDeleteProduct(catId: string, productId: string): void {
+        root.pendingDeleteProductCatId = catId;
+        root.pendingDeleteProductId = productId;
+        if (!root.deleteProductItem)
+            root.deleteProductItem = deleteProductComponent.createObject(root) as ZConfirmDialog;
+        root.deleteProductItem.open();
+    }
+    function openDeleteProducts(): void {
+        if (!root.deleteProductsItem)
+            root.deleteProductsItem = deleteProductsComponent.createObject(root) as ZConfirmDialog;
+        root.deleteProductsItem.open();
+    }
+    function openDeleteAutoReply(targetId: real): void {
+        root.pendingDeleteAutoReplyId = targetId;
+        if (!root.deleteAutoReplyItem)
+            root.deleteAutoReplyItem = deleteAutoReplyComponent.createObject(root) as ZConfirmDialog;
+        root.deleteAutoReplyItem.open();
+    }
+
+    Component {
+        id: catalogLimitComponent
+        ZConfirmDialog {
+            id: catalogLimitDialog
+            showCancel: false
+            title: root.pendingLimitTitle
+            okText: I18n.t("Đóng", "Close")
+            onClosed: {
+                const d = catalogLimitDialog;
+                if (root.catalogLimitItem === d) root.catalogLimitItem = null;
+                d.destroy();
+            }
+            ZText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: root.pendingLimitMessage
+            }
         }
     }
     Connections {
         target: ZaloClient.business
         function onLimitReached(title: string, message: string): void {
-            catalogLimitDialog.title = title;
-            catalogLimitDialog.message = message;
-            catalogLimitDialog.open();
+            root.openLimitDialog(title, message);
         }
     }
     ZFilePicker {
@@ -30,57 +84,70 @@ Item {
         nameFilters: [I18n.t("Hình ảnh (*.png *.jpg *.jpeg *.gif)", "Images (*.png *.jpg *.jpeg *.gif)")]
         onAccepted: ZaloClient.business.addProductPhoto(TextUtils.urlText(selectedFile))
     }
-    ZConfirmDialog {
-        id: deleteCatalogConfirm
-        property string targetId: ""
-        function confirmFor(targetValue: string): void {
-            targetId = targetValue;
-            open();
+    Component {
+        id: deleteCatalogComponent
+        ZConfirmDialog {
+            id: deleteCatalogConfirm
+            danger: true
+            title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
+            message: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
+            okText: I18n.t("Xóa", "Delete")
+            onAccepted: ZaloClient.business.deleteCatalog(root.pendingDeleteCatalogId)
+            onClosed: {
+                const d = deleteCatalogConfirm;
+                if (root.deleteCatalogItem === d) root.deleteCatalogItem = null;
+                d.destroy();
+            }
         }
-        danger: true
-        title: I18n.t("Xóa danh mục này?", "Delete this catalog?")
-        message: I18n.t("Danh mục và toàn bộ sản phẩm trong đó sẽ bị xóa. Thao tác này không hoàn tác được.", "The catalog and all its products will be deleted. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteCatalog(deleteCatalogConfirm.targetId)
     }
-    ZConfirmDialog {
-        id: deleteProductConfirm
-        property string catId: ""
-        property string productId: ""
-        function confirmFor(catIdValue: string, productIdValue: string): void {
-            catId = catIdValue;
-            productId = productIdValue;
-            open();
+    Component {
+        id: deleteProductComponent
+        ZConfirmDialog {
+            id: deleteProductConfirm
+            danger: true
+            title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
+            message: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
+            okText: I18n.t("Xóa", "Delete")
+            onAccepted: ZaloClient.business.deleteProduct(root.pendingDeleteProductCatId, root.pendingDeleteProductId)
+            onClosed: {
+                const d = deleteProductConfirm;
+                if (root.deleteProductItem === d) root.deleteProductItem = null;
+                d.destroy();
+            }
         }
-        danger: true
-        title: I18n.t("Xóa sản phẩm này?", "Delete this product?")
-        message: I18n.t("Sản phẩm sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The product will be removed from the catalog. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteProduct(deleteProductConfirm.catId, deleteProductConfirm.productId)
     }
-    ZConfirmDialog {
-        id: deleteProductsConfirm
-        danger: true
-        title: I18n.t("Xóa %1 sản phẩm?", "Delete %1 products?").arg(ZaloClient.business.selectedProductCount)
-        message: I18n.t("Các sản phẩm đã chọn sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The selected products will be removed from the catalog. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteSelectedProducts()
-    }
-    ZConfirmDialog {
-        id: deleteAutoReplyConfirm
-        property string targetId: ""
-        function confirmFor(targetValue: string): void {
-            targetId = targetValue;
-            open();
+    Component {
+        id: deleteProductsComponent
+        ZConfirmDialog {
+            id: deleteProductsConfirm
+            danger: true
+            title: I18n.t("Xóa %1 sản phẩm?", "Delete %1 products?").arg(ZaloClient.business.selectedProductCount)
+            message: I18n.t("Các sản phẩm đã chọn sẽ bị xóa khỏi danh mục. Thao tác này không hoàn tác được.", "The selected products will be removed from the catalog. This cannot be undone.")
+            okText: I18n.t("Xóa", "Delete")
+            onAccepted: ZaloClient.business.deleteSelectedProducts()
+            onClosed: {
+                const d = deleteProductsConfirm;
+                if (root.deleteProductsItem === d) root.deleteProductsItem = null;
+                d.destroy();
+            }
         }
-        danger: true
-        title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
-        message: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.business.deleteAutoReply(deleteAutoReplyConfirm.targetId)
     }
-    id: root
-    anchors.fill: parent
+    Component {
+        id: deleteAutoReplyComponent
+        ZConfirmDialog {
+            id: deleteAutoReplyConfirm
+            danger: true
+            title: I18n.t("Xóa tin trả lời tự động này?", "Delete this auto-reply?")
+            message: I18n.t("Quy tắc trả lời tự động sẽ bị xóa. Thao tác này không hoàn tác được.", "The auto-reply rule will be deleted. This cannot be undone.")
+            okText: I18n.t("Xóa", "Delete")
+            onAccepted: ZaloClient.business.deleteAutoReply(root.pendingDeleteAutoReplyId)
+            onClosed: {
+                const d = deleteAutoReplyConfirm;
+                if (root.deleteAutoReplyItem === d) root.deleteAutoReplyItem = null;
+                d.destroy();
+            }
+        }
+    }
 
     function close(): void {
         ZaloClient.ui.closeBusinessTools();
@@ -264,30 +331,37 @@ Item {
             }
         }
 
-        StackLayout {
+        Loader {
+            id: bizTabLoader
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: ZaloClient.business.tab === "catalog" ? 1
-                          : ZaloClient.business.tab === "autoreply" ? 2
-                          : ZaloClient.business.tab === "package" ? 3 : 0
-
-            BusinessToolsProfileTab {}
+            sourceComponent: ZaloClient.business.tab === "catalog" ? catalogTabComp
+                           : ZaloClient.business.tab === "autoreply" ? autoReplyTabComp
+                           : ZaloClient.business.tab === "package" ? packageTabComp
+                           : profileTabComp
+        }
+        Component { id: profileTabComp; BusinessToolsProfileTab {} }
+        Component {
+            id: catalogTabComp
             BusinessToolsCatalogTab {
                 onDeleteCatalogRequested: function(catId: string): void {
-                    deleteCatalogConfirm.confirmFor(catId);
+                    root.openDeleteCatalog(catId);
                 }
                 onDeleteProductRequested: function(catId: string, productId: string): void {
-                    deleteProductConfirm.confirmFor(catId, productId);
+                    root.openDeleteProduct(catId, productId);
                 }
-                onDeleteProductsRequested: deleteProductsConfirm.open()
+                onDeleteProductsRequested: root.openDeleteProducts()
                 onPhotoPickRequested: productPhotoPicker.open()
             }
+        }
+        Component {
+            id: autoReplyTabComp
             BusinessToolsAutoReplyTab {
                 onDeleteRuleRequested: function(ruleId: real): void {
-                    deleteAutoReplyConfirm.confirmFor(ruleId);
+                    root.openDeleteAutoReply(ruleId);
                 }
             }
-            BusinessToolsPackageTab {}
         }
+        Component { id: packageTabComp; BusinessToolsPackageTab {} }
     }
 }

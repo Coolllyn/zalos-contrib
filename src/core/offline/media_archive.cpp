@@ -86,11 +86,9 @@ MediaArchive::MediaArchive(WorkerTag, const QString& accountDir) : m_accountDir(
     if (path.isEmpty() || !QFileInfo::exists(path)) return;
     m_db = Db::Database::open(path, Db::OpenMode::ReadWrite);
     if (!m_db.isOpen()) return;
+    m_db.applyOptions({.cacheSizeKiB = 1024, .mmapSize = 0, .tempStoreMemory = true, .busyTimeoutMs = kIndexBusyMs});
     Db::Query q(m_db);
     q.exec(QStringLiteral("PRAGMA synchronous=NORMAL;"));
-    q.exec(QStringLiteral("PRAGMA temp_store=MEMORY;"));
-    q.exec(QStringLiteral("PRAGMA cache_size=-1024;"));
-    q.exec(QStringLiteral("PRAGMA mmap_size=0;"));
     m_db.pollWhenBusy(kIndexBusyMs);
     resetLookupCache();
 }
@@ -404,6 +402,7 @@ QString MediaArchive::readLookupRow(const QByteArray& key, const QString& dbPath
     {
         Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly, 5000);
         if (db.isOpen()) {
+            db.applyOptions({});
             rel = readFrom(db);
             db.close();
         }
@@ -1095,7 +1094,9 @@ MediaArchive::Stats readStats(const Db::Database& db) {
 
 MediaArchive::Stats MediaArchive::statsAt(const QString& indexPath) {
     if (indexPath.isEmpty() || !QFileInfo::exists(indexPath)) return readStats(Db::Database());
-    return readStats(Db::Database::open(indexPath, Db::OpenMode::ReadOnly));
+    Db::Database db = Db::Database::open(indexPath, Db::OpenMode::ReadOnly);
+    if (db.isOpen()) db.applyOptions({});
+    return readStats(db);
 }
 
 void MediaArchive::applyStatsRead(quint64 seq, const Stats& stats) {
@@ -1170,6 +1171,7 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
     {
         Db::Database impDb = Db::Database::open(importedIndexPath, Db::OpenMode::ReadOnly);
         if (impDb.isOpen()) {
+            impDb.applyOptions({});
             Db::Query q(impDb);
             q.exec(QStringLiteral("PRAGMA trusted_schema=OFF;"));
             const bool intact = q.exec(QStringLiteral("PRAGMA quick_check;")) && q.next()
@@ -1180,45 +1182,72 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
             if (intact && q.exec(QStringLiteral(
                     "SELECT url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path, file_name, msg_ts "
                     "FROM media_items;"))) {
-                while (q.next()) {
-                    if (cancel && cancel->load()) break;
-                    if (total > 0) progress(qMin(1.0, qreal(++done) / qreal(total)));
-                    const QString uHash = q.textAt(0);
-                    const QString url = q.textAt(1);
-                    const QString msgId = q.textAt(2);
-                    const QString cliId = q.textAt(3);
-                    const QString convId = q.textAt(4);
-                    const QString kind = q.textAt(5);
-                    const QString rel = q.textAt(6);
-                    const QString fileName = q.textAt(7);
-                    const qint64 msgTs = q.int64At(8);
-                    if (rel.contains(QStringLiteral("..")) || QFileInfo(rel).isAbsolute()) continue;
-                    if (!kind.isEmpty() && !isKnownKind(kind)) continue;
-                    if (url.isEmpty() || uHash != urlHashOf(url)) continue;
-                    const QString srcFile = QDir(extractedDir).filePath(QStringLiteral("media/") + rel);
-                    if (!QFileInfo::exists(srcFile)) continue;
+                Db::Query chk(m_db);
+                Db::Query ins(m_db);
+                Db::Query delQ(m_db);
+                const bool prepared = chk.prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"))
+                                      && ins.prepare(QStringLiteral(
+                                          "INSERT OR REPLACE INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path, file_name, size_bytes, msg_ts, created_at) "
+                                          "VALUES (:h, :url, :msg, :cli, :conv, :kind, :path, :fname, :sz, :ts, :now);"))
+                                      && delQ.prepare(QStringLiteral("DELETE FROM media_queue WHERE url_hash = :h;"));
+                if (prepared) {
+                    beginBatch();
+                    while (q.next()) {
+                        if (cancel && cancel->load()) break;
+                        if (total > 0) progress(qMin(1.0, qreal(++done) / qreal(total)));
+                        const QString uHash = q.textAt(0);
+                        const QString url = q.textAt(1);
+                        const QString msgId = q.textAt(2);
+                        const QString cliId = q.textAt(3);
+                        const QString convId = q.textAt(4);
+                        const QString kind = q.textAt(5);
+                        const QString rel = q.textAt(6);
+                        const QString fileName = q.textAt(7);
+                        const qint64 msgTs = q.int64At(8);
+                        if (rel.contains(QStringLiteral("..")) || QFileInfo(rel).isAbsolute()) continue;
+                        if (!kind.isEmpty() && !isKnownKind(kind)) continue;
+                        if (url.isEmpty() || uHash != urlHashOf(url)) continue;
+                        const QString srcFile = QDir(extractedDir).filePath(QStringLiteral("media/") + rel);
+                        if (!QFileInfo::exists(srcFile)) continue;
 
-                    Db::Query chk(m_db);
-                    chk.prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
-                    chk.bindValue(QStringLiteral(":h"), uHash);
-                    if (chk.exec() && chk.next()) {
-                        const QString existingRel = chk.textAt(0);
-                        const QString existingFull = containedPath(existingRel);
-                        if (!existingFull.isEmpty() && QFileInfo::exists(existingFull)) continue;
-                    }
+                        chk.bindValue(QStringLiteral(":h"), uHash);
+                        const bool exists = chk.exec() && chk.next();
+                        const QString existingRel = exists ? chk.textAt(0) : QString();
+                        chk.finish();
+                        if (exists) {
+                            const QString existingFull = containedPath(existingRel);
+                            if (!existingFull.isEmpty() && QFileInfo::exists(existingFull)) continue;
+                        }
 
-                    const QString dstRel = targetPathFor(kind, uHash, url, fileName);
-                    const QString dstFull = containedPath(dstRel);
-                    if (dstFull.isEmpty()) continue;
-                    QDir().mkpath(QFileInfo(dstFull).absolutePath());
-                    QFile::remove(dstFull);
-                    if (!Fs::FileUtils::linkOrCopy(srcFile, dstFull)) continue;
-                    QFile::setPermissions(dstFull, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-                    const qint64 sz = QFileInfo(dstFull).size();
-                    if (sz > 0 && insertMediaItem(uHash, url, msgId, cliId, convId, kind, dstRel, fileName, sz, msgTs)) {
-                        removeQueueEntry(uHash);
+                        if (isRemoved(msgId, cliId)) continue;
+                        const QString dstRel = targetPathFor(kind, uHash, url, fileName);
+                        const QString dstFull = containedPath(dstRel);
+                        if (dstFull.isEmpty()) continue;
+                        QDir().mkpath(QFileInfo(dstFull).absolutePath());
+                        QFile::remove(dstFull);
+                        if (!Fs::FileUtils::linkOrCopy(srcFile, dstFull)) continue;
+                        QFile::setPermissions(dstFull, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+                        const qint64 sz = QFileInfo(dstFull).size();
+                        if (sz <= 0) continue;
+                        ins.bindValue(QStringLiteral(":h"), nonNull(uHash));
+                        ins.bindValue(QStringLiteral(":url"), nonNull(url));
+                        ins.bindValue(QStringLiteral(":msg"), nonNull(msgId));
+                        ins.bindValue(QStringLiteral(":cli"), nonNull(cliId));
+                        ins.bindValue(QStringLiteral(":conv"), nonNull(convId));
+                        ins.bindValue(QStringLiteral(":kind"), nonNull(kind));
+                        ins.bindValue(QStringLiteral(":path"), nonNull(dstRel));
+                        ins.bindValue(QStringLiteral(":fname"), nonNull(fileName));
+                        ins.bindValue(QStringLiteral(":sz"), sz);
+                        ins.bindValue(QStringLiteral(":ts"), msgTs);
+                        ins.bindValue(QStringLiteral(":now"), QDateTime::currentMSecsSinceEpoch());
+                        if (!ins.exec()) continue;
+                        rememberLookup(url, dstRel);
+                        emit mediaArchived(url, dstFull);
+                        delQ.bindValue(QStringLiteral(":h"), uHash);
+                        delQ.exec();
                         ++merged;
                     }
+                    endBatch();
                 }
             }
             impDb.close();

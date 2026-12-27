@@ -4,41 +4,94 @@ import QtQuick.Layouts
 import Zalos
 
 Item {
-    ZConfirmDialog {
-        id: unfriendConfirm
-        danger: true
-        title: I18n.t("Xóa bạn này?", "Unfriend this person?")
-        message: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
-        okText: I18n.t("Xóa bạn", "Unfriend")
-        onAccepted: ZaloClient.removeFriend(ZaloClient.profile.userId)
-    }
-    ZConfirmDialog {
-        id: avatarDeleteConfirm
-        objectName: "avatarDeleteConfirmDialog"
-        property string pendingPhotoId: ""
-        danger: true
-        title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
-        okText: I18n.t("Xóa", "Delete")
-        onAccepted: ZaloClient.profile.deleteMyAvatar(avatarDeleteConfirm.pendingPhotoId)
-    }
-    ZConfirmDialog {
-        id: blockConfirm
-        objectName: "blockConfirmDialog"
-        danger: true
-        title: I18n.t("Chặn người này?", "Block this person?")
-        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
-        okText: I18n.t("Chặn", "Block")
-        onAccepted: ZaloClient.blockList.block(ZaloClient.profile.userId)
-    }
-    ZConfirmDialog {
-        id: reportConfirm
-        danger: true
-        title: I18n.t("Báo cáo người này?", "Report this person?")
-        message: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
-        okText: I18n.t("Báo cáo", "Report")
-        onAccepted: ZaloClient.reportAbuse(ZaloClient.profile.userId, false, 0, "")
-    }
     id: root
+    property string pendingAvatarPhotoId: ""
+    property ZConfirmDialog unfriendConfirmItem: null
+    property ZConfirmDialog avatarDeleteConfirmItem: null
+    property ZConfirmDialog blockConfirmItem: null
+    property ZConfirmDialog reportConfirmItem: null
+    function openUnfriendConfirm(): void {
+        if (!root.unfriendConfirmItem) root.unfriendConfirmItem = unfriendConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.unfriendConfirmItem.open();
+    }
+    function openAvatarDeleteConfirm(photoId: string): void {
+        root.pendingAvatarPhotoId = photoId;
+        if (!root.avatarDeleteConfirmItem) root.avatarDeleteConfirmItem = avatarDeleteConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.avatarDeleteConfirmItem.open();
+    }
+    function openBlockConfirm(): void {
+        if (!root.blockConfirmItem) root.blockConfirmItem = blockConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.blockConfirmItem.open();
+    }
+    function openReportConfirm(): void {
+        if (!root.reportConfirmItem) root.reportConfirmItem = reportConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.reportConfirmItem.open();
+    }
+    Component {
+        id: unfriendConfirmComponent
+        ZConfirmDialog {
+            id: unfriendConfirm
+            danger: true
+            title: I18n.t("Xóa bạn này?", "Unfriend this person?")
+            message: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.", "This person will be removed from your friends. You can send a new request later.")
+            okText: I18n.t("Xóa bạn", "Unfriend")
+            onAccepted: ZaloClient.removeFriend(ZaloClient.profile.userId)
+            onClosed: {
+                const d = unfriendConfirm;
+                if (root.unfriendConfirmItem === d) root.unfriendConfirmItem = null;
+                d.destroy();
+            }
+        }
+    }
+    Component {
+        id: avatarDeleteConfirmComponent
+        ZConfirmDialog {
+            id: avatarDeleteConfirm
+            objectName: "avatarDeleteConfirmDialog"
+            danger: true
+            title: I18n.t("Xóa ảnh đại diện này?", "Delete this profile picture?")
+            okText: I18n.t("Xóa", "Delete")
+            onAccepted: ZaloClient.profile.deleteMyAvatar(root.pendingAvatarPhotoId)
+            onClosed: {
+                const d = avatarDeleteConfirm;
+                if (root.avatarDeleteConfirmItem === d) root.avatarDeleteConfirmItem = null;
+                d.destroy();
+            }
+        }
+    }
+    Component {
+        id: blockConfirmComponent
+        ZConfirmDialog {
+            id: blockConfirm
+            objectName: "blockConfirmDialog"
+            danger: true
+            title: I18n.t("Chặn người này?", "Block this person?")
+            message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.", "This person will not be able to message or call you. You can unblock them at any time.")
+            okText: I18n.t("Chặn", "Block")
+            onAccepted: ZaloClient.blockList.block(ZaloClient.profile.userId)
+            onClosed: {
+                const d = blockConfirm;
+                if (root.blockConfirmItem === d) root.blockConfirmItem = null;
+                d.destroy();
+            }
+        }
+    }
+    Component {
+        id: reportConfirmComponent
+        ZConfirmDialog {
+            id: reportConfirm
+            danger: true
+            title: I18n.t("Báo cáo người này?", "Report this person?")
+            message: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.", "The report will be sent to Zalo for review. You can block this person right away.")
+            okText: I18n.t("Báo cáo", "Report")
+            onAccepted: ZaloClient.reportAbuse(ZaloClient.profile.userId, false, 0, "")
+            onClosed: {
+                const d = reportConfirm;
+                if (root.reportConfirmItem === d) root.reportConfirmItem = null;
+                d.destroy();
+            }
+        }
+    }
     function beginEditing(): void {
         root.syncDrafts(true);
         root.isEditing = true;
@@ -675,7 +728,7 @@ Item {
                                  && ZaloClient.profile.userId !== ZaloClient.myCloudId
                         iconName: "add_to_group"
                         tooltip: I18n.t("Thêm vào nhóm", "Add to groups")
-                        onClicked: groupPicker.openFor(ZaloClient.profile.userId, ZaloClient.profile.displayName)
+                        onClicked: root.openGroupPicker(ZaloClient.profile.userId, ZaloClient.profile.displayName)
                     }
                 }
 
@@ -695,8 +748,7 @@ Item {
                         editing: root.isEditing
                         historyModel: root.avatarHistoryModel
                         onDeleteRequested: function(photoId: string): void {
-                            avatarDeleteConfirm.pendingPhotoId = photoId;
-                            avatarDeleteConfirm.open();
+                            root.openAvatarDeleteConfirm(photoId);
                         }
                     }
 
@@ -716,9 +768,9 @@ Item {
                         UserProfileFooter {
                             id: footerRow
                             isEditing: root.isEditing
-                            onReportRequested: reportConfirm.open()
-                            onBlockRequested: blockConfirm.open()
-                            onUnfriendRequested: unfriendConfirm.open()
+                            onReportRequested: root.openReportConfirm()
+                            onBlockRequested: root.openBlockConfirm()
+                            onUnfriendRequested: root.openUnfriendConfirm()
                         }
                     }
                 }
@@ -744,6 +796,7 @@ Item {
             Layout.preferredWidth: Theme.dp(300)
             Layout.preferredHeight: Theme.dp(300)
             source: ZaloClient.profile.myQr.imageUrl
+            asynchronous: true
             smooth: true
             mipmap: true
             fillMode: Image.PreserveAspectFit
@@ -796,7 +849,23 @@ Item {
         }
     }
 
-    AddToGroupsPopup {
-        id: groupPicker
+    property string pendingGroupUid: ""
+    property string pendingGroupName: ""
+    function openGroupPicker(uid: string, name: string): void {
+        root.pendingGroupUid = uid;
+        root.pendingGroupName = name;
+        groupPickerLoader.active = true;
+        if (groupPickerLoader.item) (groupPickerLoader.item as AddToGroupsPopup).openFor(uid, name);
+    }
+    Loader {
+        id: groupPickerLoader
+        active: false
+        source: active ? Qt.resolvedUrl("AddToGroupsPopup.qml") : ""
+        onLoaded: (item as AddToGroupsPopup).openFor(root.pendingGroupUid, root.pendingGroupName)
+    }
+    Connections {
+        target: groupPickerLoader.item
+        ignoreUnknownSignals: true
+        function onClosed(): void { groupPickerLoader.active = false; }
     }
 }

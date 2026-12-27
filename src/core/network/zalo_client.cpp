@@ -360,28 +360,9 @@ void ZaloClient::logout(bool clearMedia) {
     ++m_logoutGen;
     if (m_screenshot) m_screenshot->closePreview();
     if (m_historySync) m_historySync->cancel();
-    if (m_stickerStore) m_stickerStore->reset();
+    for (SessionService* service : std::as_const(m_services)) service->reset();
     m_voicePlayback->reset();
-    m_groupAdmin->reset();
-    m_quickMessages->reset();
-    m_pinBoard->reset();
-    m_devices->reset();
-    m_gifs->reset();
-    m_reminderBoard->reset();
-    m_friendRequests->reset();
-    m_bankAccounts->reset();
-    m_polls->reset();
-    m_people->reset();
-    m_blockList->reset();
-    m_reactionBoard->reset();
-    m_removal->reset();
-    m_sharedMedia->reset();
-    m_profile->reset();
-    m_qrLogin->reset();
-    m_files->reset();
     m_translator->reset();
-    m_labelManager->reset();
-    m_links->reset();
     m_restoreRetryTimer->stop();
     if (m_offlineStore) m_offlineStore->clearCache();
     if (m_apiClient && m_apiClient->session()) m_apiClient->session()->forgetQueueCursors();
@@ -401,14 +382,17 @@ void ZaloClient::logout(bool clearMedia) {
     if (m_offlineStore) m_offlineStore->setMetaValue(QLatin1String(kLastChatMetaKey), QString());
     m_suggestions->reset();
     m_hiddenChats->reset();
-    for (QTimer* timer : {m_compositeLookupTimer, m_profileRefreshTimer, m_userLookupTimer, m_typingTimer,
-                          m_labelDebounce, m_expiryTimer, m_reconnectProbeTimer, m_presenceTimer, m_friendEventDebounce,
-                          m_rebuildContactsTimer}) {
+    for (QTimer* timer : {m_compositeLookupTimer, m_profileRefreshTimer, m_userLookupTimer, m_groupLookupTimer,
+                          m_controlRefreshTimer, m_typingTimer, m_labelDebounce, m_expiryTimer, m_reconnectProbeTimer,
+                          m_presenceTimer, m_friendEventDebounce, m_rebuildContactsTimer, m_cloudPushDebounce,
+                          m_trimTimer, m_idleTrimTimer, m_memoryTrimTimer}) {
         if (timer) timer->stop();
     }
+    m_pendingGroupLookups.clear();
+    m_groupLookupInFlight.clear();
+    m_controlRefreshPending = 0;
     m_scheduler->clear();
     m_notifications->closeAll();
-    if (m_screenshot) m_screenshot->closePreview();
     m_conversationModel->clearAll();
     m_messageModel->clearAll();
     m_contactModel->clearAll();
@@ -651,6 +635,7 @@ void ZaloClient::loadGroupInfo(const QStringList& groupIds) {
         const QStringList batch = groupIds.mid(i, kGroupInfoBatch);
         m_apiClient->session()->fetchGroupInfo(batch, [this, batch, gen](bool ok, const QJsonValue& data, const QString&, int) {
             if (gen != m_logoutGen) return;
+            for (const QString& id : batch) m_groupLookupInFlight.remove(id);
             if (ok) {
                 applyGroupInfo(data.toObject().value("gridInfoMap").toObject());
             } else {
@@ -924,14 +909,10 @@ QVariantMap ZaloClient::nextVoiceAfter(const QString& msgId) const {
 
 void ZaloClient::setScrollAnchor(const QString& convId, const QString& msgId) {
     if (convId.isEmpty()) return;
-    m_scrollAnchorOrder.removeOne(convId);
-    if (msgId.isEmpty() || !m_settings->rememberScrollPosition()) {
-        m_scrollAnchors.remove(convId);
-        return;
-    }
+    m_scrollAnchors.remove(convId);
+    if (msgId.isEmpty() || !m_settings->rememberScrollPosition()) return;
     m_scrollAnchors.insert(convId, msgId);
-    m_scrollAnchorOrder.append(convId);
-    while (m_scrollAnchorOrder.size() > kMaxScrollAnchors) m_scrollAnchors.remove(m_scrollAnchorOrder.takeFirst());
+    while (m_scrollAnchors.size() > kMaxScrollAnchors) m_scrollAnchors.removeOldest();
 }
 
 QString ZaloClient::scrollAnchor(const QString& convId) const {
@@ -1145,6 +1126,10 @@ void ZaloClient::resolveUnknownUsers() {
         if (!m_pendingUserLookups.isEmpty()) m_userLookupTimer->start();
         QSet<QString> resolved;
         if (ok) {
+            if (m_offlineStore) m_offlineStore->beginBatch();
+            const auto offlineBatch = qScopeGuard([this]() {
+                if (m_offlineStore) m_offlineStore->endBatch();
+            });
             m_conversationModel->beginBatch();
             ProfileIngestOptions options;
             options.conversations = ProfileIngestOptions::Conversations::Always;
@@ -1176,6 +1161,10 @@ void ZaloClient::resolveUnknownUsers() {
             m_apiClient->session()->fetchGroupMembersInfo(stillMissing, [this, stillMissing, gen](bool ok2, const QJsonValue& d2,
                                                                                         const QString&, int) {
                 if (gen != m_accountLoadGen || !ok2) return;
+                if (m_offlineStore) m_offlineStore->beginBatch();
+                const auto offlineBatch = qScopeGuard([this]() {
+                    if (m_offlineStore) m_offlineStore->endBatch();
+                });
                 m_conversationModel->beginBatch();
                 ProfileIngestOptions options;
                 options.conversations = ProfileIngestOptions::Conversations::IfPresent;
@@ -1200,6 +1189,10 @@ QSet<QString> ZaloClient::ingestMiniProfiles(const QJsonValue& data) {
     if (profiles.isEmpty()) profiles = root.value("changed_profiles").toObject();
     if (profiles.isEmpty()) profiles = root.value("data").toObject();
     if (profiles.isEmpty()) return {};
+    if (m_offlineStore) m_offlineStore->beginBatch();
+    const auto offlineBatch = qScopeGuard([this]() {
+        if (m_offlineStore) m_offlineStore->endBatch();
+    });
     m_conversationModel->beginBatch();
     ProfileIngestOptions options;
     options.conversations = ProfileIngestOptions::Conversations::IfPresent;
@@ -1301,7 +1294,6 @@ void ZaloClient::rebuildContactsNow() {
         items.append(c);
     }
     m_contactModel->setContacts(items);
-    m_contactModel->setOnlineIds(m_onlineIds);
     syncFriendContext();
 }
 
@@ -1323,7 +1315,11 @@ void ZaloClient::ensureConversation(const QString& threadId, bool isGroup) {
         item.name = g.name;
         item.avatarUrl = g.avatar;
         item.memberCount = g.memberCount;
-        if (!m_groups.contains(threadId)) loadGroupInfo({threadId});
+        if (!m_groups.contains(threadId) && !m_groupLookupInFlight.contains(threadId)) {
+            m_pendingGroupLookups.insert(threadId);
+            if (m_groupLookupTimer && !m_groupLookupTimer->isActive()) m_groupLookupTimer->start();
+            else if (!m_groupLookupTimer) loadGroupInfo({threadId});
+        }
     } else {
         const Profile u = m_users.value(threadId);
         item.name = threadId == myCloudId() ? L("My Documents", "My Documents") : displayNameOf(threadId);

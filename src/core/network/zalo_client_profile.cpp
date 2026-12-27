@@ -805,10 +805,10 @@ void ZaloClient::trimMessageCaches() {
     QStringList removeIds;
     removeIds.reserve(m_rawMessages.size() - target);
     for (auto it = m_rawMessages.constBegin(); it != m_rawMessages.constEnd(); ++it) {
-        if (m_messageThread.value(it.key()) != m_currentConvId) {
-            removeIds.append(it.key());
-            if (m_rawMessages.size() - removeIds.size() <= target) break;
-        }
+        const QString threadId = m_messageThread.value(it.key());
+        if (threadId == m_currentConvId || (!threadId.isEmpty() && m_messageModel->threadSize(threadId) > 0)) continue;
+        removeIds.append(it.key());
+        if (m_rawMessages.size() - removeIds.size() <= target) break;
     }
     for (const QString& id : std::as_const(removeIds)) {
         m_rawMessages.remove(id);

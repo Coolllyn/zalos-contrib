@@ -12,7 +12,8 @@
 #include <QJsonDocument>
 #include <QPointer>
 #include <QSaveFile>
-#include <QSettings>
+#include <QThreadPool>
+#include "base/app_settings.h"
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -71,7 +72,16 @@ StickerStore::StickerStore(Hooks hooks, QObject* parent) : SessionService(hooks,
 }
 
 StickerStore::~StickerStore() {
-    if (m_saveTimer.isActive()) saveCache();
+    if (!m_saveTimer.isActive()) return;
+    m_saveTimer.stop();
+    if (m_cacheFile.isEmpty() || m_info.isEmpty()) return;
+    QJsonObject o;
+    for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
+    QDir().mkpath(QFileInfo(m_cacheFile).absolutePath());
+    QSaveFile f(m_cacheFile);
+    if (!f.open(QIODevice::WriteOnly)) return;
+    f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    f.commit();
 }
 
 void StickerStore::setCacheFile(const QString& path) {
@@ -104,20 +114,33 @@ bool StickerStore::saveCache() {
     ensureCacheLoaded();
     m_saveTimer.stop();
     if (m_cacheFile.isEmpty()) return false;
-    QDir().mkpath(QFileInfo(m_cacheFile).absolutePath());
+    const QString cacheFile = m_cacheFile;
     QJsonObject o;
     for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
-    QSaveFile f(m_cacheFile);
-    if (!f.open(QIODevice::WriteOnly)) return false;
-    f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-    if (!f.commit()) return false;
     m_infoUnsaved = false;
+    QThreadPool::globalInstance()->start([cacheFile, o = std::move(o)]() {
+        QDir().mkpath(QFileInfo(cacheFile).absolutePath());
+        QSaveFile f(cacheFile);
+        if (!f.open(QIODevice::WriteOnly)) return;
+        f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+        f.commit();
+    });
     return true;
 }
 
 void StickerStore::releaseInfo() {
     if (m_info.isEmpty() || m_cacheFile.isEmpty()) return;
-    if ((m_infoUnsaved || !QFile::exists(m_cacheFile)) && !saveCache()) return;
+    if (m_infoUnsaved || !QFile::exists(m_cacheFile)) {
+        m_saveTimer.stop();
+        QJsonObject o;
+        for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
+        QDir().mkpath(QFileInfo(m_cacheFile).absolutePath());
+        QSaveFile f(m_cacheFile);
+        if (!f.open(QIODevice::WriteOnly)) return;
+        f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+        if (!f.commit()) return;
+        m_infoUnsaved = false;
+    }
     m_info = {};
     m_infoOrder = {};
     m_cacheLoaded = false;
@@ -147,7 +170,8 @@ QVariantList StickerStore::recent() const {
     if (uid.isEmpty()) return {};
     if (uid != m_recentUid) {
         m_recentUid = uid;
-        m_recentCache = QJsonDocument::fromJson(QSettings().value("stickers/recent/" + uid).toByteArray()).array().toVariantList();
+        AppSettings::Scope settings;
+        m_recentCache = QJsonDocument::fromJson(settings.value("stickers/recent/" + uid).toByteArray()).array().toVariantList();
     }
     return m_recentCache;
 }
@@ -365,7 +389,7 @@ void StickerStore::applyCategory(int cateId, const QJsonValue& data) {
     }
     const bool hadIcon = !m_catalog.value(cateId).value(QStringLiteral("iconUrl")).toString().isEmpty();
     const bool gainedIcon = !hadIcon && !list.isEmpty()
-        && !list.first().toMap().value(QStringLiteral("thumbUrl")).toString().isEmpty();
+        && !list.first().toMap().value(QStringLiteral("url")).toString().isEmpty();
     m_byCategory.insert(cateId, list);
     if (m_current == cateId && m_query.isEmpty()) setStickers(cateId, list);
     if (gainedIcon) emit categoriesChanged();
@@ -516,14 +540,12 @@ void StickerStore::prefetch(const QVariantList& stickers, const std::function<vo
         m_prefetching.insert(id);
         QPointer<StickerStore> self(this);
         const quint64 gen = m_resetGen;
-        s->fetchStickerDetail(id.toLongLong(), [self, gen, id, revised](bool ok, const QJsonValue& d, const QString&, int) {
+        resolve(id.toLongLong(), [self, gen, id, revised](const QVariantMap& resolved) {
             if (!self || gen != self->m_resetGen) return;
             self->m_prefetching.remove(id);
-            const QVariantMap resolved = ok ? describe(d.toObject()) : QVariantMap();
             if (resolved.value("url").toString().isEmpty()) return;
-            self->remember(resolved);
             ++self->m_revision;
-            revised();
+            if (revised) revised();
         });
     }
 }
@@ -562,6 +584,7 @@ void StickerStore::pumpQueue() {
                     });
                 } else {
                     self->m_waiters.remove(key);
+                    self->m_prefetching.remove(key);
                 }
                 return;
             }
@@ -656,8 +679,9 @@ void StickerStore::send(const QVariantMap& sticker) {
     }
     list.prepend(sticker);
     while (list.size() > kMaxRecent) list.removeLast();
-    QSettings().setValue("stickers/recent/" + uid,
-                         QJsonDocument(QJsonArray::fromVariantList(list)).toJson(QJsonDocument::Compact));
+    AppSettings::Scope settings;
+    settings.setValue("stickers/recent/" + uid,
+                      QJsonDocument(QJsonArray::fromVariantList(list)).toJson(QJsonDocument::Compact));
     m_recentUid = uid;
     m_recentCache = list;
     emit categoriesChanged();

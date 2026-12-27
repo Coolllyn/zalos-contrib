@@ -28,7 +28,7 @@ ColumnLayout {
         messageSoundOptions.append("positive", I18n.t("Tích cực", "Positive"));
         messageSoundOptions.append("confirm", I18n.t("Xác nhận", "Confirm"));
         messageSoundOptions.append("magic", I18n.t("Phép thuật", "Magic"));
-        messageSoundOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        if (notificationsTab.systemSounds) messageSoundOptions.appendKeyLabelRows(notificationsTab.systemSounds);
         notificationsTab.appendCustomSound(messageSoundOptions, ZaloClient.settings.selectedNotiSound);
 
         ringtoneOptions.clear();
@@ -36,7 +36,7 @@ ColumnLayout {
         ringtoneOptions.append("marimba", I18n.t("Marimba du dương", "Marimba"));
         ringtoneOptions.append("digital_ring", I18n.t("Chuông kỹ thuật số", "Digital Ring"));
         ringtoneOptions.append("soft", I18n.t("Giai điệu nhẹ nhàng", "Soft"));
-        ringtoneOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        if (notificationsTab.systemSounds) ringtoneOptions.appendKeyLabelRows(notificationsTab.systemSounds);
         notificationsTab.appendCustomSound(ringtoneOptions, ZaloClient.settings.selectedRingtone);
 
         ringbackOptions.clear();
@@ -45,7 +45,7 @@ ColumnLayout {
         ringbackOptions.append("digital_ring", I18n.t("Chuông kỹ thuật số", "Digital Ring"));
         ringbackOptions.append("soft", I18n.t("Giai điệu nhẹ nhàng", "Soft"));
         ringbackOptions.append("none", I18n.t("Tắt âm chờ", "Off (silent)"));
-        ringbackOptions.appendKeyLabelRows(notificationsTab.systemSounds);
+        if (notificationsTab.systemSounds) ringbackOptions.appendKeyLabelRows(notificationsTab.systemSounds);
         notificationsTab.appendCustomSound(ringbackOptions, ZaloClient.settings.selectedRingback);
     }
 

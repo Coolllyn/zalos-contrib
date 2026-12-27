@@ -6,17 +6,14 @@ class QQmlEngine;
 class QJSEngine;
 
 #include <QCache>
-#include <QColor>
 #include <QElapsedTimer>
 #include <QHash>
-#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <functional>
 #include <QPointer>
-#include <QRect>
 #include <QSet>
 #include <QString>
 #include <QTimer>
@@ -99,7 +96,8 @@ namespace Zalos::Core::Sync { class MobileHistorySync; }
 namespace Zalos::Core::Network {
 
 struct IncomingBatch;
-class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
+class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient;
+class SessionService; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
@@ -388,6 +386,15 @@ public:
     int groupMembersCacheCountForTesting() const { return int(m_groupMembersCache.count()); }
     bool groupMembersCachedForTesting(const QString& groupId) const { return m_groupMembersCache.contains(groupId); }
     int rawMessageCountForTesting() const { return int(m_rawMessages.size()); }
+    bool hasRawMessageForTesting(const QString& msgId) const { return m_rawMessages.contains(msgId); }
+    void insertRawMessageForTesting(const QString& convId, const QString& msgId, const QJsonObject& raw) {
+        m_messageThread.insert(msgId, convId);
+        m_rawMessages.insert(msgId, raw);
+    }
+    void trimMessageCachesForTesting() { trimMessageCaches(); }
+    void handlePresencePushForTesting(const QString& userId, qint64 lastOnline, int online) {
+        handlePresencePush(userId, lastOnline, online);
+    }
     void trimMemoryForBackground();
     Q_INVOKABLE void requestMemoryTrim();
     void setWindowVisible(bool visible);
@@ -1075,7 +1082,7 @@ private:
     QTimer* m_friendEventDebounce{nullptr};
     QTimer* m_cloudPushDebounce{nullptr};
     QTimer* m_rebuildContactsTimer{nullptr};
-    void fetchInitialConversationHistory(const QString& id);
+    void fetchInitialConversationHistory(const QString& id, bool requestOld = true);
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
     class MessageScheduler* m_scheduler{nullptr};
@@ -1135,6 +1142,17 @@ private:
     quint64 m_chatSearchGen{0};
     quint64 m_syncSettleEpoch{0};
     QTimer* m_userLookupTimer{nullptr};
+    QTimer* m_groupLookupTimer{nullptr};
+    QSet<QString> m_pendingGroupLookups;
+    QSet<QString> m_groupLookupInFlight;
+    QTimer* m_controlRefreshTimer{nullptr};
+    int m_controlRefreshPending{0};
+    qint64 m_lastProfileRefreshMs{0};
+    mutable QString m_officialCacheConvId;
+    mutable QString m_officialCacheName;
+    mutable bool m_officialCacheKnown{false};
+    mutable bool m_officialCacheFriend{false};
+    mutable bool m_officialCacheResult{false};
 
     QrLogin* m_qrLogin{nullptr};
     void wireQrLogin();
@@ -1169,6 +1187,12 @@ private:
     Models::ContactModel* m_contactModel{nullptr};
     Offline::ZaloOfflineStore* m_offlineStore{nullptr};
     ZaloApiClient* m_apiClient{nullptr};
+    QList<SessionService*> m_services;
+    template <typename T>
+    T* registerService(T* service) {
+        if (service) m_services.append(service);
+        return service;
+    }
 };
 
 }

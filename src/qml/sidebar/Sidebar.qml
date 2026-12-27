@@ -223,18 +223,22 @@ Rectangle {
             }
         }
 
-        SidebarSelectionBar {
-            id: selectionBar
+        Loader {
+            id: selectionBarLoader
+            active: convSelection.selectionMode
+            visible: active
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.dp(44)
             Layout.leftMargin: Theme.dp(10)
             Layout.rightMargin: Theme.dp(10)
             Layout.bottomMargin: Theme.dp(4)
-            selectionMode: convSelection.selectionMode
-            count: convSelection.count
-            limit: convSelection.limit
-            onActionsRequested: function(anchor: Item): void { convMenus.openBulkMenuAt(convSelection.selectedIds, anchor); }
-            onCancelRequested: convSelection.exit()
+            sourceComponent: SidebarSelectionBar {
+                selectionMode: convSelection.selectionMode
+                count: convSelection.count
+                limit: convSelection.limit
+                onActionsRequested: function(anchor: Item): void { convMenus.openBulkMenuAt(convSelection.selectedIds, anchor); }
+                onCancelRequested: convSelection.exit()
+            }
         }
 
         Item {
@@ -423,35 +427,39 @@ Rectangle {
             text: I18n.t("Trò chuyện ẩn", "Hidden conversations")
             font.weight: Font.DemiBold
         }
-        ListView {
-            id: hiddenHitList
-            objectName: "hiddenHitList"
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
-            visible: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
+        Loader {
+            id: hiddenHitListLoader
+            active: root.searching && root.searchTab === "chats" && ZaloClient.hiddenSearch.count > 0
+            visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitList.contentHeight, Theme.dp(64) * 4) : root.unboundedHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: ZaloClient.hiddenSearch
-            reuseItems: true
-            delegate: SidebarSearchHitDelegate {
-                id: hiddenRow
-                required property string convId
-                required property string convName
-                required property string avatar
-                required property bool isGroup
-                required property string text
-                width: hiddenHitList.width
-                height: Theme.dp(64)
-                hitAvatarSize: 40
-                hitAvatar: hiddenRow.avatar
-                hitTitle: hiddenRow.convName
-                hitSubtitle: hiddenRow.text
-                hitIsGroup: hiddenRow.isGroup
-                onActivated: ZaloClient.openHiddenConversation(hiddenRow.convId, "")
-                onContextRequested: function(x: real, y: real): void {
-                    root.openConvMenuFor(hiddenRow.convId, true, hiddenRow, x, y);
+            Layout.maximumHeight: convList.count > 0 ? Math.min(hiddenHitListLoader.item ? (hiddenHitListLoader.item as ListView).contentHeight : 0, Theme.dp(64) * 4) : root.unboundedHeight
+            sourceComponent: ListView {
+                id: hiddenHitList
+                objectName: "hiddenHitList"
+                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: ZaloClient.hiddenSearch
+                reuseItems: true
+                delegate: SidebarSearchHitDelegate {
+                    id: hiddenRow
+                    required property string convId
+                    required property string convName
+                    required property string avatar
+                    required property bool isGroup
+                    required property string text
+                    width: hiddenHitList.width
+                    height: Theme.dp(64)
+                    hitAvatarSize: 40
+                    hitAvatar: hiddenRow.avatar
+                    hitTitle: hiddenRow.convName
+                    hitSubtitle: hiddenRow.text
+                    hitIsGroup: hiddenRow.isGroup
+                    onActivated: ZaloClient.openHiddenConversation(hiddenRow.convId, "")
+                    onContextRequested: function(x: real, y: real): void {
+                        root.openConvMenuFor(hiddenRow.convId, true, hiddenRow, x, y);
+                    }
                 }
             }
         }
@@ -591,65 +599,74 @@ Rectangle {
             }
         }
 
-        SidebarSearchResults {
+        Loader {
+            id: searchResultsLoader
+            active: root.searching
+            visible: root.searching && root.searchTab !== "chats"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            searching: root.searching
-            searchTab: root.searchTab
-            onSearchClearRequested: sidebarHeader.clearSearch()
-            onConversationMenuRequested: function(convId: string, source: Item, x: real, y: real): void {
-                root.openConvMenuFor(convId, false, source, x, y);
-            }
-            onMessageMenuRequested: function(msgId: string, convId: string, text: string, source: Item, x: real, y: real): void {
-                root.openHitMenu(msgId, convId, text, source, x, y);
+            sourceComponent: SidebarSearchResults {
+                searching: root.searching
+                searchTab: root.searchTab
+                onSearchClearRequested: sidebarHeader.clearSearch()
+                onConversationMenuRequested: function(convId: string, source: Item, x: real, y: real): void {
+                    root.openConvMenuFor(convId, false, source, x, y);
+                }
+                onMessageMenuRequested: function(msgId: string, convId: string, text: string, source: Item, x: real, y: real): void {
+                    root.openHitMenu(msgId, convId, text, source, x, y);
+                }
             }
         }
 
-        Item {
-            id: conversationEmptyArea
-            visible: root.searching ? sidebarSearch.tabHits === 0 : convList.count === 0
+        Loader {
+            id: conversationEmptyLoader
+            active: root.searching ? sidebarSearch.tabHits === 0 : convList.count === 0
+            visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
+            sourceComponent: Item {
+                id: conversationEmptyArea
 
-            Loader {
-                anchors.fill: parent
-                active: ZaloClient.isSyncing
-                sourceComponent: ZSkeletonRows { objectName: "conversationsSkeleton" }
-            }
-
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: Math.min(conversationEmptyArea.width - Theme.dp(32), Theme.dp(270))
-                spacing: Theme.dp(10)
-                visible: !ZaloClient.isSyncing
-
-                ZEmptyState {
-                    objectName: "conversationsEmptyState"
-                    Layout.fillWidth: true
-                    busy: ZaloClient.isSyncing
-                    iconName: ZaloClient.conversationModel.searchQuery !== "" ? "search" : "chat"
-                    title: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
-                           : ZaloClient.conversationModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
-                           : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
-                           : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
-                           : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
-                           : I18n.t("Chưa có cuộc trò chuyện nào", "No conversations yet")
-                    subtitle: ZaloClient.isSyncing ? ""
-                              : (ZaloClient.conversationModel.searchQuery !== ""
-                                 ? (root.lookupEligible
-                                    ? ""
-                                    : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
-                                             "Enter a phone number or @username to find new people on Zalo."))
-                                 : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
+                Loader {
+                    anchors.fill: parent
+                    active: ZaloClient.isSyncing
+                    sourceComponent: ZSkeletonRows { objectName: "conversationsSkeleton" }
                 }
 
-                ZButton {
-                    visible: root.searching && !root.lookupEligible && ZaloClient.isLoggedIn
-                    Layout.alignment: Qt.AlignHCenter
-                    variant: "tonal"
-                    iconName: "user_add"
-                    text: I18n.t("Tìm & thêm bạn", "Find & add people")
-                    onClicked: ZaloClient.ui.openAddFriend()
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    width: Math.min(conversationEmptyArea.width - Theme.dp(32), Theme.dp(270))
+                    spacing: Theme.dp(10)
+                    visible: !ZaloClient.isSyncing
+
+                    ZEmptyState {
+                        objectName: "conversationsEmptyState"
+                        Layout.fillWidth: true
+                        busy: ZaloClient.isSyncing
+                        iconName: ZaloClient.conversationModel.searchQuery !== "" ? "search" : "chat"
+                        title: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện…", "Loading conversations…")
+                               : ZaloClient.conversationModel.searchQuery !== "" ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                               : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
+                               : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
+                               : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
+                               : I18n.t("Chưa có cuộc trò chuyện nào", "No conversations yet")
+                        subtitle: ZaloClient.isSyncing ? ""
+                                  : (ZaloClient.conversationModel.searchQuery !== ""
+                                     ? (root.lookupEligible
+                                        ? ""
+                                        : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
+                                                 "Enter a phone number or @username to find new people on Zalo."))
+                                     : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
+                    }
+
+                    ZButton {
+                        visible: root.searching && !root.lookupEligible && ZaloClient.isLoggedIn
+                        Layout.alignment: Qt.AlignHCenter
+                        variant: "tonal"
+                        iconName: "user_add"
+                        text: I18n.t("Tìm & thêm bạn", "Find & add people")
+                        onClicked: ZaloClient.ui.openAddFriend()
+                    }
                 }
             }
         }

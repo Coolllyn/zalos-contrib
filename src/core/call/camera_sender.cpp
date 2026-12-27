@@ -1,34 +1,22 @@
 #include "camera_sender.h"
 #include "portal_screen_cast.h"
 #include "platform/multimedia_support.h"
-#include "platform/storage_manager.h"
-#include "core/fs/file_utils.h"
 #include "core/media/media_utils.h"
 
-#include <QBuffer>
 #include <QCamera>
 #include <QCameraDevice>
 #include <QCameraFormat>
-#include <QCoreApplication>
 #include <QDebug>
-#include <QDir>
-#include <QFile>
 #include <QGuiApplication>
 #include <QMediaCaptureSession>
 #include <QMediaDevices>
 #include <QMutexLocker>
-#include <QPainter>
-#include <QPixmap>
-#include <QProcess>
-#include <QScreen>
-#include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include <QVideoSink>
 
-#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -38,13 +26,7 @@ namespace Zalos::Core::Call {
 namespace {
 
 QSize screenEncodeSize(const QSize& source, int maxSide, int maxShort) {
-    double scale = 1.0;
-    const int maxDim = qMax(source.width(), source.height());
-    const int minDim = qMin(source.width(), source.height());
-    if (maxSide > 0 && maxDim > maxSide) scale = qMin(scale, double(maxSide) / maxDim);
-    if (maxShort > 0 && minDim > maxShort) scale = qMin(scale, double(maxShort) / minDim);
-    return QSize(qMax(16, int(std::lround(source.width() * scale)) & ~1),
-                 qMax(16, int(std::lround(source.height() * scale)) & ~1));
+    return ScreenGrabber::screenEncodeSize(source, maxSide, maxShort);
 }
 
 QVideoFrame previewFrameFor(const QImage& img) {
@@ -69,17 +51,6 @@ QVideoFrame previewFrameFor(const QImage& img) {
     return previewFrame;
 }
 
-QImage decodeGrabOutput(bool ppm, const QByteArray& bytes, const QString& file) {
-    if (ppm) {
-        QImage captured;
-        captured.loadFromData(bytes, "PPM");
-        return captured;
-    }
-    if (file.isEmpty() || !QFile::exists(file)) return {};
-    QImage captured(file);
-    QFile::remove(file);
-    return captured;
-}
 }
 
 CameraSender::CameraSender(QObject* parent) : QObject(parent) {
@@ -104,30 +75,11 @@ bool CameraSender::screenAvailable() {
 }
 
 QImage CameraSender::stitchScreenCaptures(const ScreenParts& parts, int maxSide, int maxShort) {
-    QRect bounds;
-    for (const auto& part : parts) {
-        if (!part.first.isEmpty() && !part.second.isNull()) bounds = bounds.united(part.first);
-    }
-    if (bounds.isEmpty()) return {};
-
-    const QSize target = screenEncodeSize(bounds.size(), maxSide, maxShort);
-    QImage canvas(target, QImage::Format_RGB32);
-    canvas.fill(Qt::black);
-    const qreal sx = qreal(target.width()) / bounds.width();
-    const qreal sy = qreal(target.height()) / bounds.height();
-    QPainter painter(&canvas);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    for (const auto& part : parts) {
-        if (part.first.isEmpty() || part.second.isNull()) continue;
-        const QRectF dst((part.first.left() - bounds.left()) * sx, (part.first.top() - bounds.top()) * sy,
-                         part.first.width() * sx, part.first.height() * sy);
-        painter.drawImage(dst, part.second);
-    }
-    return canvas;
+    return ScreenGrabber::stitchScreenCaptures(parts, maxSide, maxShort);
 }
 
 QString CameraSender::previewOf(const ScreenParts& parts) {
-    return encodePreviewDataUrl(stitchScreenCaptures(parts, 640, 360));
+    return ScreenGrabber::previewOf(parts);
 }
 
 bool CameraSender::frameDue(qint64 nowMs, qint64 dueMs, int fps) {
@@ -162,13 +114,7 @@ int CameraSender::pickCameraFormat(const QList<CameraFormatChoice>& formats, boo
 }
 
 QString CameraSender::encodePreviewDataUrl(const QImage& image) {
-    if (image.isNull()) return {};
-    const QImage thumb = image.scaled(320, 180, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    QByteArray bytes;
-    QBuffer buf(&bytes);
-    if (!buf.open(QIODevice::WriteOnly)) return {};
-    if (!thumb.save(&buf, "JPEG", 75)) return {};
-    return QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(bytes.toBase64());
+    return ScreenGrabber::encodePreviewDataUrl(image);
 }
 
 bool CameraSender::encoderAvailable() {
@@ -196,7 +142,6 @@ void CameraSender::stopEncodeThread() {
     }
     m_encodeBusy.store(false);
     m_previewBusy.store(false);
-    m_grabDecoding = false;
     m_composing = false;
     ++m_captureRun;
 }
@@ -330,111 +275,19 @@ bool CameraSender::start(QString* error) {
 }
 
 void CameraSender::startWaylandGrab() {
-    if (m_grabProcess || m_grabDecoding || !m_screenTimer) return;
-    if (!m_grabToolsInitialized) {
-        m_grabToolsInitialized = true;
-        m_grabToolIndex = 0;
-        m_grabTools.clear();
-        for (const QString& candidate : {QStringLiteral("grim"), QStringLiteral("spectacle"), QStringLiteral("gnome-screenshot")}) {
-            if (!QStandardPaths::findExecutable(candidate).isEmpty()) m_grabTools << candidate;
-        }
-    }
-    if (m_grabToolIndex >= m_grabTools.size()) return;
-
-    const QString tool = m_grabTools.at(m_grabToolIndex);
-    QStringList args;
-    QString outFile;
-    if (tool == QLatin1String("grim")) {
-        if (m_screenTarget.startsWith(QLatin1String("screen:"))) {
-            bool okIdx = false;
-            const int idx = m_screenTarget.mid(7).toInt(&okIdx);
-            const QList<QScreen*> screens = QGuiApplication::screens();
-            if (okIdx && idx >= 0 && idx < screens.size() && !screens.at(idx)->name().isEmpty()) {
-                args << QStringLiteral("-o") << screens.at(idx)->name();
-            }
-        }
-        args << QStringLiteral("-t") << QStringLiteral("ppm") << QStringLiteral("-");
-    } else {
-        if (m_grabTempFile.isEmpty()) {
-            m_grabTempFile = Platform::StorageManager::privateTempDir() + QStringLiteral("/zalos_screen_%1.png").arg(qint64(QCoreApplication::applicationPid()));
-        }
-        outFile = m_grabTempFile;
-        QFile::remove(outFile);
-        if (tool == QLatin1String("spectacle")) {
-            args << QStringLiteral("-b") << QStringLiteral("-n") << QStringLiteral("-f") << QStringLiteral("-o") << outFile;
-        } else {
-            args << QStringLiteral("-f") << outFile;
-        }
-    }
-
-    if (!m_grabEnvReady) {
-        m_grabEnv = Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment());
-        m_grabEnvReady = true;
-    }
-    auto* proc = new QProcess(this);
-    proc->setProcessEnvironment(m_grabEnv);
-    m_grabProcess = proc;
+    if (!m_screenTimer) return;
+    const quint64 run = m_captureRun;
     const QPointer<CameraSender> self(this);
-    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [this, self, proc, tool, outFile](int exitCode, QProcess::ExitStatus) {
-        const bool ppm = tool == QLatin1String("grim");
-        const QByteArray stdoutBytes = exitCode == 0 && ppm ? proc->readAllStandardOutput() : QByteArray();
-        const QString stderrText = QString::fromLocal8Bit(proc->readAllStandardError()).trimmed();
-        proc->deleteLater();
-        if (!self) return;
-        if (m_grabProcess == proc) m_grabProcess = nullptr;
-        if (exitCode != 0 || !m_encodeWorker) {
-            qWarning().noquote() << "screen capture" << tool << "exit" << exitCode << stderrText.left(300);
-            if (++m_grabFailures >= 3) {
-                m_grabFailures = 0;
-                ++m_grabToolIndex;
-            }
-            return;
-        }
-        m_grabDecoding = true;
-        QMetaObject::invokeMethod(m_encodeWorker, [this, ppm, stdoutBytes, outFile, tool, run = m_captureRun]() {
-            const QImage captured = decodeGrabOutput(ppm, stdoutBytes, outFile);
-            QMetaObject::invokeMethod(this, [this, captured, tool, run]() {
-                if (run != m_captureRun) return;
-                m_grabDecoding = false;
-                if (captured.isNull()) {
-                    qWarning().noquote() << "screen capture" << tool << "produced no image";
-                    if (++m_grabFailures >= 3) {
-                        m_grabFailures = 0;
-                        ++m_grabToolIndex;
-                    }
-                } else {
-                    m_grabFailures = 0;
-                    m_lastCapturedDesktop = captured;
-                }
-            }, Qt::QueuedConnection);
-        }, Qt::QueuedConnection);
-    });
-    connect(proc, &QProcess::errorOccurred, this, [this, self, proc, outFile](QProcess::ProcessError) {
-        if (!outFile.isEmpty()) QFile::remove(outFile);
-        proc->deleteLater();
-        if (!self) return;
-        if (m_grabProcess == proc) m_grabProcess = nullptr;
-        ++m_grabToolIndex;
-    });
-    proc->start(tool, args);
+    m_grabber.startWaylandGrab(
+        [this, self](std::function<void()> task) {
+            if (!self || !m_encodeWorker) return;
+            QMetaObject::invokeMethod(m_encodeWorker, std::move(task), Qt::QueuedConnection);
+        },
+        [this, self, run]() { return self && run == m_captureRun; });
 }
 
 CameraSender::ScreenParts CameraSender::grabScreens() const {
-    const auto shotOf = [](QScreen* screen) {
-        const QPixmap pix = screen ? screen->grabWindow(0) : QPixmap();
-        return pix.isNull() ? ScreenParts() : ScreenParts{qMakePair(screen->geometry(), pix.toImage())};
-    };
-    const QList<QScreen*> screens = QGuiApplication::screens();
-    ScreenParts parts;
-    if (m_screenTarget == QLatin1String("all")) {
-        for (QScreen* screen : screens) parts += shotOf(screen);
-    } else if (m_screenTarget.startsWith(QLatin1String("screen:"))) {
-        bool known = false;
-        const int index = m_screenTarget.mid(7).toInt(&known);
-        if (known && index >= 0 && index < screens.size()) parts = shotOf(screens.at(index));
-    }
-    return parts.isEmpty() ? shotOf(QGuiApplication::primaryScreen()) : parts;
+    return m_grabber.grabScreens();
 }
 
 void CameraSender::composeOffThread(const ScreenParts& parts) {
@@ -459,7 +312,7 @@ void CameraSender::composeOffThread(const ScreenParts& parts) {
 }
 
 bool CameraSender::screenCaptureExhausted() const {
-    return m_grabToolsInitialized && m_grabToolIndex >= m_grabTools.size() && !m_grabProcess && !m_grabDecoding;
+    return m_grabber.exhausted();
 }
 
 void CameraSender::showPreview(const QImage& image) {
@@ -504,10 +357,7 @@ void CameraSender::dispatchScreenImage(const QImage& img, bool paced) {
 }
 
 size_t CameraSender::sampledImageSignature(const QImage& img) {
-    size_t seed = qHash(img.width()) ^ (qHash(img.height()) << 1) ^ (qHash(int(img.format())) << 2);
-    const qsizetype rowBytes = img.bytesPerLine();
-    for (int y = 0; y < img.height(); y += 8) seed = qHashBits(img.constScanLine(y), size_t(rowBytes), seed);
-    return seed;
+    return ScreenGrabber::sampledImageSignature(img);
 }
 
 void CameraSender::captureScreenFrame() {
@@ -521,12 +371,13 @@ void CameraSender::captureScreenFrame() {
 
 void CameraSender::shareToolCapture() {
     startWaylandGrab();
-    if (m_lastCapturedDesktop.isNull() && screenCaptureExhausted()) {
+    const QImage& lastDesktop = m_grabber.lastCapturedDesktop();
+    if (lastDesktop.isNull() && screenCaptureExhausted()) {
         stop();
         emit failed(QStringLiteral("screen_capture_unavailable"));
         return;
     }
-    const QImage image = m_lastCapturedDesktop.isNull() ? m_lastScreenImage : m_lastCapturedDesktop;
+    const QImage image = lastDesktop.isNull() ? m_lastScreenImage : lastDesktop;
     if (!image.isNull()) shareCapture(image, sampledImageSignature(image));
 }
 
@@ -561,9 +412,7 @@ bool CameraSender::startScreen(QString* error) {
         m_reopen = true;
         intervalMs = qMax(33, 1000 / qBound(1, m_screenFps, 30));
     }
-    m_grabToolsInitialized = false;
-    m_grabToolIndex = 0;
-    m_lastCapturedDesktop = QImage();
+    m_grabber.resetTools();
     m_lastScreenImage = QImage();
     m_forceKey.store(true);
     m_lastFrameMs = -1;
@@ -698,24 +547,7 @@ void CameraSender::stopLocalCapture() {
         m_screenTimer->deleteLater();
         m_screenTimer = nullptr;
     }
-    if (m_grabProcess) {
-        QProcess* proc = m_grabProcess;
-        m_grabProcess = nullptr;
-        disconnect(proc, nullptr, this, nullptr);
-        if (proc->state() == QProcess::NotRunning) {
-            proc->deleteLater();
-        } else {
-            connect(proc, &QProcess::stateChanged, proc, [proc](QProcess::ProcessState state) {
-                if (state == QProcess::NotRunning) proc->deleteLater();
-            });
-            proc->kill();
-        }
-    }
-    if (!m_grabTempFile.isEmpty()) {
-        QFile::remove(m_grabTempFile);
-        m_grabTempFile.clear();
-    }
-    m_lastCapturedDesktop = QImage();
+    m_grabber.stop();
     m_lastScreenImage = QImage();
     if (m_sink) disconnect(m_sink, nullptr, this, nullptr);
     if (m_camera) {
@@ -728,6 +560,7 @@ void CameraSender::stopLocalCapture() {
         m_screenEncodedSize = QSize();
     }
     m_i420Buf.clear();
+    m_i420Buf.squeeze();
     if (m_capture) m_capture->deleteLater();
     m_capture = nullptr;
     if (m_camera) m_camera->deleteLater();

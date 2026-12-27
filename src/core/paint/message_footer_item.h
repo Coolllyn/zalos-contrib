@@ -19,20 +19,26 @@ class MessageFooterItem : public DrawnItem {
     Q_PROPERTY(qreal seenX READ seenX NOTIFY layoutChanged FINAL)
     Q_PROPERTY(qreal statusX READ statusX NOTIFY layoutChanged FINAL)
     Q_PROPERTY(bool timeHovered READ timeHovered NOTIFY timeHoveredChanged FINAL)
+    Q_PROPERTY(bool drawResendLink READ drawResendLink WRITE setDrawResendLink NOTIFY drawResendLinkChanged FINAL)
+    Q_PROPERTY(QString resendText READ resendText WRITE setResendText NOTIFY resendTextChanged FINAL)
 
 public:
     struct Content {
         QString timeText;
         QString statusText;
         QColor statusColor;
+        QString resendText;
         int seenCount{0};
         bool seenSlot{false};
         bool statusDrawn{true};
+        bool drawResendLink{false};
     };
     struct Metrics {
         qreal timeWidth{0.0};
         qreal seenX{0.0};
         qreal statusX{0.0};
+        qreal resendX{0.0};
+        qreal resendWidth{0.0};
         QSizeF size;
     };
 
@@ -58,6 +64,10 @@ public:
     qreal seenX() const { return m_metrics.seenX; }
     qreal statusX() const { return m_metrics.statusX; }
     bool timeHovered() const { return m_timeHovered; }
+    bool drawResendLink() const { return m_content.drawResendLink; }
+    void setDrawResendLink(bool draw);
+    QString resendText() const { return m_content.resendText; }
+    void setResendText(const QString& text) { assign(m_content.resendText, text, &MessageFooterItem::resendTextChanged); }
 
 signals:
     void timeTextChanged();
@@ -68,22 +78,30 @@ signals:
     void seenCountChanged();
     void layoutChanged();
     void timeHoveredChanged();
+    void drawResendLinkChanged();
+    void resendTextChanged();
+    void resendClicked();
 
 protected:
     void measure() override;
     void hoverEnterEvent(QHoverEvent* event) override;
     void hoverMoveEvent(QHoverEvent* event) override;
     void hoverLeaveEvent(QHoverEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseUngrabEvent() override;
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
+    bool overResend(const QPointF& position) const;
     void trackHover(QHoverEvent* event);
     void setTimeHovered(bool hovered);
 
     Content m_content;
     Metrics m_metrics;
     bool m_timeHovered{false};
+    bool m_resendPressed{false};
 };
 
 }

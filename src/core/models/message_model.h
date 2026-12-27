@@ -219,6 +219,7 @@ public:
     qsizetype richTextCacheCountForTesting() const { return m_richTextLru.count(); }
     bool richTextCachedForTesting(const QString& msgId) const { return m_richTextLru.contains(msgId); }
     qsizetype derivedCacheCountForTesting() const { return m_derivedLru.count(); }
+    qsizetype sharedOriginCountForTesting() const { return m_sharedOrigins.size(); }
     static constexpr qsizetype kRichTextCacheBytes = 4 * 1024 * 1024;
     static qsizetype richTextEntryCost(const QString& msgId, const QString& html) {
         return (msgId.size() + html.size()) * qsizetype(sizeof(QChar)) + 96;
@@ -318,10 +319,11 @@ private:
         QString linkifiedDesc;
         QVariantMap extra;
     };
-    DerivedEntry derivedOf(const MessageItem& item) const;
+    const DerivedEntry* derivedOf(const MessageItem& item) const;
     DerivedEntry buildDerived(const MessageItem& item) const;
     static constexpr qsizetype kDerivedCacheBytes = 2 * 1024 * 1024;
     mutable QCache<QString, DerivedEntry> m_derivedLru{kDerivedCacheBytes};
+    mutable DerivedEntry m_uncachedDerived;
 
     QVector<MessageItem> m_items;
     mutable QVector<int> m_runStarts;

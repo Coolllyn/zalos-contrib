@@ -26,10 +26,14 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
     m_clock.start();
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, &MobileHistorySync::onTimeout);
+    m_logFlushTimer.setSingleShot(true);
+    m_logFlushTimer.setInterval(500);
+    connect(&m_logFlushTimer, &QTimer::timeout, this, [this]() { flushLog(); });
 }
 
 MobileHistorySync::~MobileHistorySync() {
     cleanup();
+    flushLog();
 }
 
 void MobileHistorySync::armTimeout(Wait wait) {
@@ -182,14 +186,30 @@ QString MobileHistorySync::L(const char* vi, const char* en) const {
 }
 
 void MobileHistorySync::log(const QString& line) const {
-    const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
-    QDir().mkpath(dir);
-    QFile f(QDir(dir).filePath(QStringLiteral("mobile-sync.log")));
+    m_logBuffer.append((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " " + line + "\n").toUtf8());
+    if (m_logBuffer.size() >= 64 * 1024) {
+        flushLog();
+    } else if (!m_logFlushTimer.isActive()) {
+        m_logFlushTimer.start();
+    }
+}
+
+void MobileHistorySync::flushLog() const {
+    m_logFlushTimer.stop();
+    if (m_logBuffer.isEmpty()) return;
+    if (m_logPath.isEmpty()) {
+        const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
+        QDir().mkpath(dir);
+        m_logPath = QDir(dir).filePath(QStringLiteral("mobile-sync.log"));
+    }
+    QFile f(m_logPath);
     const QIODevice::OpenMode mode = (f.exists() && f.size() > kMaxSyncLogBytes)
         ? (QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)
         : (QIODevice::Append | QIODevice::Text);
-    if (!f.open(mode)) return;
-    f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " " + line + "\n").toUtf8());
+    if (f.open(mode)) {
+        f.write(m_logBuffer);
+    }
+    m_logBuffer.clear();
 }
 
 bool MobileHistorySync::holdsImportingState(int current, int next, bool v2Active, bool importing) {
@@ -244,6 +264,7 @@ void MobileHistorySync::fail(const QString& reason) {
     m_conversations.clear();
     cleanup();
     log("failed: " + reason);
+    flushLog();
     setState(Failed, reason, 0);
 }
 

@@ -3,7 +3,9 @@
 #include "scene_paint.h"
 #include "platform/theme_manager.h"
 
+#include <QCursor>
 #include <QHoverEvent>
+#include <QMouseEvent>
 #include <QSGNode>
 
 namespace Zalos::Core::Paint {
@@ -49,6 +51,11 @@ MessageFooterItem::Metrics MessageFooterItem::metricsOf(const Content& content) 
         const ScenePaint::TextLine line(content.statusText, footerFont());
         metrics.statusX = place(line.width(), line.height());
     }
+    if (content.drawResendLink && !content.resendText.isEmpty()) {
+        const ScenePaint::TextLine line(content.resendText, footerFont());
+        metrics.resendX = place(line.width(), line.height());
+        metrics.resendWidth = line.width();
+    }
     return metrics;
 }
 
@@ -61,6 +68,16 @@ void MessageFooterItem::paint(QSGNode* parent, QQuickWindow* window, const Conte
     };
     if (!content.timeText.isEmpty()) draw(content.timeText, 0.0, theme->secondaryTextColor());
     if (content.statusDrawn && !content.statusText.isEmpty()) draw(content.statusText, metrics.statusX, content.statusColor);
+    if (content.drawResendLink && !content.resendText.isEmpty()) draw(content.resendText, metrics.resendX, theme->uiLinkColor());
+}
+
+void MessageFooterItem::setDrawResendLink(bool draw) {
+    if (!assign(m_content.drawResendLink, draw, &MessageFooterItem::drawResendLinkChanged)) return;
+    setAcceptedMouseButtons(draw ? Qt::LeftButton : Qt::NoButton);
+    if (!draw) {
+        m_resendPressed = false;
+        unsetCursor();
+    }
 }
 
 void MessageFooterItem::measure() {
@@ -75,9 +92,17 @@ void MessageFooterItem::setTimeHovered(bool hovered) {
     emit timeHoveredChanged();
 }
 
+bool MessageFooterItem::overResend(const QPointF& position) const {
+    return m_content.drawResendLink && !m_content.resendText.isEmpty()
+           && position.x() >= m_metrics.resendX && position.x() <= m_metrics.resendX + m_metrics.resendWidth;
+}
+
 void MessageFooterItem::trackHover(QHoverEvent* event) {
     const bool overTime = event->position().x() < m_metrics.timeWidth;
-    event->setAccepted(overTime);
+    const bool resend = overResend(event->position());
+    if (resend) setCursor(Qt::PointingHandCursor);
+    else unsetCursor();
+    event->setAccepted(overTime || resend);
     setTimeHovered(overTime);
 }
 
@@ -93,12 +118,32 @@ void MessageFooterItem::hoverMoveEvent(QHoverEvent* event) {
 
 void MessageFooterItem::hoverLeaveEvent(QHoverEvent* event) {
     setTimeHovered(false);
+    unsetCursor();
     event->ignore();
+}
+
+void MessageFooterItem::mousePressEvent(QMouseEvent* event) {
+    m_resendPressed = event->button() == Qt::LeftButton && overResend(event->position());
+    event->setAccepted(m_resendPressed);
+}
+
+void MessageFooterItem::mouseReleaseEvent(QMouseEvent* event) {
+    const bool hit = m_resendPressed && overResend(event->position());
+    m_resendPressed = false;
+    if (hit) emit resendClicked();
+}
+
+void MessageFooterItem::mouseUngrabEvent() {
+    m_resendPressed = false;
 }
 
 void MessageFooterItem::itemChange(ItemChange change, const ItemChangeData& value) {
     DrawnItem::itemChange(change, value);
-    if (change == ItemVisibleHasChanged && !value.boolValue) setTimeHovered(false);
+    if (change == ItemVisibleHasChanged && !value.boolValue) {
+        setTimeHovered(false);
+        m_resendPressed = false;
+        unsetCursor();
+    }
 }
 
 QSGNode* MessageFooterItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {

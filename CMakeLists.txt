@@ -108,16 +108,22 @@ set(ZALOS_COMMON_SOURCES
     src/core/media/media_utils.cpp
     src/core/call/camera_sender.h
     src/core/call/camera_sender.cpp
+    src/core/call/screen_grabber.h
+    src/core/call/screen_grabber.cpp
     src/core/call/h264_codec.h
     src/core/call/h264_codec.cpp
     src/core/call/peer_video.h
     src/core/call/peer_video.cpp
     src/core/call/portal_screen_cast.h
     src/core/call/portal_screen_cast.cpp
+    src/core/call/pipewire_video_stream.h
+    src/core/call/pipewire_video_stream.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
     src/core/base/memory_tuning.h
     src/core/base/memory_tuning.cpp
+    src/core/base/zstd_util.h
+    src/core/base/zstd_util.cpp
     src/core/base/image_failures.h
     src/core/base/image_failures.cpp
     src/core/base/notice_localizer.h
@@ -203,6 +209,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/conversation_shared_model.h
     src/core/models/conversation_shared_model.cpp
     src/core/models/emoji_catalog.h
+    src/core/models/emoji_catalog_data.h
     src/core/models/emoji_catalog.cpp
     src/core/models/mention_tracker.h
     src/core/models/mention_tracker.cpp
@@ -227,6 +234,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/models/message_model.cpp
     src/core/models/message_model_format.cpp
     src/core/models/message_model_runs.cpp
+    src/core/models/message_model_merge.cpp
+    src/core/models/message_model_store.cpp
     src/core/models/message_model_internal.h
     src/core/models/contact_model.h
     src/core/models/contact_model.cpp
@@ -259,6 +268,10 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
     src/core/platform/system_tray.cpp
+    src/core/platform/system_tray_dbus.h
+    src/core/platform/system_tray_dbus.cpp
+    src/core/platform/system_tray_icon.h
+    src/core/platform/system_tray_icon.cpp
     src/core/platform/sound_engine.h
     src/core/platform/sound_engine.cpp
     src/core/platform/render_profile.cpp
@@ -270,6 +283,8 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/desktop_entry.h
     src/core/platform/avatar_image_provider.h
     src/core/platform/avatar_image_provider.cpp
+    src/core/platform/avatar_image_ops.h
+    src/core/platform/avatar_image_ops.cpp
     src/core/platform/notification_icon.h
     src/core/platform/notification_icon.cpp
     src/core/offline/pc_backup.h
@@ -370,6 +385,8 @@ target_link_libraries(zalos_core_common PUBLIC
 set(ZALOS_APP_SOURCES
     src/core/call/call_bridge.h
     src/core/call/call_bridge.cpp
+    src/core/call/call_engine_process.h
+    src/core/call/call_engine_process.cpp
     src/core/call/call_capture.h
     src/core/call/call_capture.cpp
     src/core/call/call_devices.h
@@ -490,6 +507,10 @@ set(ZALOS_APP_SOURCES
     src/core/network/protocol_health_check.h
     src/core/network/protocol_health_check.cpp
     src/core/network/zalo_account_state.h
+    src/core/network/bank_card_json.h
+    src/core/network/message_parse_helpers.h
+    src/core/network/profile_json.h
+    src/core/network/reaction_catalog.h
     src/core/network/zalo_client.h
     src/core/network/zalo_client.cpp
     src/core/network/zalo_client_messages.cpp
@@ -533,6 +554,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/theme_manager.cpp
     src/core/platform/theme_manager_p.h
     src/core/platform/theme_palette.cpp
+    src/core/platform/theme_color_math.h
+    src/core/platform/theme_color_math.cpp
     src/core/platform/theme_fonts.cpp
     src/core/platform/theme_system.cpp
     src/core/platform/text_utils.cpp
@@ -708,6 +731,8 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsTransferStatus.qml
         src/qml/settings/ConversationStorageDialog.qml
         src/qml/settings/SettingsAboutTab.qml
+        src/qml/settings/SettingsColorPickerPopup.qml
+        src/qml/settings/SettingsScaleCard.qml
         src/qml/settings/SettingsGeneralTab.qml
         src/qml/settings/SettingsAppearanceTab.qml
         src/qml/settings/SettingsNavigationTab.qml
@@ -748,6 +773,9 @@ qt_add_qml_module(zalos_app
         src/qml/modals/ScreenshotPreviewModal.qml
         src/qml/chat/ConversationInfoPanel.qml
         src/qml/chat/ConversationInfoPopups.qml
+        src/qml/chat/ConversationLeaveConfirmDialog.qml
+        src/qml/chat/ConversationReminderDetailDialog.qml
+        src/qml/chat/ConversationReminderEditorDialog.qml
         src/qml/chat/ConversationInfoDetailView.qml
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/sidebar/ContactsView.qml
@@ -757,6 +785,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZQrCode.qml
         src/qml/call/CallOverlay.qml
         src/qml/call/CallControlBar.qml
+        src/qml/call/CallMiniStage.qml
         src/qml/call/CallDeviceMenu.qml
         src/qml/call/CallGroupGrid.qml
         src/qml/call/CallParticipantStrip.qml
@@ -841,6 +870,7 @@ qt_add_qml_module(zalos_app
         src/qml/sidebar/LayerTab.qml
         src/qml/modals/KikiView.qml
         src/qml/modals/BankAccountsModal.qml
+        src/qml/modals/BankAccountForm.qml
         src/qml/modals/BusinessToolsModal.qml
         src/qml/modals/BusinessToolsProfileTab.qml
         src/qml/modals/BusinessToolsCatalogTab.qml
@@ -902,7 +932,7 @@ target_link_libraries(zalos_app PUBLIC
     zalos_core_common
 )
 
-qt_add_executable(zalos src/main.cpp)
+qt_add_executable(zalos src/main.cpp src/app/app_bootstrap.h src/app/app_bootstrap.cpp)
 set_target_properties(zalos PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(zalos PRIVATE $<$<CONFIG:Release>:-Os>)

@@ -15,6 +15,7 @@ namespace {
 constexpr auto kService = "org.freedesktop.Notifications";
 constexpr auto kPath = "/org/freedesktop/Notifications";
 constexpr auto kInterface = "org.freedesktop.Notifications";
+constexpr qsizetype kMaxTrackedHints = 256;
 
 }
 
@@ -45,8 +46,10 @@ QStringList DesktopNotifications::actionList(const Request& request) const {
 }
 
 void DesktopNotifications::show(const QString& key, const Request& request) {
+    if (!m_shownCounts.contains(key) && m_shownCounts.size() >= kMaxTrackedHints) m_shownCounts.clear();
     ++m_shownCounts[key];
     const QString imageHint = request.imagePath.isEmpty() ? QString() : QUrl::fromLocalFile(request.imagePath).toString();
+    if (!m_imageHints.contains(key) && m_imageHints.size() >= kMaxTrackedHints) m_imageHints.clear();
     m_imageHints.insert(key, imageHint);
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
@@ -88,6 +91,8 @@ void DesktopNotifications::close(const QString& key) {
 void DesktopNotifications::closeAll() {
     const QStringList keys = m_ids.keys();
     for (const QString& key : keys) close(key);
+    m_shownCounts.clear();
+    m_imageHints.clear();
 }
 
 void DesktopNotifications::remember(const QString& key, uint id) {
@@ -99,7 +104,11 @@ void DesktopNotifications::remember(const QString& key, uint id) {
 
 void DesktopNotifications::forget(uint id) {
     const QString key = m_keys.take(id);
-    if (!key.isEmpty() && m_ids.value(key) == id) m_ids.remove(key);
+    if (!key.isEmpty() && m_ids.value(key) == id) {
+        m_ids.remove(key);
+        m_shownCounts.remove(key);
+        m_imageHints.remove(key);
+    }
     m_tokens.remove(id);
 }
 

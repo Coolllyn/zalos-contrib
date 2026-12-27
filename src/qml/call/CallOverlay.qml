@@ -35,6 +35,7 @@ CallStageItem {
             root.selectedScreenId = root.firstScreenSourceId();
         }
     }
+    readonly property CallGroupGrid groupVideoGridItem: groupVideoGridLoader.item as CallGroupGrid
     readonly property bool groupVideoShown: !!(ZaloClient.calls.isGroup && root.phase !== "ended"
                                                && ((ZaloClient.calls.groupMembers.length > 0)
                                                    || (ZaloClient.calls.groupVideoSources.length > 0)))
@@ -44,7 +45,9 @@ CallStageItem {
     readonly property bool lightStage: !ThemeManager.isDarkMode && !root.peerVideoShown && !root.minimized
     readonly property bool hasLocalVideo: !!(ZaloClient.calls.capture.cameraOn || ZaloClient.calls.capture.screenShareOn)
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
-    readonly property bool miniHasVideo: root.groupVideoShown ? (groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0) : root.hasAnyVideo
+    readonly property bool miniHasVideo: root.groupVideoShown
+        ? (root.groupVideoGridItem !== null && root.groupVideoGridItem.featuredHasVideo && root.groupVideoGridItem.featuredSid !== 0)
+        : root.hasAnyVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
                                           && !root.groupVideoShown
     readonly property bool splitStacked: root.height > root.width
@@ -98,21 +101,6 @@ CallStageItem {
         onTriggered: {
             ZaloClient.calls.hangup();
         }
-    }
-
-    component MiniButton: ZIconButton {
-        id: mb
-        property bool on: false
-        width: Theme.dp(32)
-        height: Theme.dp(32)
-        opacity: mb.enabled ? 1.0 : 0.4
-        color: "#24FFFFFF"
-        hoverColor: "#42FFFFFF"
-        iconSize: 16
-        iconColor: mb.on ? "#E5383B" : "#FFFFFF"
-        pressedScale: 1.0
-        activeFocusOnTab: false
-        tooltipDelay: 400
     }
 
     component CallStatusPill: Rectangle {
@@ -297,15 +285,19 @@ CallStageItem {
                 }
             }
 
-            CallGroupGrid {
-                id: groupVideoGrid
+            Loader {
+                id: groupVideoGridLoader
                 anchors.fill: stage
-                minimized: root.minimized
-                phase: root.phase
+                active: root.groupVideoShown
+                sourceComponent: CallGroupGrid {
+                    minimized: root.minimized
+                    phase: root.phase
+                }
             }
 
             Rectangle {
-                visible: !root.minimized && groupVideoGrid.presenterSid !== 0 && groupVideoGrid.viewMode === "auto"
+                visible: !root.minimized && root.groupVideoGridItem !== null
+                         && root.groupVideoGridItem.presenterSid !== 0 && root.groupVideoGridItem.viewMode === "auto"
                 anchors.top: stage.top
                 anchors.horizontalCenter: stage.horizontalCenter
                 anchors.topMargin: Theme.dp(10)
@@ -320,79 +312,6 @@ CallStageItem {
                     text: I18n.t("Đang chia sẻ màn hình", "Screen is being shared")
                     font.pixelSize: Theme.fontSmall
                     color: "#FFFFFF"
-                }
-            }
-
-            Item {
-                id: miniFeatured
-                objectName: "callMiniFeatured"
-                anchors.fill: parent
-                visible: root.minimized && root.groupVideoShown && groupVideoGrid.featuredHasVideo && groupVideoGrid.featuredSid !== 0
-                readonly property int sid: groupVideoGrid.featuredSid
-                readonly property ZVideoView featuredView: miniFeaturedVideo.item as ZVideoView
-                property int boundSid: 0
-
-                function unbindSink(): void {
-                    if (boundSid === -1) ZaloClient.calls.capture.setLocalVideoSink(null);
-                    else if (boundSid !== 0) ZaloClient.calls.setMemberVideoSink(boundSid, null);
-                    boundSid = 0;
-                }
-
-                function bindSink(): void {
-                    if (boundSid !== sid) unbindSink();
-                    if (sid === 0 || !featuredView) return;
-                    boundSid = sid;
-                    if (sid === -1) ZaloClient.calls.capture.setLocalVideoSink(featuredView.videoSink);
-                    else ZaloClient.calls.setMemberVideoSink(sid, featuredView.videoSink);
-                }
-
-                function reportTileWidth(): void {
-                    if (!miniFeatured.visible || miniFeatured.sid <= 0) return;
-                    ZaloClient.calls.reportTileWidth(miniFeatured.sid, Math.round(miniFeatured.width * Screen.devicePixelRatio));
-                }
-
-                onSidChanged: {
-                    miniFeatured.bindSink();
-                    miniTileWidthTimer.restart();
-                }
-                onVisibleChanged: {
-                    if (miniFeatured.visible) bindMiniSinkTimer.restart();
-                    miniTileWidthTimer.restart();
-                }
-                onWidthChanged: miniTileWidthTimer.restart()
-
-                Timer {
-                    id: miniTileWidthTimer
-                    interval: 300
-                    onTriggered: miniFeatured.reportTileWidth()
-                }
-
-                Timer {
-                    id: bindMiniSinkTimer
-                    interval: 0
-                    onTriggered: miniFeatured.bindSink()
-                }
-                Loader {
-                    id: miniFeaturedVideo
-                    anchors.fill: parent
-                    active: miniFeatured.visible
-                    source: "../common/ZVideoView.qml"
-                    transform: Scale { origin.x: miniFeaturedVideo.width / 2; xScale: (miniFeatured.sid === -1 && !ZaloClient.calls.capture.screenShareOn) ? -1 : 1 }
-                    onLoaded: bindMiniSinkTimer.restart()
-                    onActiveChanged: if (!active) miniFeatured.unbindSink()
-                }
-                Connections {
-                    target: miniFeaturedVideo.item
-                    function onVideoSinkChanged(): void { miniFeatured.bindSink(); }
-                }
-                Connections {
-                    target: ZaloClient.calls
-                    function onStateChanged(): void { bindMiniSinkTimer.restart(); }
-                    function onGroupVideoChanged(): void { bindMiniSinkTimer.restart(); }
-                }
-                Connections {
-                    target: root
-                    function onMinimizedChanged(): void { bindMiniSinkTimer.restart(); }
                 }
             }
 
@@ -446,40 +365,7 @@ CallStageItem {
                 }
             }
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                spacing: 10
-                visible: root.minimized && !root.miniHasVideo
-                ZAvatar {
-                    size: 36
-                    isGroup: !!(ZaloClient.calls.isGroup)
-                    avatarUrl: ZaloClient.calls.peerAvatar
-                    name: ZaloClient.calls.peerName
-                    memberAvatars: ZaloClient.calls.peerMemberAvatars
-                    memberCount: ZaloClient.calls.peerMemberCount
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    ZText {
-                        Layout.fillWidth: true
-                        text: ZaloClient.calls.peerName
-                        elide: Text.ElideRight
-                        color: "#FFFFFF"
-                        font.weight: Font.DemiBold
-                    }
-                    ZText {
-                        Layout.fillWidth: true
-                        text: root.phase === "connected" ? root.durationText() : callTexts.phaseText
-                        elide: Text.ElideRight
-                        color: root.phase === "connected" ? "#42D58C" : "#CFD3D8"
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.Medium
-                    }
-                }
-            }
+
 
             ColumnLayout {
                 id: peerInfoColumn
@@ -711,7 +597,7 @@ CallStageItem {
                 visible: root.groupVideoShown
                 iconName: "sidebar_panel"
                 text: I18n.t("Bố cục", "Layout")
-                onClicked: groupVideoGrid.openLayoutMenu(callGroupLayoutBtn)
+                onClicked: if (root.groupVideoGridItem) root.groupVideoGridItem.openLayoutMenu(callGroupLayoutBtn)
             }
 
             OverlayActionButton {
@@ -736,10 +622,10 @@ CallStageItem {
             OverlayActionButton {
                 objectName: "callGridViewBtn"
                 onLight: root.lightStage
-                visible: root.groupVideoShown && groupVideoGrid.spotlight
+                visible: root.groupVideoShown && root.groupVideoGridItem !== null && root.groupVideoGridItem.spotlight
                 iconName: "grid_view"
                 text: I18n.t("Dạng lưới", "Grid view")
-                onClicked: groupVideoGrid.showAll()
+                onClicked: if (root.groupVideoGridItem) root.groupVideoGridItem.showAll()
             }
         }
 
@@ -807,75 +693,36 @@ CallStageItem {
         onClicked: root.deviceMenuOpen = false
     }
 
-    CallDeviceMenu {
-        id: deviceMenuCard
+    Loader {
+        id: deviceMenuLoader
         z: 7
-        visible: !root.minimized && root.deviceMenuOpen && root.phase !== "ended" && root.phase !== "incoming"
+        active: !root.minimized && root.deviceMenuOpen && root.phase !== "ended" && root.phase !== "incoming"
+        visible: active
         anchors.horizontalCenter: callCard.horizontalCenter
         anchors.bottom: bar.top
         anchors.bottomMargin: 8
         width: Math.min(340, callCard.width - 32)
-        height: Math.min(440, Math.max(120, root.height - bar.height - 28), deviceMenuCard.implicitHeight)
+        height: Math.min(440, Math.max(120, root.height - bar.height - 28), deviceMenuLoader.implicitHeight)
+        sourceComponent: CallDeviceMenu {}
     }
 
-    Rectangle {
-        id: miniBar
+    Loader {
+        id: miniStageLoader
         z: 5
-        visible: root.minimized
-        anchors.left: callCard.left
-        anchors.right: callCard.right
-        anchors.bottom: callCard.bottom
-        height: Theme.dp(44)
-        color: "transparent"
-
-        Row {
-            anchors.centerIn: parent
-            spacing: Theme.dp(10)
-            baselineOffset: 0
-
-            MiniButton {
-                visible: root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing"
-                iconName: ZaloClient.calls.muted ? "mic_off" : "mic"
-                on: !!(ZaloClient.calls.muted)
-                tooltip: ZaloClient.calls.muted ? I18n.t("Bật micro", "Unmute") : I18n.t("Tắt micro", "Mute")
-                onClicked: ZaloClient.calls.setMuted(!ZaloClient.calls.muted)
-            }
-            MiniButton {
-                visible: (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                iconName: "record"
-                on: !!(ZaloClient.calls.recording)
-                tooltip: ZaloClient.calls.recording ? I18n.t("Dừng ghi âm", "Stop recording") : I18n.t("Ghi âm cuộc gọi", "Record call")
-                onClicked: ZaloClient.calls.setRecording(!ZaloClient.calls.recording)
-            }
-            MiniButton {
-                visible: !!(ZaloClient.calls.isVideo) && (root.phase === "connected" || root.phase === "connecting" || root.phase === "outgoing")
-                enabled: !!(ZaloClient.calls.capture.cameraAvailable || ZaloClient.calls.capture.cameraOn)
-                iconName: ZaloClient.calls.capture.cameraOn ? "camera" : "camera_off"
-                on: !(ZaloClient.calls.capture.cameraOn)
-                tooltip: ZaloClient.calls.capture.cameraOn ? I18n.t("Tắt camera", "Turn off camera") : I18n.t("Bật camera", "Turn on camera")
-                onClicked: ZaloClient.calls.capture.setCamera(!ZaloClient.calls.capture.cameraOn)
-            }
-            MiniButton {
-                visible: !!(ZaloClient.calls.isVideo && ZaloClient.calls.videoSupported) && root.phase === "connected"
-                enabled: !!(ZaloClient.calls.capture.screenShareAvailable || ZaloClient.calls.capture.screenShareOn || ZaloClient.calls.capture.screenSharePending)
-                iconName: (root.screenShareOn || root.screenSharePending) ? "stop_screen_share" : "screen_share"
-                on: root.screenShareOn || root.screenSharePending
-                tooltip: (root.screenShareOn || root.screenSharePending) ? I18n.t("Dừng chia sẻ màn hình", "Stop sharing screen") : I18n.t("Chia sẻ màn hình", "Share screen")
-                onClicked: ZaloClient.calls.capture.requestScreenShare()
-            }
-            MiniButton {
-                objectName: "callExpandBtn"
-                iconName: "open_in_full"
-                tooltip: I18n.t("Phóng to", "Expand")
-                onClicked: root.minimized = false
-            }
-            MiniButton {
-                iconName: root.phase === "ended" ? "close" : "call_end"
-                color: "#E5383B"
-                hoverColor: "#F25558"
-                tooltip: root.phase === "ended" ? I18n.t("Đóng", "Close") : I18n.t("Kết thúc", "End call")
-                onClicked: ZaloClient.calls.hangup()
-            }
+        active: root.minimized
+        visible: active
+        anchors.fill: callCard
+        sourceComponent: CallMiniStage {
+            groupVideoShown: root.groupVideoShown
+            miniHasVideo: root.miniHasVideo
+            featuredSid: root.groupVideoGridItem ? root.groupVideoGridItem.featuredSid : 0
+            featuredHasVideo: root.groupVideoGridItem ? root.groupVideoGridItem.featuredHasVideo : false
+            phase: root.phase
+            durationText: root.durationText()
+            phaseText: callTexts.phaseText
+            screenShareOn: root.screenShareOn
+            screenSharePending: root.screenSharePending
+            onExpandRequested: root.minimized = false
         }
     }
     }
@@ -924,15 +771,18 @@ CallStageItem {
         }
     }
 
-    CallScreenPicker {
-        id: screenPickerCard
+    Loader {
+        id: screenPickerLoader
         z: 9
-        visible: root.screenPickerOpen && root.phase === "connected"
+        active: root.screenPickerOpen && root.phase === "connected"
+        visible: active
         anchors.centerIn: root
         width: Math.min(640, root.width - 32)
-        height: Math.min(root.height - 40, Math.max(240, screenPickerCard.implicitHeight))
-        open: root.screenPickerOpen
-        selectedScreenId: root.selectedScreenId
-        onScreenSelected: function(sourceId: string): void { root.selectedScreenId = sourceId; }
+        height: Math.min(root.height - 40, Math.max(240, screenPickerLoader.implicitHeight))
+        sourceComponent: CallScreenPicker {
+            open: root.screenPickerOpen
+            selectedScreenId: root.selectedScreenId
+            onScreenSelected: function(sourceId: string): void { root.selectedScreenId = sourceId; }
+        }
     }
 }

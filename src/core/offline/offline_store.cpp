@@ -37,9 +37,9 @@ ZaloOfflineStore::ZaloOfflineStore(WorkerTag, const QString& dbPath, bool ftsAva
     m_db = Db::Database::open(dbPath, Db::OpenMode::ReadWrite);
     if (!m_db.isOpen()) return;
     m_dbPath = dbPath;
+    m_db.applyOptions({.cacheSizeKiB = 1024, .mmapSize = 0, .tempStoreMemory = true, .busyTimeoutMs = kWorkerBusyMs});
     Db::Query q(m_db);
     q.exec(QStringLiteral("PRAGMA synchronous=NORMAL;"));
-    q.exec(QStringLiteral("PRAGMA temp_store=MEMORY;"));
     m_db.pollWhenBusy(kWorkerBusyMs);
 }
 
@@ -293,8 +293,6 @@ void ZaloOfflineStore::maintenance() {
 void ZaloOfflineStore::shrinkMemory() {
     if (!m_db.isOpen()) return;
     m_db.releaseMemory();
-    Db::Query q(m_db);
-    q.exec(QStringLiteral("PRAGMA shrink_memory;"));
 }
 
 QString ZaloOfflineStore::pragmaForTesting(const QString& name) const {

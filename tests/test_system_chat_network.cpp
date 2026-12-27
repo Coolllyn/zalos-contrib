@@ -524,6 +524,51 @@ private slots:
         QVERIFY(client.messageModel()->data(i, MessageModel::ExtraRole).toMap().value("durationMs").toInt()
                 >= Zalos::Core::Media::VoiceRecorder::kMaxDurationMs);
     }
+
+    void testStickerApplyCategoryEmitsOnUrl() {
+        Zalos::Core::Network::StickerStore store({});
+        store.applyCatalogForTesting(QJsonArray{QJsonObject{{"id", 42}, {"name", "Fixture Pack"}}});
+        QSignalSpy spy(&store, &Zalos::Core::Network::StickerStore::categoriesChanged);
+        store.applyCategoryForTesting(42, QJsonArray{QJsonObject{{"id", 1001}, {"cateId", 42}, {"stickerUrl", ""}}});
+        QCOMPARE(spy.count(), 0);
+        store.applyCategoryForTesting(
+            42, QJsonArray{QJsonObject{{"id", 1001}, {"cateId", 42}, {"stickerUrl", "https://example.invalid/s.png"}}});
+        QCOMPARE(spy.count(), 1);
+    }
+
+    void testTrimMessageCachesKeepsResidentThreadRawMessages() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        const QString residentConv = QStringLiteral("u-resident");
+        const QString residentMsg = QStringLiteral("m-resident-1");
+        Zalos::Core::Models::MessageItem item;
+        item.id = residentMsg;
+        item.senderId = residentConv;
+        item.text = QStringLiteral("hello");
+        item.ts = 1765500000000;
+        client.messageModel()->mergeMessages(residentConv, {item});
+        client.insertRawMessageForTesting(residentConv, residentMsg, QJsonObject{{"msgId", residentMsg}});
+
+        client.selectConversation(QStringLiteral("u-other"), QStringLiteral("Fixture Other"), QString());
+        for (int i = 0; i < 4050; ++i) {
+            const QString id = QStringLiteral("m-evict-%1").arg(i);
+            client.insertRawMessageForTesting(QStringLiteral("u-evict"), id, QJsonObject{{"msgId", id}});
+        }
+        client.trimMessageCachesForTesting();
+        QVERIFY(client.hasRawMessageForTesting(residentMsg));
+        QVERIFY(client.rawMessageCountForTesting() <= 3001);
+    }
+
+    void testPresencePushEmitsStatusOnlyForCurrentConversation() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.selectConversation(QStringLiteral("u-current"), QStringLiteral("Fixture Current"), QString());
+        QSignalSpy statusSpy(&client, &ZaloClient::conversationStatusChanged);
+        client.handlePresencePushForTesting(QStringLiteral("u-other"), 0, 1);
+        QCOMPARE(statusSpy.count(), 0);
+        client.handlePresencePushForTesting(QStringLiteral("u-current"), 0, 1);
+        QCOMPARE(statusSpy.count(), 1);
+    }
 };
 
 int runChatNetworkTests(int argc, char** argv) { return runSuite<TestSystemChatNetwork>(argc, argv); }

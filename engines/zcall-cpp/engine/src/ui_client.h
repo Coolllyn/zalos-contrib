@@ -54,6 +54,7 @@ private:
 
     QTcpSocket* m_sock{nullptr};
     QByteArray m_buf;
+    qsizetype m_bufPos{0};
     qint64 m_pendingBinBytes{0};
     qint64 m_uiDiscardBytes{0};
     QJsonObject m_pendingBinHead;

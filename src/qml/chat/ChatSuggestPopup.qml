@@ -11,6 +11,7 @@ ZPopup {
     required property int index
     required property bool composerFocused
     required property real composerY
+    required property real hostWidth
     required property real areaHeight
     signal chosen(int index)
 
@@ -18,8 +19,8 @@ ZPopup {
     margins: Theme.dp(8)
     visible: suggestPopup.count > 0 && suggestPopup.mode !== "gif" && suggestPopup.composerFocused
     x: Theme.dp(12)
-    y: Math.max(-suggestPopup.composerY + Theme.dp(8), -height - Theme.dp(8))
-    width: Math.min(Theme.dp(360), parent.width - Theme.dp(24))
+    y: Math.max(-suggestPopup.composerY + Theme.dp(8), -suggestPopup.height - Theme.dp(8))
+    width: Math.min(Theme.dp(360), suggestPopup.hostWidth - Theme.dp(24))
     height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), suggestPopup.areaHeight - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
     padding: Theme.dp(4)
     focus: false

@@ -572,8 +572,12 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
     public:
         V2BatchStream(const QString& path, const V2::SessionRecord& session, const QString& ownGlobalId,
                       bool conversationPhase)
-            : m_path(path), m_session(session), m_ownGlobalId(ownGlobalId), m_conversationPhase(conversationPhase) {}
-        ~V2BatchStream() { QFile::remove(m_path); }
+            : m_path(path), m_file(path), m_session(session), m_ownGlobalId(ownGlobalId),
+              m_conversationPhase(conversationPhase) {}
+        ~V2BatchStream() {
+            if (m_file.isOpen()) m_file.close();
+            QFile::remove(m_path);
+        }
         V2BatchStream(const V2BatchStream&) = delete;
         V2BatchStream& operator=(const V2BatchStream&) = delete;
 
@@ -586,17 +590,22 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
             return false;
         }
 
+        bool ensureOpen() {
+            if (!QFile::exists(m_path)) return false;
+            if (m_file.isOpen()) return true;
+            return m_file.open(QIODevice::ReadOnly);
+        }
+
         bool indexFrames() {
-            QFile file(m_path);
-            if (!file.open(QIODevice::ReadOnly) || file.size() <= 0) return reject(V2MessageParseResult::ReadFailed);
-            const qint64 size = file.size();
+            if (!ensureOpen() || m_file.size() <= 0) return reject(V2MessageParseResult::ReadFailed);
+            const qint64 size = m_file.size();
             qint64 pos = 0;
             while (pos < size) {
                 if (size - pos < 4 || m_frames.size() >= kMaxV2FramesPerBatch) {
                     return reject(V2MessageParseResult::InvalidFraming);
                 }
                 uchar prefix[4];
-                if (!file.seek(pos) || file.read(reinterpret_cast<char*>(prefix), 4) != 4) {
+                if (!m_file.seek(pos) || m_file.read(reinterpret_cast<char*>(prefix), 4) != 4) {
                     return reject(V2MessageParseResult::ReadFailed);
                 }
                 const qint64 length = qFromLittleEndian<quint32>(prefix);
@@ -617,6 +626,69 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
             m_partitionOrdinal = -1;
             m_partitionsSeen = 0;
             m_chunkFirstPartition = 0;
+        }
+
+        bool scanAll(QSet<QString>* ids, QVector<V2::ParsedSyncV2Conversation>* meta, qsizetype* rowsOut,
+                     int* partitionsOut) {
+            auto want = [ids, this](const QString& rawId) {
+                const QString id = stripV2PartitionPrefix(rawId);
+                if (id.isEmpty() || id == QLatin1String("0") || id == QLatin1String("-1") || id == m_ownGlobalId) {
+                    return;
+                }
+                ids->insert(id);
+            };
+            qsizetype rows = 0;
+            int partitions = 0;
+            while (m_error == V2MessageParseResult::None) {
+                if (!loadFrame(meta)) break;
+                for (const V2::SyncV2PartitionView& part : std::as_const(m_partitions)) {
+                    const QString plainId = stripV2PartitionPrefix(part.id);
+                    if (plainId.isEmpty()) continue;
+                    qsizetype partRows = 0;
+                    for (const QByteArrayView msgBytes : part.messages) {
+                        const bool ok = V2::visitProto(msgBytes, [&want](const V2::ProtoField& f) {
+                            if (f.wireType != 2) return true;
+                            if (f.number == 1) {
+                                want(QString::fromUtf8(f.bytes.data(), f.bytes.size()));
+                            } else if (f.number == 8) {
+                                V2::visitProto(f.bytes, [&want](const V2::ProtoField& mf) {
+                                    if (mf.wireType != 2) return true;
+                                    if (mf.number == 2) {
+                                        V2::visitProto(mf.bytes, [&want](const V2::ProtoField& mn) {
+                                            if (mn.wireType == 2 && mn.number == 1) {
+                                                want(QString::fromUtf8(mn.bytes.data(), mn.bytes.size()));
+                                            }
+                                            return true;
+                                        });
+                                    } else if (mf.number == 4) {
+                                        V2::visitProto(mf.bytes, [&want](const V2::ProtoField& qf) {
+                                            if (qf.wireType == 2 && qf.number == 2) {
+                                                want(QString::fromUtf8(qf.bytes.data(), qf.bytes.size()));
+                                            }
+                                            return true;
+                                        });
+                                    }
+                                    return true;
+                                });
+                            }
+                            return true;
+                        });
+                        if (!ok) continue;
+                        ++partRows;
+                        ++rows;
+                        if (rows > kMaxV2RowsPerBatch) {
+                            return reject(V2MessageParseResult::ParseFailed);
+                        }
+                    }
+                    if (partRows > 0) {
+                        ++partitions;
+                        want(plainId);
+                    }
+                }
+            }
+            if (rowsOut) *rowsOut = rows;
+            if (partitionsOut) *partitionsOut = partitions;
+            return m_error == V2MessageParseResult::None;
         }
 
         QVector<MobileHistorySync::BackupConversation> next(int maxRows,
@@ -661,16 +733,13 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
             m_message = 0;
             const auto [offset, length] = m_frames.at(m_frame++);
             QByteArray payload;
-            {
-                QFile file(m_path);
-                if (!file.open(QIODevice::ReadOnly) || !file.seek(offset)) {
-                    return reject(V2MessageParseResult::ReadFailed);
-                }
-                const QByteArray sealed = file.read(length);
-                if (sealed.size() != length) return reject(V2MessageParseResult::ReadFailed);
-                m_cryptoStatus = V2::openMessage(m_session, sealed, &payload);
-                if (m_cryptoStatus != V2::CryptoStatus::Ok) return reject(V2MessageParseResult::DecryptFailed);
+            if (!ensureOpen() || !m_file.seek(offset)) {
+                return reject(V2MessageParseResult::ReadFailed);
             }
+            const QByteArray sealed = m_file.read(length);
+            if (sealed.size() != length) return reject(V2MessageParseResult::ReadFailed);
+            m_cryptoStatus = V2::openMessage(m_session, sealed, &payload);
+            if (m_cryptoStatus != V2::CryptoStatus::Ok) return reject(V2MessageParseResult::DecryptFailed);
             if (!inflateV2Payload(payload, &m_proto)) return reject(V2MessageParseResult::ZstdFailed);
             if (m_conversationPhase) {
                 QVector<V2::ParsedSyncV2Conversation> convs;
@@ -684,6 +753,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         }
 
         const QString m_path;
+        QFile m_file;
         const V2::SessionRecord m_session;
         const QString m_ownGlobalId;
         const bool m_conversationPhase;
@@ -708,20 +778,10 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
     };
 
     V2BatchScan scanV2Batch(V2BatchStream& stream, const QString& ownGlobalId) {
+        Q_UNUSED(ownGlobalId);
         V2BatchScan scan;
         if (!stream.indexFrames()) return scan;
-        for (;;) {
-            const auto page = stream.next(kBackupPageRows, &scan.metaConversations);
-            if (page.isEmpty()) break;
-            for (const auto& conv : page) scan.rows += conv.rows.size();
-            if (scan.rows > kMaxV2RowsPerBatch) {
-                stream.reject(V2MessageParseResult::ParseFailed);
-                break;
-            }
-            const QStringList ids = MobileHistorySync::v2IdsToResolve(page, {}, {}, ownGlobalId);
-            for (const QString& id : ids) scan.ids.insert(id);
-        }
-        scan.partitions = stream.partitionsSeen();
+        stream.scanAll(&scan.ids, &scan.metaConversations, &scan.rows, &scan.partitions);
         stream.rewind();
         return scan;
     }

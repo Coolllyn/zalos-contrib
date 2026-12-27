@@ -105,6 +105,7 @@ void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QS
 
 void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup) {
     const bool ownActor = actor == QLatin1String("0") || (!m_myUid.isEmpty() && actor == m_myUid);
+    bool changed = false;
     for (const QJsonValue& v : entries) {
         const QJsonObject e = v.toObject();
         const QString from = idOf(e.value("uidFrom"));
@@ -114,11 +115,10 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
         if (thread.isEmpty() || target.isEmpty()) continue;
         const int type = e.value("type").toInt();
         if ((type == 2 || type == 4) && !ownActor) continue;
+        changed = true;
         if (type == 2 || type == 4) {
             m_messageModel->removeMessagesUpTo(thread, target);
             deleteLocalHistoryAsync(thread, target, false, [](bool) {});
-            revalidateReplyTarget();
-            m_reactionBoard->refreshUnread();
             if (m_messageModel->threadSize(thread) == 0) {
                 if (thread == m_currentConvId) openWelcomeScreen();
                 m_conversationModel->removeConversation(thread);
@@ -130,9 +130,11 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
             m_rawMessages.remove(target);
             if (m_offlineStore) m_offlineStore->deleteMessage(target);
             if (m_mediaArchive) m_mediaArchive->removeForMessage(thread, target);
-            revalidateReplyTarget();
-            m_reactionBoard->refreshUnread();
         }
+    }
+    if (changed) {
+        revalidateReplyTarget();
+        m_reactionBoard->refreshUnread();
     }
 }
 
@@ -385,16 +387,20 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         if (const qint64 pollId = groupTopicPollId(obj); pollId > 0) m_polls->refresh(pollId, true);
     }
     if (m_pinBoard->handleControl(act, data)) return;
+    auto scheduleControlRefresh = [this](int flag) {
+        m_controlRefreshPending |= flag;
+        if (m_controlRefreshTimer && !m_controlRefreshTimer->isActive()) m_controlRefreshTimer->start();
+    };
     if (actType == "group") {
         handleGroupControl(act, obj);
     } else if (actType == "alias") {
-        loadAliases();
+        scheduleControlRefresh(RefreshAlias);
     } else if (actType == "profile") {
-        if (act == "update") loadAccountData();
-        else if (act == "online_status") refreshPresence();
+        if (act == "update") scheduleControlRefresh(RefreshAccount);
+        else if (act == "online_status") scheduleControlRefresh(RefreshPresence);
     } else if (actType == "mute") {
         if (replayed) {
-            requestMuteSnapshot();
+            scheduleControlRefresh(RefreshMute);
             return;
         }
         QString id = normalizeMuteId(idOf(obj.value("toId")));
@@ -420,6 +426,10 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         if (id == m_currentConvId) emit currentConversationFlagsChanged();
     } else if (actType == "pinned_convers") {
         const bool pin = obj.value("action").toInt() == 1;
+        if (m_offlineStore) m_offlineStore->beginBatch();
+        const auto pinBatch = qScopeGuard([this]() {
+            if (m_offlineStore) m_offlineStore->endBatch();
+        });
         for (const QJsonValue& v : obj.value("pinIds").toArray()) {
             QString raw = idOf(v);
             const bool isGroup = raw.startsWith('g');
@@ -435,13 +445,13 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
     } else if (actType == "mark_unread") {
         m_readState->applyRemoteMarks(act == "add", obj);
     } else if (actType == "archived_chat") {
-        loadArchivedChats();
+        scheduleControlRefresh(RefreshArchived);
     } else if (actType == "conv_settings") {
-        loadAutoDeleteSettings();
+        scheduleControlRefresh(RefreshAutoDelete);
     } else if (actType == "my_settings") {
-        loadServerSettings();
+        scheduleControlRefresh(RefreshServerSettings);
     } else if (actType == "quick_message") {
-        m_quickMessages->load();
+        scheduleControlRefresh(RefreshQuickMessages);
     }
 }
 

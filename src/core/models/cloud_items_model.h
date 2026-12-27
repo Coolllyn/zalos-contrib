@@ -82,20 +82,28 @@ signals:
     void menuChanged();
 
 private:
-    struct SourceKeys {
+    struct Item {
+        QString msgId;
+        QString itemType;
+        QString title;
+        QString url;
+        QString thumb;
+        QString timeStr;
+        QString dayKey;
         QString foldedTitle;
         QString foldedUrl;
         double ts{0.0};
         double fileSize{0.0};
+        int binBank{0};
+        bool isVideo{false};
     };
-    void setSource(QVector<QVariantMap> source);
+    void setSource(QVector<Item> source);
     void rebuildView();
     void notifySelectionChanged();
     const QVector<int>& titleRanks();
 
     Provider m_provider;
-    QVector<QVariantMap> m_source;
-    QVector<SourceKeys> m_keys;
+    QVector<Item> m_source;
     QVector<int> m_titleRank;
     QVector<int> m_view;
     QList<int> m_tabCounts{0, 0, 0, 0, 0, 0, 0, 0};

@@ -478,6 +478,10 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
     for (const auto& row : rows) m_messageThread.insert(row.id, convId);
     if (rows.isEmpty()) return;
     const bool isGroup = isGroupThread(convId);
+    if (m_offlineStore) m_offlineStore->beginBatch();
+    const auto backfillBatch = qScopeGuard([this]() {
+        if (m_offlineStore) m_offlineStore->endBatch();
+    });
     for (Models::MessageItem& row : rows) {
         const QJsonObject raw = raws.value(row.id);
         if (!raw.isEmpty() && !row.isRecalled) {
@@ -661,8 +665,22 @@ void ZaloClient::setWindowVisible(bool visible) {
         m_readState->scheduleSync(1000);
         refreshPresence();
         if (!m_presenceTimer->isActive()) m_presenceTimer->start();
+        if (m_profileRefreshTimer) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (m_lastProfileRefreshMs > 0 && now - m_lastProfileRefreshMs >= m_profileRefreshTimer->interval()) {
+                m_lastProfileRefreshMs = now;
+                loadAccountData(true);
+                loadAliases();
+                m_readState->scheduleSync();
+            }
+            if (!m_profileRefreshTimer->isActive()) m_profileRefreshTimer->start();
+        }
     } else {
         m_presenceTimer->stop();
+        if (m_profileRefreshTimer) {
+            if (m_lastProfileRefreshMs == 0) m_lastProfileRefreshMs = QDateTime::currentMSecsSinceEpoch();
+            m_profileRefreshTimer->stop();
+        }
     }
 }
 
@@ -678,11 +696,8 @@ void ZaloClient::setWindowViewing(bool viewing) {
 }
 
 void ZaloClient::rememberMessageId(const QString& msgId) {
-    constexpr int kMaxRecentIds = 5000;
     if (msgId.isEmpty() || m_recentIds.contains(msgId)) return;
     m_recentIds.insert(msgId);
-    m_recentIdOrder.append(msgId);
-    while (m_recentIdOrder.size() > kMaxRecentIds) m_recentIds.remove(m_recentIdOrder.takeFirst());
 }
 
 namespace {

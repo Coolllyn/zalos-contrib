@@ -130,19 +130,18 @@ private slots:
         QTRY_COMPARE(sent->property("sendRise").toDouble(), 0.0);
 
         QQuickItem* row = rowOf(QStringLiteral("99802"));
-        QVERIFY(shown(row, QStringLiteral("selectionOverlay")) == nullptr);
+        QVERIFY(!row->property("rowSelectionMode").toBool());
         row->setProperty("swipeOffset", 40.0);
         row->setProperty("swipeReturning", true);
         QTRY_COMPARE(row->property("swipeOffset").toDouble(), 0.0);
         const qreal plainHeight = row->height();
         row->setProperty("selectionMode", true);
         row->setProperty("selected", true);
-        QQuickItem* overlay = nullptr;
-        QTRY_VERIFY((overlay = shown(row, QStringLiteral("selectionOverlay"))) != nullptr);
-        QCOMPARE(overlay->size(), row->size());
+        QTRY_VERIFY(row->property("rowSelectionMode").toBool());
+        QTRY_VERIFY(row->property("rowSelected").toBool());
         QCOMPARE(row->height(), plainHeight);
         row->setProperty("selectionMode", false);
-        QTRY_VERIFY(shown(row, QStringLiteral("selectionOverlay")) == nullptr);
+        QTRY_VERIFY(!row->property("rowSelectionMode").toBool());
 
         client.messageModel()->setStatus(QStringLiteral("u-parts"), QStringLiteral("99809"), QStringLiteral("failed"));
         QQuickItem* resend = nullptr;

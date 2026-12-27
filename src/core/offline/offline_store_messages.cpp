@@ -379,7 +379,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindInt64(7, item.isE2EE ? 1 : 0);
     bindNullableText(q, 8, item.reaction);
     bindNullableText(q, 9, item.messageType);
-    bindNullableText(q, 10, out.mediaUrl);
+    bindNullableText(q, 10, recalled ? QString() : out.mediaUrl);
     q.bindInt64(11, item.ts);
     bindNullableText(q, 12, item.senderId);
     bindNullableText(q, 13, item.senderAvatar);
@@ -392,8 +392,8 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindInt64(20, isGroup ? 1 : 0);
     const QByteArray encoded = kept ? QByteArray() : encodeRaw(recalled ? recalledRaw(raw) : raw);
     bindNullableBlob(q, 21, encoded);
-    bindNullableText(q, 22, out.href);
-    q.bindInt64(23, out.fileSize);
+    bindNullableText(q, 22, recalled ? QString() : out.href);
+    q.bindInt64(23, recalled ? 0 : out.fileSize);
     q.bindInt64(24, expiryOf(raw, item.ts));
     QStringList seenUidsToSave;
     if (existed && !item.seenUids.isEmpty()) {
@@ -410,7 +410,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     if (existed) ++m_saveStats.updated;
     else ++m_saveStats.inserted;
     const qint64 rowid = existed ? -1 : q.lastInsertId().toLongLong();
-    if (recalled) scrubRecalled(item.id);
+    if (recalled && (kept || (existed && encoded.isEmpty()))) scrubRecalled(item.id);
     indexMessage(item.id, item, rowid);
     return true;
 }
@@ -493,12 +493,9 @@ struct MessageRowReader {
         item.fileSize = q.int64At(20);
         const QString seenColumn = q.textAt(22);
         if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
-        const bool needRaw = raws != nullptr
-            || (item.messageType == QLatin1String("image") && !item.href.isEmpty()
-                && !ZaloOfflineStore::isAnimatedImageHref(QString(), item.href));
-        const QJsonObject raw = needRaw ? ZaloOfflineStore::decodeRaw(q.value(18)) : QJsonObject();
-        if (item.messageType == QLatin1String("image")
-            && ZaloOfflineStore::isAnimatedImageHref(raw.value(QLatin1String("msgType")).toString(), item.href)) {
+        const QJsonObject raw = raws ? ZaloOfflineStore::decodeRaw(q.value(18)) : QJsonObject();
+        const QString msgType = raws ? raw.value(QLatin1String("msgType")).toString() : QString();
+        if (item.messageType == QLatin1String("image") && ZaloOfflineStore::isAnimatedImageHref(msgType, item.href)) {
             item.extra.insert(QStringLiteral("animatedUrl"), item.href);
         }
         if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
@@ -514,21 +511,18 @@ QVector<Models::MessageItem> StoreInternal::loadMessagesOn(const Db::Database& d
     if (!db.isOpen()) return list;
 
     Db::Query q(db);
-    const QString rawCol = raws ? QStringLiteral("raw")
-                                : QStringLiteral("CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END");
+    const QString rawCol = raws ? QStringLiteral("raw") : QStringLiteral("NULL");
     const QString columns = messageColumns(rawCol);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (beforeTs <= 0) {
-        q.prepare(QStringLiteral("SELECT * FROM (SELECT %1 FROM messages WHERE conv_id = ?1 "
-                                 "AND (expire_on = 0 OR expire_on > ?2) ORDER BY ts DESC, r DESC LIMIT ?3) "
-                                 "ORDER BY ts ASC, r ASC;").arg(columns));
+        q.prepare(QStringLiteral("SELECT %1 FROM messages WHERE conv_id = ?1 "
+                                 "AND (expire_on = 0 OR expire_on > ?2) ORDER BY ts DESC, r DESC LIMIT ?3;").arg(columns));
         bindNullableText(q, 1, convId);
         q.bindInt64(2, now);
         q.bindInt64(3, limit);
     } else {
-        q.prepare(QStringLiteral("SELECT * FROM (SELECT %1 FROM messages WHERE conv_id = ?1 "
-                                 "AND ts <= ?2 AND (expire_on = 0 OR expire_on > ?3) ORDER BY ts DESC, r DESC LIMIT ?4) "
-                                 "ORDER BY ts ASC, r ASC;").arg(columns));
+        q.prepare(QStringLiteral("SELECT %1 FROM messages WHERE conv_id = ?1 "
+                                 "AND ts <= ?2 AND (expire_on = 0 OR expire_on > ?3) ORDER BY ts DESC, r DESC LIMIT ?4;").arg(columns));
         bindNullableText(q, 1, convId);
         q.bindInt64(2, beforeTs);
         q.bindInt64(3, now);
@@ -538,6 +532,7 @@ QVector<Models::MessageItem> StoreInternal::loadMessagesOn(const Db::Database& d
         MessageRowReader reader;
         if (ok) *ok = true;
         while (q.next()) list.append(reader.read(q, raws));
+        std::reverse(list.begin(), list.end());
     }
     return list;
 }
@@ -550,7 +545,8 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
 ZaloOfflineStore::MessagePage ZaloOfflineStore::readPageAt(const QString& dbPath, const QString& convId, qint64 beforeTs,
                                                            int limit) {
     MessagePage page;
-    const Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
+    Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
+    if (db.isOpen()) db.applyOptions({});
     page.rows = loadMessagesOn(db, convId, &page.raws, limit, beforeTs, &page.ok);
     return page;
 }
@@ -559,7 +555,7 @@ QHash<QString, Models::MessageItem> ZaloOfflineStore::loadLatestMessages(const Q
     QHash<QString, Models::MessageItem> out;
     if (!m_db.isOpen() || convIds.isEmpty()) return out;
     Db::Query q(m_db);
-    const QString columns = messageColumns(QStringLiteral("CASE WHEN message_type = 'image' AND href <> '' THEN raw ELSE NULL END"));
+    const QString columns = messageColumns(QStringLiteral("NULL"));
     if (!q.prepare(QStringLiteral("SELECT %1 FROM messages WHERE conv_id = :conv_id "
                                   "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT 1;").arg(columns))) {
         return out;

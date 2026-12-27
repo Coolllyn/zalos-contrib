@@ -135,6 +135,11 @@ Item {
         id: hitMenuComponent
         ZPopupMenu {
             id: hitMenu
+            onClosed: {
+                const m = hitMenu;
+                if (menus.hitMenuItem === m) menus.hitMenuItem = null;
+                m.destroy();
+            }
             contentItem: ColumnLayout {
                 id: hitMenuCol
                 spacing: Theme.dp(2)
@@ -247,6 +252,11 @@ Item {
         ZPopupMenu {
             id: convMenu
             height: Math.min(convMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
+            onClosed: {
+                const m = convMenu;
+                if (menus.convMenuItem === m) menus.convMenuItem = null;
+                m.destroy();
+            }
 
             contentItem: Flickable {
                 id: convMenuFlick
@@ -347,6 +357,11 @@ Item {
                             "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: ZaloClient.removal.deleteConversationWithUndo(menus.menuConvId)
+            onClosed: {
+                const d = deleteConfirm;
+                if (menus.deleteConfirmItem === d) menus.deleteConfirmItem = null;
+                d.destroy();
+            }
         }
     }
 
@@ -356,6 +371,11 @@ Item {
             id: bulkMenu
             objectName: "bulkConversationMenu"
             height: Math.min(bulkMenuCol.implicitHeight + topPadding + bottomPadding, Math.max(Theme.dp(140), menus.height - Theme.dp(24)))
+            onClosed: {
+                const m = bulkMenu;
+                if (menus.bulkMenuItem === m) menus.bulkMenuItem = null;
+                m.destroy();
+            }
 
             contentItem: Flickable {
                 id: bulkMenuFlick
@@ -446,6 +466,11 @@ Item {
                             "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
             onAccepted: { ZaloClient.deleteConversationsWithUndo(menus.bulkIds); menus.bulkFinished(); }
+            onClosed: {
+                const d = bulkDeleteConfirm;
+                if (menus.bulkDeleteConfirmItem === d) menus.bulkDeleteConfirmItem = null;
+                d.destroy();
+            }
         }
     }
 }

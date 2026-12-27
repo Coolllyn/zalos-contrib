@@ -350,7 +350,7 @@ Rectangle {
                 width: folderFlick.contentWidth
                 spacing: 4
                 Repeater {
-                    model: ZaloClient.labelRows.rows
+                    model: root.foldersShown ? ZaloClient.labelRows.rows : null
                     LabelFolder {
                         id: labelFolderItem
                         required property LabelView modelData
@@ -416,6 +416,11 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.max(Theme.dp(12), Math.min(root.height - height - Theme.dp(12), root.labelMenuTop - Theme.dp(6)))
+            onClosed: {
+                const m = labelMenu;
+                if (root.labelMenuItem === m) root.labelMenuItem = null;
+                m.destroy();
+            }
 
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
@@ -508,6 +513,11 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Theme.dp(12)
+            onClosed: {
+                const m = accountMenu;
+                if (root.accountMenuItem === m) root.accountMenuItem = null;
+                m.destroy();
+            }
 
             ZMenuRow {
                 id: accountProfileRow
@@ -563,6 +573,11 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), snipButton.y))
+            onClosed: {
+                const m = snipMenu;
+                if (root.snipMenuItem === m) root.snipMenuItem = null;
+                m.destroy();
+            }
 
             ZMenuRow {
                 icon: "screenshot"
@@ -629,6 +644,11 @@ Rectangle {
             x: root.width + Theme.dp(6)
             sideOffset: root.width + Theme.dp(6)
             y: Math.min(root.height - height - Theme.dp(12), Math.max(Theme.dp(12), bizButton.y - height / 2))
+            onClosed: {
+                const m = bizMenu;
+                if (root.bizMenuItem === m) root.bizMenuItem = null;
+                m.destroy();
+            }
 
             ZMenuHeader {
                 text: I18n.t("Công cụ zBusiness", "zBusiness Tools")

@@ -173,8 +173,10 @@ protected:
     void activate() override;
     void measure() override;
     void stateChanged() override;
+    void frame() override;
     bool animating() const override { return m_tint.running(); }
     void paintBack(QSGNode* parent, qreal dpr) const override;
+    void patchBack(QSGNode* back) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
     void hoverMoveEvent(QHoverEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;

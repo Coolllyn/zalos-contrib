@@ -17,6 +17,8 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QLinearGradient>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
@@ -40,6 +42,57 @@ int normalizedCaptureDelay(int seconds) {
     return seconds == 3 || seconds == 5 ? seconds : 0;
 }
 
+struct PreviewSnapshot {
+    QMutex mutex;
+    QImage image;
+    quint64 revision{0};
+};
+
+PreviewSnapshot& previewSnapshot() {
+    static PreviewSnapshot snapshot;
+    return snapshot;
+}
+
+}
+
+ScreenshotPreviewProvider::ScreenshotPreviewProvider()
+    : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+QString ScreenshotPreviewProvider::publish(const QImage& image, quint64 revision) {
+    if (image.isNull()) {
+        clear();
+        return {};
+    }
+    PreviewSnapshot& snapshot = previewSnapshot();
+    QMutexLocker lock(&snapshot.mutex);
+    snapshot.image = image;
+    snapshot.revision = revision;
+    return QStringLiteral("image://screenshot/%1").arg(revision);
+}
+
+void ScreenshotPreviewProvider::clear() {
+    PreviewSnapshot& snapshot = previewSnapshot();
+    QMutexLocker lock(&snapshot.mutex);
+    snapshot.image = QImage();
+    snapshot.revision = 0;
+}
+
+QImage ScreenshotPreviewProvider::requestImage(const QString&, QSize* size, const QSize& requestedSize) {
+    QImage image;
+    {
+        PreviewSnapshot& snapshot = previewSnapshot();
+        QMutexLocker lock(&snapshot.mutex);
+        image = snapshot.image;
+    }
+    if (image.isNull()) {
+        if (size) *size = QSize();
+        return {};
+    }
+    if (requestedSize.isValid() && (image.width() > requestedSize.width() || image.height() > requestedSize.height())) {
+        image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    if (size) *size = image.size();
+    return image;
 }
 
 ScreenshotService::ScreenshotService(QObject* parent)
@@ -97,6 +150,17 @@ void ScreenshotService::registerWindow(QQuickWindow* window) {
 
 void ScreenshotService::registerChatItem(QQuickItem* item) {
     m_chatItem = item;
+}
+
+QString ScreenshotService::previewPath() const {
+    if (m_renderedImage.isNull()) return {};
+    if (!m_previewPath.isEmpty() && QFile::exists(m_previewPath)) return m_previewPath;
+    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_preview_%1").arg(m_previewSeq));
+    if (!path.isEmpty()) {
+        m_previewTempFiles.append(path);
+        m_previewPath = path;
+    }
+    return m_previewPath;
 }
 
 QString ScreenshotService::aspectRatioLabel() const {
@@ -587,6 +651,7 @@ void ScreenshotService::closePreview() {
     m_contentNormRect = QRectF(0.0, 0.0, 1.0, 1.0);
     m_edits.clear();
     m_annotations->reset();
+    ScreenshotPreviewProvider::clear();
     cleanupPreviewTempFiles();
     if (wasOpen) emit previewChanged();
 }
@@ -615,6 +680,8 @@ void ScreenshotService::renderPreview() {
         m_renderedImage = QImage();
         m_previewPath.clear();
         m_previewUrl.clear();
+        ScreenshotPreviewProvider::clear();
+        cleanupPreviewTempFiles();
         emit previewChanged();
         return;
     }
@@ -631,16 +698,9 @@ void ScreenshotService::renderPreview() {
         m_renderedImage = edited;
     }
     m_annotations->setPlacement(m_contentNormRect, contentInBase(), m_renderedImage.size());
-    const QString path = writeTempPng(m_renderedImage, QStringLiteral("zalos_shot_preview_%1").arg(++m_previewSeq));
     cleanupPreviewTempFiles();
-    if (!path.isEmpty()) {
-        m_previewTempFiles.append(path);
-        m_previewPath = path;
-        m_previewUrl = QUrl::fromLocalFile(path).toString();
-    } else {
-        m_previewPath.clear();
-        m_previewUrl.clear();
-    }
+    m_previewPath.clear();
+    m_previewUrl = ScreenshotPreviewProvider::publish(m_renderedImage, ++m_previewSeq);
     emit previewChanged();
 }
 

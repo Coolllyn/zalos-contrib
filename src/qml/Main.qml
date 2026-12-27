@@ -36,11 +36,9 @@ T.ApplicationWindow {
         }
         return false;
     }
+    signal cyclePaneRequested()
     function cyclePane(): void {
-        const chat = chatAreaLoader.item as ChatArea;
-        if (!chat) return;
-        if (mainWindow.paneHasFocus(chatAreaLoader)) sidebar.focusConversationList();
-        else chat.focusComposer();
+        mainWindow.cyclePaneRequested();
     }
     Connections {
         target: ZaloClient.ui
@@ -83,10 +81,36 @@ T.ApplicationWindow {
         }
     }
 
-    WindowResizeFrame {
+    Loader {
+        active: ZaloClient.settings.customWindowFrameActive
+        sourceComponent: WindowResizeFrame {
+            parent: T.Overlay.overlay
+            window: mainWindow
+            visible: true
+        }
+    }
+
+    ZTip {
+        id: globalTooltip
         parent: T.Overlay.overlay
-        window: mainWindow
-        visible: ZaloClient.settings.customWindowFrameActive
+        readonly property Item target: UiWindow.tooltipItem
+        readonly property real anchorX: globalTooltip.target !== null && T.Overlay.overlay !== null
+                                        ? PopupPlacement.mapX(globalTooltip.target, T.Overlay.overlay, 0, 0) : 0
+        readonly property real anchorY: globalTooltip.target !== null && T.Overlay.overlay !== null
+                                        ? PopupPlacement.mapY(globalTooltip.target, T.Overlay.overlay, 0, 0) : 0
+        readonly property real targetWidth: globalTooltip.target !== null ? globalTooltip.target.width : 0
+        readonly property real targetHeight: globalTooltip.target !== null ? globalTooltip.target.height : 0
+        x: Math.round(Math.max(Theme.dp(6), Math.min(mainWindow.width - width - Theme.dp(6),
+                                                     globalTooltip.anchorX + (globalTooltip.targetWidth - width) / 2)))
+        y: {
+            const above = globalTooltip.anchorY - height - Theme.dp(6);
+            if (above >= Theme.dp(6)) return Math.round(above);
+            return Math.round(Math.min(mainWindow.height - height - Theme.dp(6),
+                                       globalTooltip.anchorY + globalTooltip.targetHeight + Theme.dp(6)));
+        }
+        shown: globalTooltip.target !== null && UiWindow.tooltipText !== ""
+        openDelay: UiWindow.tooltipDelay
+        text: UiWindow.tooltipText
     }
 
     Binding {
@@ -363,84 +387,99 @@ T.ApplicationWindow {
         onLoaded: mainWindow.ensureLoginWindowHeight()
     }
 
-    RowLayout {
-        visible: ZaloClient.isLoggedIn || ZaloClient.isOfflineMode
+    Loader {
+        id: mainShellLoader
+        active: ZaloClient.isLoggedIn || ZaloClient.isOfflineMode
+        visible: active
         anchors.fill: parent
-        spacing: 0
-
-        NavigationRail {
-            id: navigationRail
-            objectName: "navigationRail"
-            portraitWindow: mainWindow.height > mainWindow.width
-            onShortcutsRequested: ZaloClient.ui.showShortcutsHelp = true
-            onLogoutRequested: mainWindow.openLogoutDialog()
-            visible: !mainWindow.isChatFocused
-            Layout.preferredWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
-            z: 10
-            Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
-            Layout.maximumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
-            Layout.fillHeight: true
-        }
-
-        RowLayout {
-            visible: ZaloClient.currentNavigationTab === "messages"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+        sourceComponent: RowLayout {
+            id: mainShell
             spacing: 0
 
-            Sidebar {
-                id: sidebar
-                visible: !mainWindow.isCompactMode || ZaloClient.currentConversationId === ""
-                onFocusChatRequested: if (chatAreaLoader.item) (chatAreaLoader.item as ChatArea).focusComposer()
-                Layout.preferredWidth: mainWindow.isCompactMode
-                                       ? -1
-                                       : Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
-                Layout.fillWidth: mainWindow.isCompactMode
-                Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(200) : Theme.dp(260)
-                Layout.maximumWidth: mainWindow.isCompactMode ? -1 : Theme.dp(390)
-                Layout.fillHeight: true
-            }
-
-            Loader {
-                active: !mainWindow.isCompactMode && ZaloClient.currentConversationId === ""
-                visible: active
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: Theme.dp(260)
-                source: active ? Qt.resolvedUrl("auth/WelcomeArea.qml") : ""
-            }
-
-            Loader {
-                id: chatAreaLoader
-                active: ZaloClient.currentConversationId !== ""
-                visible: active
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: Theme.dp(260)
-                source: active ? Qt.resolvedUrl("chat/ChatArea.qml") : ""
-            }
             Connections {
-                target: chatAreaLoader.item as ChatArea
-                ignoreUnknownSignals: true
-                function onFocusSidebarRequested(): void { sidebar.focusConversationList(); }
+                target: mainWindow
+                function onCyclePaneRequested(): void {
+                    const chat = chatAreaLoader.item as ChatArea;
+                    if (!chat) return;
+                    if (mainWindow.paneHasFocus(chatAreaLoader)) sidebar.focusConversationList();
+                    else chat.focusComposer();
+                }
             }
-        }
 
-        Loader {
-            active: ZaloClient.currentNavigationTab === "contacts"
-            visible: active
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            source: active ? Qt.resolvedUrl("sidebar/ContactsView.qml") : ""
-        }
+            NavigationRail {
+                id: navigationRail
+                objectName: "navigationRail"
+                portraitWindow: mainWindow.height > mainWindow.width
+                onShortcutsRequested: ZaloClient.ui.showShortcutsHelp = true
+                onLogoutRequested: mainWindow.openLogoutDialog()
+                visible: !mainWindow.isChatFocused
+                Layout.preferredWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
+                z: 10
+                Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
+                Layout.maximumWidth: mainWindow.isCompactMode ? Theme.dp(52) : Theme.railWidth
+                Layout.fillHeight: true
+            }
 
-        Loader {
-            active: ZaloClient.currentNavigationTab === "kiki"
-            visible: active
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumWidth: 0
-            source: active ? Qt.resolvedUrl("modals/KikiView.qml") : ""
+            RowLayout {
+                visible: ZaloClient.currentNavigationTab === "messages"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 0
+
+                Sidebar {
+                    id: sidebar
+                    visible: !mainWindow.isCompactMode || ZaloClient.currentConversationId === ""
+                    onFocusChatRequested: if (chatAreaLoader.item) (chatAreaLoader.item as ChatArea).focusComposer()
+                    Layout.preferredWidth: mainWindow.isCompactMode
+                                           ? -1
+                                           : Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
+                    Layout.fillWidth: mainWindow.isCompactMode
+                    Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(200) : Theme.dp(260)
+                    Layout.maximumWidth: mainWindow.isCompactMode ? -1 : Theme.dp(390)
+                    Layout.fillHeight: true
+                }
+
+                Loader {
+                    active: !mainWindow.isCompactMode && ZaloClient.currentConversationId === ""
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: Theme.dp(260)
+                    source: active ? Qt.resolvedUrl("auth/WelcomeArea.qml") : ""
+                }
+
+                Loader {
+                    id: chatAreaLoader
+                    active: ZaloClient.currentConversationId !== ""
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: Theme.dp(260)
+                    source: active ? Qt.resolvedUrl("chat/ChatArea.qml") : ""
+                }
+                Connections {
+                    target: chatAreaLoader.item as ChatArea
+                    ignoreUnknownSignals: true
+                    function onFocusSidebarRequested(): void { sidebar.focusConversationList(); }
+                }
+            }
+
+            Loader {
+                active: ZaloClient.currentNavigationTab === "contacts"
+                visible: active
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                source: active ? Qt.resolvedUrl("sidebar/ContactsView.qml") : ""
+            }
+
+            Loader {
+                active: ZaloClient.currentNavigationTab === "kiki"
+                visible: active
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                source: active ? Qt.resolvedUrl("modals/KikiView.qml") : ""
+            }
         }
     }
 
@@ -463,19 +502,13 @@ T.ApplicationWindow {
     CommandShortcut { command: "privacy.antiPeeking"; onActivated: ZaloClient.settings.antiPeeking = !ZaloClient.settings.antiPeeking }
     CommandShortcut { command: "chat.next"; onActivated: ZaloClient.selectAdjacentConversation(1) }
     CommandShortcut { command: "chat.previous"; onActivated: ZaloClient.selectAdjacentConversation(-1) }
-    CommandShortcut { command: "chat.nextPane"; enabled: mainWindow.shortcutsLive && chatAreaLoader.active; onActivated: mainWindow.cyclePane() }
-    CommandShortcut { command: "chat.previousPane"; enabled: mainWindow.shortcutsLive && chatAreaLoader.active; onActivated: mainWindow.cyclePane() }
-    Repeater {
-        model: 5
-        delegate: Item {
-            id: pinnedShortcut
-            required property int index
-            CommandShortcut {
-                command: "chat.pinned" + (pinnedShortcut.index + 1)
-                onActivated: ZaloClient.openPinnedConversation(pinnedShortcut.index + 1)
-            }
-        }
-    }
+    CommandShortcut { command: "chat.nextPane"; enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""; onActivated: mainWindow.cyclePane() }
+    CommandShortcut { command: "chat.previousPane"; enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""; onActivated: mainWindow.cyclePane() }
+    CommandShortcut { command: "chat.pinned1"; onActivated: ZaloClient.openPinnedConversation(1) }
+    CommandShortcut { command: "chat.pinned2"; onActivated: ZaloClient.openPinnedConversation(2) }
+    CommandShortcut { command: "chat.pinned3"; onActivated: ZaloClient.openPinnedConversation(3) }
+    CommandShortcut { command: "chat.pinned4"; onActivated: ZaloClient.openPinnedConversation(4) }
+    CommandShortcut { command: "chat.pinned5"; onActivated: ZaloClient.openPinnedConversation(5) }
     CommandShortcut {
         command: "composer.voice"
         enabled: mainWindow.shortcutsLive && ZaloClient.currentConversationId !== ""

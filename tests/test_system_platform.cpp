@@ -2966,6 +2966,7 @@ private slots:
             QQmlEngine engine;
             engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
             engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+            engine.addImageProvider(QStringLiteral("screenshot"), new Zalos::Core::Platform::ScreenshotPreviewProvider);
             engine.addImportPath(QStringLiteral("qrc:/"));
             engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
             engine.rootContext()->setContextProperty(QStringLiteral("ZaloClient"), &client);
@@ -3020,6 +3021,41 @@ private slots:
             QTest::qWait(200);
             modalWin.grabWindow().save(outDir + QStringLiteral("/ui_screenshot_preview_dark.png"));
         }
+    }
+
+    void testScreenshotPreviewProvider() {
+        using Zalos::Core::Platform::ScreenshotPreviewProvider;
+        using Zalos::Core::Platform::ScreenshotService;
+        ScreenshotPreviewProvider provider;
+        ScreenshotPreviewProvider::clear();
+        QSize sz;
+        QVERIFY(provider.requestImage(QStringLiteral("1"), &sz, QSize()).isNull());
+        QVERIFY(!sz.isValid());
+
+        QImage frame(320, 200, QImage::Format_ARGB32_Premultiplied);
+        frame.fill(QColor(QStringLiteral("#3B82F6")));
+        ScreenshotService svc;
+        svc.captureFromImageForTesting(frame, QStringLiteral("region"));
+        QVERIFY(svc.previewUrl().startsWith(QStringLiteral("image://screenshot/")));
+
+        const QString id1 = svc.previewUrl().mid(QStringLiteral("image://screenshot/").size());
+        const QImage loaded = provider.requestImage(id1, &sz, QSize());
+        QCOMPARE(sz, QSize(320, 200));
+        QCOMPARE(loaded.size(), QSize(320, 200));
+
+        const QImage scaled = provider.requestImage(id1, &sz, QSize(160, 160));
+        QCOMPARE(scaled.width(), 160);
+        QCOMPARE(scaled.height(), 100);
+        QCOMPARE(sz, scaled.size());
+
+        const QString url1 = svc.previewUrl();
+        svc.setStyledFrame(true);
+        QVERIFY(svc.previewUrl() != url1);
+
+        svc.closePreview();
+        QVERIFY(svc.previewUrl().isEmpty());
+        QVERIFY(provider.requestImage(id1, &sz, QSize()).isNull());
+        QVERIFY(!sz.isValid());
     }
 
     void memoryTuningAndViewOwnership() {

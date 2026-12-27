@@ -118,6 +118,7 @@ bool VoiceRecorder::start() {
         m_active = Clip{};
         m_recording = false;
         m_tick.stop();
+        teardown();
         emit startRefused();
         emit recordingChanged();
         return false;
@@ -168,6 +169,23 @@ void VoiceRecorder::settleStopped() {
     const Clip clip = std::exchange(m_stopping, Clip{});
     if (clip.keep && clip.durationMs >= kMinDurationMs && QFile::exists(clip.path)) emit finished(clip.path, clip.durationMs);
     else QFile::remove(clip.path);
+    teardown();
+}
+
+void VoiceRecorder::teardown() {
+    if (m_recorder) {
+        m_recorder->disconnect(this);
+        m_recorder->deleteLater();
+        m_recorder = nullptr;
+    }
+    if (m_input) {
+        m_input->deleteLater();
+        m_input = nullptr;
+    }
+    if (m_session) {
+        m_session->deleteLater();
+        m_session = nullptr;
+    }
 }
 
 }

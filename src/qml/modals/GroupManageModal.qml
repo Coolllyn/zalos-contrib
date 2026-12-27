@@ -4,15 +4,29 @@ import QtQuick.Layouts
 import Zalos
 
 Item {
-    ZConfirmDialog {
-        id: upgradeConfirm
-        danger: true
-        title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
-        message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
-        okText: I18n.t("Nâng cấp", "Upgrade")
-        onAccepted: ZaloClient.groupAdmin.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
-    }
     id: root
+    property ZConfirmDialog upgradeConfirmItem: null
+    function openUpgradeConfirm(): void {
+        if (!root.upgradeConfirmItem)
+            root.upgradeConfirmItem = upgradeConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.upgradeConfirmItem.open();
+    }
+    Component {
+        id: upgradeConfirmComponent
+        ZConfirmDialog {
+            id: upgradeConfirm
+            danger: true
+            title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
+            message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
+            okText: I18n.t("Nâng cấp", "Upgrade")
+            onAccepted: ZaloClient.groupAdmin.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
+            onClosed: {
+                const d = upgradeConfirm;
+                if (root.upgradeConfirmItem === d) root.upgradeConfirmItem = null;
+                d.destroy();
+            }
+        }
+    }
     anchors.fill: parent
     readonly property bool canEdit: ZaloClient.groupAdmin.canAdminister
     readonly property bool settingsKnown: ZaloClient.social.groupSettings.known
@@ -374,7 +388,7 @@ Item {
                     variant: "secondary"
                     iconName: "group_add"
                     text: I18n.t("Nâng cấp thành Cộng đồng", "Upgrade to Community")
-                    onClicked: upgradeConfirm.open()
+                    onClicked: root.openUpgradeConfirm()
                 }
             }
         }

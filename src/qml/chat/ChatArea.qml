@@ -86,9 +86,10 @@ Rectangle {
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)
     readonly property bool headerOverflow: root.compactWindow || root.headerSearchOverflow
     readonly property bool composerOverflow: root.chatColumnWidth < Theme.dp(ZaloClient.currentConversationIsGroup ? 470 : 400)
-    property alias searchHits: chatSearchBar.hits
-    property alias searchCursor: chatSearchBar.cursor
-    readonly property string searchFocusId: chatSearchBar.focusId
+    property list<string> searchHits: []
+    property int searchCursor: -1
+    readonly property string searchFocusId: root.searchCursor >= 0 && root.searchCursor < root.searchHits.length ? root.searchHits[root.searchCursor] : ""
+    readonly property ChatSearchBar chatSearchBar: searchBarLoader.item as ChatSearchBar
 
     function showSearchHit(): void {
         const id = root.searchFocusId;
@@ -100,21 +101,26 @@ Rectangle {
     readonly property alias menuMessageType: popups.menuMessageType
     readonly property alias menuMessageUrl: popups.menuMessageUrl
 
+    property bool focusSearchPending: false
     function openSearch(): void {
         root.docsView = false;
         root.foundMsgId = "";
         root.showInChatSearch = true;
-        chatSearchBar.focusInput();
+        if (root.chatSearchBar !== null) root.chatSearchBar.focusInput();
+        else root.focusSearchPending = true;
     }
 
     function closeSearch(): void {
-        chatSearchBar.reset();
+        root.focusSearchPending = false;
+        if (root.chatSearchBar !== null) root.chatSearchBar.reset();
+        root.searchHits = [];
+        root.searchCursor = -1;
         root.showInChatSearch = false;
     }
 
     function handleEscape(): bool {
         if (selection.selectionMode) { selection.exit(); return true; }
-        if (chatSearchBar.resultsOpen) { chatSearchBar.closeResults(); return true; }
+        if (root.chatSearchBar !== null && root.chatSearchBar.resultsOpen) { root.chatSearchBar.closeResults(); return true; }
         if (root.showInChatSearch) { root.closeSearch(); return true; }
         if (ZaloClient.replyTarget.id !== undefined) { ZaloClient.clearReplyTarget(); return true; }
         if (root.infoOverlay && ZaloClient.ui.showConversationInfo) { ZaloClient.ui.showConversationInfo = false; return true; }
@@ -133,22 +139,9 @@ Rectangle {
 
     Keys.onEscapePressed: function(event: KeyEvent): void { event.accepted = root.compactBack(); }
 
-    readonly property alias headerMoreMenuItem: popups.headerMoreMenuItem
     readonly property alias composerMoreMenuItem: popups.composerMoreMenuItem
     readonly property alias pinDetailItem: popups.pinDetailItem
-    readonly property alias pinMenuItem: popups.pinMenuItem
-    readonly property alias reactionPopupItem: popups.reactionPopupItem
-    readonly property alias seenPopupItem: popups.seenPopupItem
-    readonly property alias mapPickerMenuItem: popups.mapPickerMenuItem
-    readonly property alias messageMenuItem: popups.messageMenuItem
-    readonly property alias fontSizePopupItem: popups.fontSizePopupItem
-    readonly property alias textColorPopupItem: popups.textColorPopupItem
-    readonly property alias quickMsgPopupItem: popups.quickMsgPopupItem
     readonly property alias reminderPopupItem: popups.reminderPopupItem
-    readonly property alias deleteEveryoneDialogItem: popups.deleteEveryoneDialogItem
-    readonly property alias translateConsentDialogItem: popups.translateConsentDialogItem
-    readonly property alias createNoteDialogItem: popups.createNoteDialogItem
-    readonly property alias deleteSelectedDialogItem: popups.deleteSelectedDialogItem
 
     Connections {
         target: messageList
@@ -166,23 +159,14 @@ Rectangle {
         for (let p = item; p && p !== root; p = p.parent) y += p.y;
         return y;
     }
-    function openMapPicker(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void {
-        popups.openMapPicker(anchor, lat, lng, label, fallbackHref);
-    }
     function openReactionDetails(msgId: string, anchor: Item): void {
         popups.openReactionDetails(msgId, anchor);
-    }
-    function openSeenDetails(uids: list<string>): void {
-        popups.openSeenDetails(uids);
     }
     function openComposerMore(anchor: Item): void {
         popups.openComposerMore(anchor);
     }
     function openQuickMessage(): void {
         popups.openQuickMessage();
-    }
-    function openQuickMessageWithText(text: string): void {
-        popups.openQuickMessageWithText(text);
     }
     function openDrawing(): void {
         const blank = ZaloClient.mediaSaver.blankDrawing();
@@ -195,17 +179,11 @@ Rectangle {
     function openReminder(): void {
         popups.openReminder();
     }
-    function openCreateNote(): void {
-        popups.openCreateNote();
-    }
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
         popups.openMessageMenu(item, msg, mx, my);
     }
     function openPinDetail(topicId: string): void {
         popups.openPinDetail(topicId);
-    }
-    function openPinMenu(topic: var, index: int, anchorItem: Item): void {
-        popups.openPinMenu(topic, index, anchorItem);
     }
 
     property alias draftConvId: composerBox.draftConvId
@@ -470,14 +448,30 @@ Rectangle {
                 onMoreRequested: function(anchor: Item): void { popups.openHeaderMore(anchor); }
             }
 
-            ChatSearchBar {
-                id: chatSearchBar
-                visible: root.showInChatSearch
+            Loader {
+                id: searchBarLoader
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(42)
-                availableHeight: root.height
-                onHitRequested: root.showSearchHit()
-                onCloseRequested: root.closeSearch()
+                Layout.preferredHeight: searchBarLoader.active ? Theme.dp(42) : 0
+                active: root.showInChatSearch
+                visible: searchBarLoader.active
+                onLoaded: {
+                    const bar = searchBarLoader.item as ChatSearchBar;
+                    if (bar === null) return;
+                    bar.hits = root.searchHits;
+                    bar.cursor = root.searchCursor;
+                    if (root.focusSearchPending) {
+                        root.focusSearchPending = false;
+                        bar.focusInput();
+                    }
+                }
+                sourceComponent: ChatSearchBar {
+                    id: loadedSearchBar
+                    availableHeight: root.height
+                    onHitsChanged: root.searchHits = loadedSearchBar.hits
+                    onCursorChanged: root.searchCursor = loadedSearchBar.cursor
+                    onHitRequested: root.showSearchHit()
+                    onCloseRequested: root.closeSearch()
+                }
             }
 
         Loader {
@@ -595,7 +589,7 @@ Rectangle {
                 anchors.left: messageList.left
                 anchors.right: messageList.right
                 onDetailRequested: function(topicId: string): void { root.openPinDetail(topicId); }
-                onMenuRequested: function(topic: var, anchor: Item): void { root.openPinMenu(topic, 0, anchor); }
+                onMenuRequested: function(topic: var, anchor: Item): void { popups.openPinMenu(topic, 0, anchor); }
             }
 
             Loader {
@@ -608,7 +602,7 @@ Rectangle {
                 sourceComponent: ChatPinOverlay {
                     onCollapseRequested: pinBar.expanded = false
                     onPinActivated: function(pinId: string): void { root.openPinDetail(pinId); }
-                    onPinMenuRequested: function(topic: var, index: int, anchor: Item): void { root.openPinMenu(topic, index, anchor); }
+                    onPinMenuRequested: function(topic: var, index: int, anchor: Item): void { popups.openPinMenu(topic, index, anchor); }
                 }
             }
 
@@ -791,9 +785,9 @@ Rectangle {
                     onFocusComposerRequested: composerBox.focusInput()
                     onTextClicked: messageList.dropTextSelection()
                     onOpenMessageMenuRequested: function(item: Item, msg: var, mx: real, my: real): void { root.openMessageMenu(item, msg, mx, my); }
-                    onOpenMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void { root.openMapPicker(anchor, lat, lng, label, fallbackHref); }
+                    onOpenMapPickerRequested: function(anchor: Item, lat: real, lng: real, label: string, fallbackHref: string): void { popups.openMapPicker(anchor, lat, lng, label, fallbackHref); }
                     onOpenReactionDetailsRequested: function(msgId: string, anchor: Item): void { root.openReactionDetails(msgId, anchor); }
-                    onOpenSeenDetailsRequested: function(uids: var): void { root.openSeenDetails(uids); }
+                    onOpenSeenDetailsRequested: function(uids: var): void { popups.openSeenDetails(uids); }
                     onOpenViewerRequested: function(msgId: string): void { root.openViewer(msgId); }
                     onJumpToMessageRequested: function(msgId: string, cliMsgId: string): void { root.jumpToMessage(msgId, cliMsgId, ChatRevealFlow.Stay); }
                 }
@@ -916,13 +910,17 @@ Rectangle {
             }
         }
 
-        ChatStickerSuggestStrip {
+        Loader {
             Layout.fillWidth: true
-            suggestions: ZaloClient.suggestions.stickers
-            active: ZaloClient.composerLockReason === "" && !selection.selectionMode
-            onStickerPicked: function(sticker: var): void {
-                ZaloClient.stickers.send(sticker);
-                composerBox.focusInput();
+            active: ZaloClient.suggestions.stickers.length > 0 && ZaloClient.composerLockReason === "" && !selection.selectionMode
+            visible: active
+            sourceComponent: ChatStickerSuggestStrip {
+                suggestions: ZaloClient.suggestions.stickers
+                active: true
+                onStickerPicked: function(sticker: var): void {
+                    ZaloClient.stickers.send(sticker);
+                    composerBox.focusInput();
+                }
             }
         }
 
@@ -951,7 +949,7 @@ Rectangle {
                     onImageRequested: imageFileDialog.open()
                     onFileRequested: documentFileDialog.open()
                     onReminderRequested: root.openReminder()
-                    onNoteRequested: root.openCreateNote()
+                    onNoteRequested: popups.openCreateNote()
                     onQuickMessageRequested: root.openQuickMessage()
                     onDoodleRequested: root.openDrawing()
                     onFormattingToggled: composerBox.formattingActive = !composerBox.formattingActive
@@ -1059,10 +1057,12 @@ Rectangle {
 
     property bool emojiPickerOpen: false
     property int emojiPickerTab: 0
+    property bool emojiPopupHovered: false
+    property EmojiPickerPopup activeEmojiPicker: null
     function openEmojiPicker(tab: int): void {
         root.emojiPickerTab = tab;
-        if (root.emojiPickerOpen && emojiPickerLoader.item) {
-            (emojiPickerLoader.item as EmojiPickerPopup).tab = tab;
+        if (root.emojiPickerOpen && root.activeEmojiPicker !== null) {
+            root.activeEmojiPicker.tab = tab;
             root.preparePickerTab(tab);
             return;
         }
@@ -1072,12 +1072,8 @@ Rectangle {
         if (tab === 1) ZaloClient.stickers.load();
         else if (tab === 2 && ZaloClient.gifs.results.length === 0) ZaloClient.gifs.search("");
     }
-    onEmojiPickerOpenChanged: {
-        if (emojiPickerOpen) emojiPopup.open();
-        else emojiPopup.close();
-    }
     function emojiSearchFocused(): bool {
-        return emojiPickerLoader.item ? (emojiPickerLoader.item as EmojiPickerPopup).searchFocused : false;
+        return root.activeEmojiPicker !== null ? root.activeEmojiPicker.searchFocused : false;
     }
     function closeEmojiPicker(): void {
         root.emojiPickerOpen = false;
@@ -1085,56 +1081,63 @@ Rectangle {
     Timer {
         id: emojiLeaveTimer
         interval: 220
-        onTriggered: if (!composerBox.emojiHovered && !emojiPickerHover.hovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
+        onTriggered: if (!composerBox.emojiHovered && !root.emojiPopupHovered && !root.emojiSearchFocused()) root.closeEmojiPicker()
     }
     Connections {
         target: ZaloClient
         function onUserInputReceived(): void {
             if (root.emojiPickerOpen && !root.emojiSearchFocused()
-                    && !(emojiPickerLoader.item && emojiPickerHover.hovered)) root.closeEmojiPicker();
+                    && !(root.activeEmojiPicker !== null && root.emojiPopupHovered)) root.closeEmojiPicker();
         }
     }
-    ZPopup {
-        id: emojiPopup
-        parent: root
-        x: root.chatColumnWidth - width - Theme.menuGap
-        y: Math.max(16, root.itemTopInRoot(composerBox) - height - Theme.menuGap)
-        width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
-        height: Math.min(root.height - 32, Theme.dp(420))
-        padding: 0
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-        onClosed: root.emojiPickerOpen = false
-        background: Item {}
-        contentItem: Loader {
-            id: emojiPickerLoader
-            active: root.emojiPickerOpen
-            anchors.fill: parent
-            source: active ? Qt.resolvedUrl("EmojiPickerPopup.qml") : ""
-            HoverHandler {
-                id: emojiPickerHover
-                onHoveredChanged: if (!hovered) emojiLeaveTimer.restart()
+    Loader {
+        id: emojiPopupLoader
+        active: root.emojiPickerOpen
+        sourceComponent: ZPopup {
+            id: emojiPopup
+            parent: root
+            x: root.chatColumnWidth - width - Theme.menuGap
+            y: Math.max(16, root.itemTopInRoot(composerBox) - height - Theme.menuGap)
+            width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
+            height: Math.min(root.height - 32, Theme.dp(420))
+            padding: 0
+            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+            Component.onCompleted: emojiPopup.open()
+            onClosed: {
+                root.emojiPopupHovered = false;
+                root.activeEmojiPicker = null;
+                root.emojiPickerOpen = false;
             }
-            onLoaded: {
-                (item as EmojiPickerPopup).tab = root.emojiPickerTab;
-                root.preparePickerTab(root.emojiPickerTab);
+            background: Item {}
+            contentItem: EmojiPickerPopup {
+                id: emojiPicker
+                tab: root.emojiPickerTab
+                HoverHandler {
+                    id: emojiPickerHover
+                    onHoveredChanged: {
+                        root.emojiPopupHovered = emojiPickerHover.hovered;
+                        if (!emojiPickerHover.hovered) emojiLeaveTimer.restart();
+                    }
+                }
+                Component.onCompleted: {
+                    root.activeEmojiPicker = emojiPicker;
+                    root.preparePickerTab(root.emojiPickerTab);
+                }
+                Component.onDestruction: if (root.activeEmojiPicker === emojiPicker) root.activeEmojiPicker = null
+                onEmojiSelected: function(emoji: string): void {
+                    composerBox.insertEmoji(emoji);
+                }
+                onStickerSelected: function(sticker: var): void {
+                    ZaloClient.stickers.send(sticker);
+                    root.emojiPickerOpen = false;
+                    composerBox.focusInput();
+                }
+                onGifSelected: function(url: string): void {
+                    ZaloClient.sendGifFromUrl(url);
+                    root.emojiPickerOpen = false;
+                    composerBox.focusInput();
+                }
             }
-        }
-    }
-    Connections {
-        target: emojiPickerLoader.item
-        ignoreUnknownSignals: true
-        function onEmojiSelected(emoji: string): void {
-            composerBox.insertEmoji(emoji);
-        }
-        function onStickerSelected(sticker: var): void {
-            ZaloClient.stickers.send(sticker);
-            root.emojiPickerOpen = false;
-            composerBox.focusInput();
-        }
-        function onGifSelected(url: string): void {
-            ZaloClient.sendGifFromUrl(url);
-            root.emojiPickerOpen = false;
-            composerBox.focusInput();
         }
     }
 

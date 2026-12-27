@@ -5,10 +5,12 @@
 #include "platform/input_activity.h"
 #include "platform/theme_manager.h"
 
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QMouseEvent>
 #include <QStyleHints>
 #include <QTimerEvent>
+#include <QtMath>
 
 namespace Zalos::Core::Paint {
 
@@ -47,7 +49,7 @@ QFont tinyFont(QFont::Weight weight = QFont::Normal) {
 }
 
 qreal lineHeight(const QFont& font) {
-    return ScenePaint::TextLine(QStringLiteral(" "), font).height();
+    return qCeil(QFontMetricsF(font).height());
 }
 
 QSizeF square(int px) {

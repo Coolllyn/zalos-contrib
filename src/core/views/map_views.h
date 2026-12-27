@@ -16,6 +16,7 @@ public:
 
     QVariant source() const { return m_source; }
     void setSource(const QVariant& value) {
+        if (m_source == value) return;
         m_source = value;
         m_map = value.toMap();
         emit sourceChanged();

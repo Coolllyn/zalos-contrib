@@ -515,27 +515,40 @@ Rectangle {
                     }
                 }
 
-                ChatGifSuggestPopup {
-                    count: suggest.count
-                    mode: suggest.mode
-                    items: suggest.items
-                    index: suggest.index
-                    composerFocused: msgInput.activeFocus
-                    composerY: composer.y
-                    hostWidth: composerLayer.width
-                    areaHeight: composer.areaHeight
-                    onChosen: function(index: int): void { composer.acceptSuggestion(index); }
+                Loader {
+                    id: suggestPopupLoader
+                    active: suggest.mode !== "" && msgInput.activeFocus
+                    sourceComponent: suggest.mode === "gif" ? gifSuggestComp : textSuggestComp
                 }
 
-                ChatSuggestPopup {
-                    count: suggest.count
-                    mode: suggest.mode
-                    items: suggest.items
-                    index: suggest.index
-                    composerFocused: msgInput.activeFocus
-                    composerY: composer.y
-                    areaHeight: composer.areaHeight
-                    onChosen: function(index: int): void { composer.acceptSuggestion(index); }
+                Component {
+                    id: gifSuggestComp
+                    ChatGifSuggestPopup {
+                        count: suggest.count
+                        mode: suggest.mode
+                        items: suggest.items
+                        index: suggest.index
+                        composerFocused: msgInput.activeFocus
+                        composerY: composer.y
+                        hostWidth: composerLayer.width
+                        areaHeight: composer.areaHeight
+                        onChosen: function(index: int): void { composer.acceptSuggestion(index); }
+                    }
+                }
+
+                Component {
+                    id: textSuggestComp
+                    ChatSuggestPopup {
+                        count: suggest.count
+                        mode: suggest.mode
+                        items: suggest.items
+                        index: suggest.index
+                        composerFocused: msgInput.activeFocus
+                        composerY: composer.y
+                        hostWidth: composerLayer.width
+                        areaHeight: composer.areaHeight
+                        onChosen: function(index: int): void { composer.acceptSuggestion(index); }
+                    }
                 }
             }
 

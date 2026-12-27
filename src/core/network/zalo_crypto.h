@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QByteArrayView>
 #include <QMap>
 #include <QString>
 #include <QVariant>
@@ -14,6 +15,8 @@ QByteArray aesGcmEncrypt(const QByteArray& key, const QByteArray& iv, const QByt
                          const QByteArray& plain, bool* ok = nullptr);
 QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
                          const QByteArray& cipherWithTag, bool* ok = nullptr);
+QByteArray aesGcmDecrypt(QByteArrayView key, QByteArrayView iv, QByteArrayView aad,
+                         QByteArrayView cipherWithTag, bool* ok = nullptr);
 
 QByteArray zlibInflate(const QByteArray& compressed, bool* ok = nullptr);
 
@@ -27,6 +30,7 @@ QByteArray decodeRespAES(const QByteArray& utf8Key, const QString& dataB64, bool
 QString signKey(const QString& type, const QMap<QString, QString>& params);
 
 QByteArray decodeEventData(const QString& data, int encryptType, const QString& cipherKeyB64, bool* ok = nullptr);
+QByteArray decodeEventData(const QString& data, int encryptType, QByteArrayView cipherKeyBytes, bool* ok = nullptr);
 
 QString generateImei(const QString& userAgent);
 

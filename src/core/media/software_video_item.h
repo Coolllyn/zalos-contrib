@@ -53,6 +53,7 @@ private:
     QVideoSink* m_sink{nullptr};
     mutable QMutex m_mutex;
     QImage m_image;
+    QImage m_spareImage;
     QVideoFrame m_pendingFrame;
     bool m_hasPendingFrame{false};
     bool m_converting{false};

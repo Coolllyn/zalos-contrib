@@ -86,9 +86,12 @@ protected:
     bool animating() const override { return m_scale.running() || m_muting.running() || PressableItem::animating(); }
     qreal touchMargin() const override;
     void paintBack(QSGNode* parent, qreal dpr) const override;
+    void patchBack(QSGNode* back) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
 
 private:
+    qreal overlayOpacity() const;
+
     QString m_iconName;
     QColor m_iconColor;
     QColor m_color;
@@ -147,8 +150,10 @@ signals:
 protected:
     void measure() override;
     void stateChanged() override;
+    void frame() override;
     bool animating() const override { return m_tint.running(); }
     void paintBack(QSGNode* parent, qreal dpr) const override;
+    void patchBack(QSGNode* back) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
 
 private:

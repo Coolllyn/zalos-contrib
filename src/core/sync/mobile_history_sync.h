@@ -161,6 +161,7 @@ private:
     QString L(const char* vi, const char* en) const;
     void setState(int state, const QString& status, int progress);
     void log(const QString& line) const;
+    void flushLog() const;
     void fail(const QString& reason);
     void onTimeout();
     void armTimeout(Wait wait);
@@ -216,6 +217,9 @@ private:
     QString m_myNoisedUid;
     KeyPair m_keys;
     QTimer m_timeout;
+    mutable QTimer m_logFlushTimer;
+    mutable QByteArray m_logBuffer;
+    mutable QString m_logPath;
     Wait m_wait{Wait::None};
     QElapsedTimer m_clock;
     qint64 m_sessionInfoSince{0};

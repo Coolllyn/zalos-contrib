@@ -315,7 +315,9 @@ void H264Encoder::close() {
     m_size = {};
     m_bitrate = 0;
     m_picStorage.clear();
+    m_picStorage.squeeze();
     m_infoStorage.clear();
+    m_infoStorage.squeeze();
 }
 
 QByteArray H264Encoder::encodeI420(const QByteArray& i420, qint64 timestampMs, bool forceKey, bool* isKey) {

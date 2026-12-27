@@ -23,7 +23,6 @@ struct ConversationItem {
     QString senderPrefix{""};
     QString tag{""};
     QString tagColor{""};
-    QString typingName{""};
     QString foldedName;
     qint64 lastTs{0};
     int unreadCount{0};
@@ -182,6 +181,7 @@ private:
 
     QVector<ConversationItem> m_allItems;
     StringMap<QString> m_drafts;
+    StringMap<QString> m_typing;
     StringMap<QVariantList> m_memberAvatars;
     QVector<int> m_filteredIndices;
     QString m_activeCategory{"priority"};
@@ -207,9 +207,14 @@ private:
     bool isOfficialAccount(const ConversationItem& item) const;
     static QString officialKey(const ConversationItem& item);
     bool isSystemOrOfficial(const ConversationItem& item) const;
+    struct LabelInfo {
+        int id{0};
+        QString text;
+        QString color;
+    };
     static void stampFolded(ConversationItem& item);
     void stampLabel(ConversationItem& item) const;
-    QHash<QString, QVariantMap> m_labels;
+    QHash<QString, LabelInfo> m_labels;
 };
 
 }

@@ -12,12 +12,18 @@ TapHandler {
     signal clearFormattingRequested()
     readonly property Component menuComponent: Component {
         ZEditMenu {
+            id: editMenuPopup
             objectName: "editMenu"
             target: tap.field
             formattingEnabled: tap.formattingEnabled
             onFormatStyleRequested: function(style: string): void { tap.formatStyleRequested(style); }
             onFormatListRequested: function(listStyle: string): void { tap.formatListRequested(listStyle); }
             onClearFormattingRequested: tap.clearFormattingRequested()
+            onClosed: {
+                const m = editMenuPopup;
+                if (tap.menu === m) tap.menu = null;
+                m.destroy();
+            }
         }
     }
     function ensureMenu(): ZEditMenu {

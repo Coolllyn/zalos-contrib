@@ -339,6 +339,7 @@ private:
     bool m_ftsReady{false};
     bool m_inlineBackfill{false};
     int m_batchDepth{0};
+    int m_tombstoneInserts{0};
     std::unique_ptr<OfflineBackfillThread> m_backfill;
     void resetCachedQueries();
     bool claimMerge(MergeResult& result);

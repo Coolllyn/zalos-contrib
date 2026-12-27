@@ -5,10 +5,12 @@
 #include "scene_paint.h"
 #include "platform/theme_manager.h"
 
+#include <QFontMetricsF>
 #include <QMatrix4x4>
 #include <QQuickWindow>
 #include <QSGNode>
 #include <QSGRectangleNode>
+#include <QtMath>
 
 #include <algorithm>
 
@@ -178,8 +180,8 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
         parts.time = QRectF(right - time.width(), middle(titleTop, titleHeight, time.height()), time.width(), time.height());
         titleRight = parts.time.left() - kTitleSpacing;
     }
-    const ScenePaint::TextLine titleLine(QStringLiteral(" "), titleFont());
-    parts.title = QRectF(left, middle(titleTop, titleHeight, titleLine.height()), qMax(0.0, titleRight - left), titleLine.height());
+    const qreal titleLineHeight = qCeil(QFontMetricsF(titleFont()).height());
+    parts.title = QRectF(left, middle(titleTop, titleHeight, titleLineHeight), qMax(0.0, titleRight - left), titleLineHeight);
 
     qreal edge = right;
     const auto takeBox = [&](qreal boxWidth, qreal boxHeight) {
@@ -205,15 +207,14 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
         parts.tagElided = text.elided();
         parts.tagPill = takeBox(qMin<qreal>(text.naturalWidth() + inset, widest), ScenePaint::dp(16));
     }
-    const ScenePaint::TextLine subtitleLine(QStringLiteral(" "), subtitleFont());
-    parts.subtitle = QRectF(left, middle(subtitleTop, subtitleHeight, subtitleLine.height()), qMax(0.0, edge - left), subtitleLine.height());
+    const qreal subtitleLineHeight = qCeil(QFontMetricsF(subtitleFont()).height());
+    parts.subtitle = QRectF(left, middle(subtitleTop, subtitleHeight, subtitleLineHeight), qMax(0.0, edge - left), subtitleLineHeight);
     return parts;
 }
 
-void ConversationRowItem::paintContent(QSGNode* root, qreal dpr) const {
+void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return;
-    const Parts parts = layoutParts();
     const QColor accent = theme->accentColor();
     const QColor muted = theme->secondaryTextColor();
     if (!parts.pickMark.isEmpty()) {
@@ -292,18 +293,21 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
 
     const qreal dpr = ScenePaint::pixelRatio(this);
     const bool rebuilt = m_contentDirty;
+    const bool needBadge = m_unread > 0 && (rebuilt || m_badgePop.running() || (root->badge && !root->badge->matrix().isIdentity()));
+    Parts parts;
+    if (rebuilt || needBadge) parts = layoutParts();
     if (rebuilt) {
         root->removeChildNode(root->content);
         delete root->content;
         delete root->badge;
         root->badge = nullptr;
         root->content = new QSGNode;
-        paintContent(root->content, dpr);
+        paintContent(root->content, parts, dpr);
         root->appendChildNode(root->content);
         m_contentDirty = false;
     }
-    if (m_unread > 0 && (rebuilt || m_badgePop.running() || (root->badge && !root->badge->matrix().isIdentity()))) {
-        const QRectF box = layoutParts().unreadBadge;
+    if (needBadge) {
+        const QRectF box = parts.unreadBadge;
         if (!root->badge) {
             root->badge = new QSGTransformNode;
             BadgeItem::paint(root->badge, window(), box, m_unread,

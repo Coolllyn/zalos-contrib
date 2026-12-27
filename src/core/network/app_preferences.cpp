@@ -4,7 +4,7 @@
 #include "platform/sound_engine.h"
 #include "platform/theme_manager.h"
 #include "platform/window_frame.h"
-#include "zalo_client_internal.h"
+#include "reaction_catalog.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

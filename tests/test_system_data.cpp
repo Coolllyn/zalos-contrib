@@ -5653,6 +5653,60 @@ private slots:
                     .toString().contains(QStringLiteral("<b>Hello</b>")));
     }
 
+    void testWorkerPragmasAndMediaImportBatch() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString dbPath = tmp.filePath(QStringLiteral("offline.db"));
+        {
+            ZaloOfflineStore mainStore;
+            QVERIFY(mainStore.initializeDatabase(dbPath));
+            QCOMPARE(mainStore.pragmaForTesting(QStringLiteral("cache_size")), QStringLiteral("-4096"));
+        }
+        auto worker = ZaloOfflineStore::openWorker(dbPath, false);
+        QVERIFY(worker != nullptr);
+        QCOMPARE(worker->pragmaForTesting(QStringLiteral("cache_size")), QStringLiteral("-1024"));
+        QCOMPARE(worker->pragmaForTesting(QStringLiteral("mmap_size")), QStringLiteral("0"));
+        QCOMPARE(worker->pragmaForTesting(QStringLiteral("temp_store")), QStringLiteral("2"));
+
+        const QString baseDir = tmp.filePath(QStringLiteral("media"));
+        const QString importDir = tmp.filePath(QStringLiteral("import"));
+        QDir().mkpath(importDir + QStringLiteral("/media/photos"));
+        Zalos::Core::Offline::MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir);
+        QVERIFY(archive.bindAccount(QStringLiteral("u-import-batch")));
+
+        const QString impIndex = importDir + QStringLiteral("/media_index.db");
+        {
+            Db::Database impDb = Db::Database::open(impIndex, Db::OpenMode::ReadWriteCreate);
+            QVERIFY(impDb.isOpen());
+            QVERIFY(impDb.exec(u"CREATE TABLE media_items (url_hash TEXT PRIMARY KEY, url TEXT NOT NULL, "
+                               u"msg_id TEXT NOT NULL, cli_msg_id TEXT NOT NULL DEFAULT '', conv_id TEXT NOT NULL, "
+                               u"kind TEXT NOT NULL, local_path TEXT NOT NULL, file_name TEXT NOT NULL DEFAULT '', "
+                               u"size_bytes INTEGER NOT NULL DEFAULT 0, msg_ts INTEGER NOT NULL DEFAULT 0, "
+                               u"created_at INTEGER NOT NULL DEFAULT 0);"));
+            Db::Query ins(impDb);
+            QVERIFY(ins.prepare(u"INSERT INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path, file_name, size_bytes, msg_ts, created_at) "
+                                u"VALUES (?, ?, ?, '', 'c-1', 'photos', ?, '', ?, ?, 0);"));
+            for (int i = 0; i < 3; ++i) {
+                const QString url = QStringLiteral("https://photo.zdn.vn/batch-%1.jpg").arg(i);
+                const QString hash = Zalos::Core::Offline::MediaArchive::urlHashOf(url);
+                const QString rel = QStringLiteral("photos/%1.jpg").arg(hash);
+                const QByteArray payload = QByteArray("img-") + QByteArray::number(i);
+                QVERIFY(writeFixture(importDir + QStringLiteral("/media/") + rel, payload));
+                ins.addBindValue(hash);
+                ins.addBindValue(url);
+                ins.addBindValue(QStringLiteral("m-%1").arg(i));
+                ins.addBindValue(rel);
+                ins.addBindValue(payload.size());
+                ins.addBindValue(1700000000000LL + i);
+                QVERIFY(ins.exec());
+            }
+        }
+        QCOMPARE(archive.mergeImportedMedia(importDir, impIndex), 3);
+        QCOMPARE(archive.totalFiles(), 3);
+        QCOMPARE(archive.mergeImportedMedia(importDir, impIndex), 0);
+    }
+
 };
 
 int runDataTests(int argc, char** argv, int shard, int shards) {

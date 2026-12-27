@@ -71,6 +71,7 @@ public:
     int requestedPixels() const { return m_picture.pixels; }
     bool statusDotShown() const;
     QColor statusDotColor() const;
+    void releaseCpuImage();
 
 signals:
     void avatarUrlChanged();
@@ -81,6 +82,7 @@ signals:
 protected:
     bool ready() const override { return true; }
     void measure() final;
+    void frame() override;
     bool animating() const override { return m_fade.running(); }
     void componentComplete() override;
     void timerEvent(QTimerEvent* event) override;
@@ -110,6 +112,7 @@ private:
     QColor paletteColor(const QString& key) const;
 
     void touch();
+    void markContentDirty();
     void rebuildMembers();
     void loadAll();
     void load(Picture& picture, int logicalSize);
@@ -124,7 +127,7 @@ private:
     void paintBadges(QSGNode* root, qreal dpr) const;
 
     Picture m_picture;
-    std::array<Picture, kMaxMembers> m_members;
+    std::unique_ptr<std::array<Picture, kMaxMembers>> m_members;
     QVariantList m_memberAvatars;
     QString m_name;
     QString m_iconName;
@@ -144,6 +147,7 @@ private:
     bool m_showOfflineDot{false};
     bool m_loadSlow{false};
     bool m_retrying{false};
+    bool m_contentDirty{true};
 };
 
 }

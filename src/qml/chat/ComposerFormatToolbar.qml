@@ -45,6 +45,11 @@ Rectangle {
         sourceComponent: RowLayout {
             spacing: Theme.dp(4)
 
+            FormatStateView {
+                id: fmtView
+                source: ZaloClient.composer.active
+            }
+
             Repeater {
                 model: fmtToolbarModel
                 delegate: Rectangle {
@@ -53,10 +58,6 @@ Rectangle {
                     required property string icon
                     required property string vi
                     required property string en
-                    FormatStateView {
-                        id: fmtView
-                        source: ZaloClient.composer.active
-                    }
                     readonly property string fmtColor: fmtView.color
                     readonly property bool on: fmtButton.st === "lst_1" || fmtButton.st === "lst_2"
                                                ? fmtView.list === fmtButton.st

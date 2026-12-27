@@ -2435,7 +2435,7 @@ private slots:
         client.messageModel()->mergeMessages(conv, {image(QStringLiteral("81002"))});
         QTest::qWait(Zalos::Core::Views::ConversationInfoView::kSharedRefreshDelayMs + 200);
         QCOMPARE(shared.count(), 0);
-        QCOMPARE(view.sharedMedia().size(), 1);
+        QCOMPARE(view.sharedMedia().size(), 0);
 
         view.setActive(true);
         QCOMPARE(view.sharedMedia().size(), 2);

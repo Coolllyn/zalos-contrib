@@ -59,7 +59,7 @@ Item {
         ZaloClient.polls.submitDraft(root.pollId, draft);
     }
     function requestClose(): void {
-        if (root.hasChange && root.canVote) discardConfirm.open();
+        if (root.hasChange && root.canVote) root.openDiscardConfirm();
         else ZaloClient.polls.closeDialog();
     }
     readonly property string statusBadge: root.lockReason === "closed" ? I18n.t("Đã đóng", "Closed")
@@ -441,7 +441,7 @@ Item {
                 variant: "secondary"
                 iconName: "lock"
                 text: I18n.t("Khóa bình chọn", "Close poll")
-                onClicked: lockConfirm.open()
+                onClicked: root.openLockConfirm()
             }
             ZButton {
                 id: pollSubmitButton
@@ -456,23 +456,50 @@ Item {
         }
     }
 
-    ZConfirmDialog {
-        id: lockConfirm
-        title: I18n.t("Khóa bình chọn?", "Close this poll?")
-        message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
-        okText: I18n.t("Khóa bình chọn", "Close poll")
-        danger: true
-        onAccepted: ZaloClient.polls.lock(root.pollId)
+    property ZConfirmDialog lockConfirmItem: null
+    property ZConfirmDialog discardConfirmItem: null
+    function openLockConfirm(): void {
+        if (!root.lockConfirmItem)
+            root.lockConfirmItem = lockConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.lockConfirmItem.open();
     }
-
-    ZConfirmDialog {
-        id: discardConfirm
-        title: I18n.t("Thoát bình chọn?", "Leave the poll?")
-        message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
-        okText: I18n.t("Thoát", "Leave")
-        onAccepted: {
-            draft.markClean();
-            ZaloClient.polls.closeDialog();
+    function openDiscardConfirm(): void {
+        if (!root.discardConfirmItem)
+            root.discardConfirmItem = discardConfirmComponent.createObject(root) as ZConfirmDialog;
+        root.discardConfirmItem.open();
+    }
+    Component {
+        id: lockConfirmComponent
+        ZConfirmDialog {
+            id: lockConfirm
+            title: I18n.t("Khóa bình chọn?", "Close this poll?")
+            message: I18n.t("Sau khi khóa, mọi người sẽ không thể bình chọn nữa.", "Once closed, nobody can vote anymore.")
+            okText: I18n.t("Khóa bình chọn", "Close poll")
+            danger: true
+            onAccepted: ZaloClient.polls.lock(root.pollId)
+            onClosed: {
+                const d = lockConfirm;
+                if (root.lockConfirmItem === d) root.lockConfirmItem = null;
+                d.destroy();
+            }
+        }
+    }
+    Component {
+        id: discardConfirmComponent
+        ZConfirmDialog {
+            id: discardConfirm
+            title: I18n.t("Thoát bình chọn?", "Leave the poll?")
+            message: I18n.t("Bạn chưa lưu bình chọn của mình. Thoát bình chọn?", "Your vote isn't saved yet. Leave anyway?")
+            okText: I18n.t("Thoát", "Leave")
+            onAccepted: {
+                draft.markClean();
+                ZaloClient.polls.closeDialog();
+            }
+            onClosed: {
+                const d = discardConfirm;
+                if (root.discardConfirmItem === d) root.discardConfirmItem = null;
+                d.destroy();
+            }
         }
     }
 }

@@ -92,7 +92,7 @@ Item {
 
     function scrollToPendingSection(attempt: int): void {
         if (pendingSection === "") return;
-        const page = currentTab === "data" ? (dataTabLoader.item as SettingsDataTab) : null;
+        const page = currentTab === "data" ? (tabLoader.item as SettingsDataTab) : null;
         const target = !page ? null
             : (pendingSection === "backup" ? page.backupSectionItem
                : (pendingSection === "autosave" ? page.autoSaveSectionItem : null));
@@ -339,124 +339,53 @@ Item {
                     Item {
                         id: contentContainer
                         width: settingsScroll.availableWidth
-                        implicitHeight: activeTabHeight() + 2 * contentPadding
+                        implicitHeight: tabLoader.implicitHeight + 2 * contentPadding
 
                         readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(20)
 
-                        function activeTabHeight(): real {
-                            switch (root.currentTab) {
-                            case "appearance": return appearanceTabLoader.implicitHeight;
-                            case "navigation": return navigationTabLoader.implicitHeight;
-                            case "conversations": return conversationsTabLoader.implicitHeight;
-                            case "chat": return chatTabLoader.implicitHeight;
-                            case "notifications": return notificationsTabLoader.implicitHeight;
-                            case "privacy": return privacyTabLoader.implicitHeight;
-                            case "security": return securityTabLoader.implicitHeight;
-                            case "data": return dataTabLoader.implicitHeight;
-                            case "cache": return cacheTabLoader.implicitHeight;
-                            case "about": return aboutTabLoader.implicitHeight;
-                            default: return generalTabLoader.implicitHeight;
+                        function tabSourceUrl(tab: string): url {
+                            switch (tab) {
+                            case "appearance": return Qt.resolvedUrl("SettingsAppearanceTab.qml");
+                            case "navigation": return Qt.resolvedUrl("SettingsNavigationTab.qml");
+                            case "conversations": return Qt.resolvedUrl("SettingsConversationTab.qml");
+                            case "chat": return Qt.resolvedUrl("SettingsChatTab.qml");
+                            case "notifications": return Qt.resolvedUrl("SettingsNotificationsTab.qml");
+                            case "privacy": return Qt.resolvedUrl("SettingsPrivacyTab.qml");
+                            case "security": return Qt.resolvedUrl("SettingsSecurityTab.qml");
+                            case "data": return Qt.resolvedUrl("SettingsDataTab.qml");
+                            case "cache": return Qt.resolvedUrl("SettingsCacheTab.qml");
+                            case "about": return Qt.resolvedUrl("SettingsAboutTab.qml");
+                            default: return Qt.resolvedUrl("SettingsGeneralTab.qml");
                             }
                         }
 
-                        Loader {
-                            id: generalTabLoader
-                            active: root.currentTab === "general"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsGeneralTab {}
+                        function syncTabProps(): void {
+                            if (!tabLoader.item) return;
+                            if (root.currentTab === "appearance") {
+                                (tabLoader.item as SettingsAppearanceTab).compact = root.compact;
+                            } else if (root.currentTab === "navigation") {
+                                (tabLoader.item as SettingsNavigationTab).compact = root.compact;
+                            } else if (root.currentTab === "notifications") {
+                                (tabLoader.item as SettingsNotificationsTab).systemSounds = root.systemSounds;
+                            }
+                        }
+
+                        Connections {
+                            target: root
+                            function onCompactChanged(): void { contentContainer.syncTabProps(); }
+                            function onSystemSoundsChanged(): void { contentContainer.syncTabProps(); }
                         }
 
                         Loader {
-                            id: appearanceTabLoader
-                            active: root.currentTab === "appearance"
+                            id: tabLoader
                             x: contentContainer.contentPadding
                             y: contentContainer.contentPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsAppearanceTab { compact: root.compact }
-                        }
-
-                        Loader {
-                            id: navigationTabLoader
-                            active: root.currentTab === "navigation"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsNavigationTab { compact: root.compact }
-                        }
-
-                        Loader {
-                            id: conversationsTabLoader
-                            active: root.currentTab === "conversations"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsConversationTab {}
-                        }
-
-                        Loader {
-                            id: chatTabLoader
-                            active: root.currentTab === "chat"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsChatTab {}
-                        }
-
-                        Loader {
-                            id: notificationsTabLoader
-                            active: root.currentTab === "notifications"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsNotificationsTab { systemSounds: root.systemSounds }
-                        }
-
-                        Loader {
-                            id: privacyTabLoader
-                            active: root.currentTab === "privacy"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsPrivacyTab {}
-                        }
-
-                        Loader {
-                            id: securityTabLoader
-                            active: root.currentTab === "security"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            sourceComponent: SettingsSecurityTab {}
-                        }
-
-                        Loader {
-                            id: dataTabLoader
-                            active: root.currentTab === "data"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: active ? Qt.resolvedUrl("SettingsDataTab.qml") : ""
-                            onLoaded: root.scrollToPendingSection(0)
-                        }
-
-                        Loader {
-                            id: cacheTabLoader
-                            active: root.currentTab === "cache"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: active ? Qt.resolvedUrl("SettingsCacheTab.qml") : ""
-                        }
-
-                        Loader {
-                            id: aboutTabLoader
-                            active: root.currentTab === "about"
-                            x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
-                            width: contentContainer.width - 2 * contentContainer.contentPadding
-                            source: active ? Qt.resolvedUrl("SettingsAboutTab.qml") : ""
+                            source: contentContainer.tabSourceUrl(root.currentTab)
+                            onLoaded: {
+                                contentContainer.syncTabProps();
+                                if (root.currentTab === "data") root.scrollToPendingSection(0);
+                            }
                         }
                     }
                 }

@@ -3,6 +3,7 @@
 #include <QVideoFrameFormat>
 
 #include <algorithm>
+#include <cstring>
 
 namespace Zalos::Core::Media {
 
@@ -121,14 +122,37 @@ bool canConvertVideoFrame(const QVideoFrame& frame) {
 }
 
 QImage convertVideoFrame(QVideoFrame frame) {
+    QImage backing;
+    return convertVideoFrame(std::move(frame), backing);
+}
+
+QImage convertVideoFrame(QVideoFrame frame, QImage& backing) {
     if (!frame.map(QVideoFrame::ReadOnly)) return {};
     QImage image;
     if (isYuv(frame.pixelFormat())) {
-        image = QImage(frame.size(), QImage::Format_RGB32);
-        if (!image.isNull() && !convertYuv(frame, image)) image = QImage();
+        if (backing.size() != frame.size() || backing.format() != QImage::Format_RGB32 || !backing.isDetached()) {
+            backing = QImage(frame.size(), QImage::Format_RGB32);
+        }
+        if (!backing.isNull() && convertYuv(frame, backing)) image = backing;
     } else {
-        image = QImage(frame.bits(0), frame.width(), frame.height(), frame.bytesPerLine(0),
-                       Format::imageFormatFromPixelFormat(frame.pixelFormat())).copy();
+        const QImage::Format imgFormat = Format::imageFormatFromPixelFormat(frame.pixelFormat());
+        if (imgFormat != QImage::Format_Invalid) {
+            if (backing.size() != frame.size() || backing.format() != imgFormat || !backing.isDetached()) {
+                backing = QImage(frame.size(), imgFormat);
+            }
+            if (!backing.isNull()) {
+                const int srcStride = frame.bytesPerLine(0);
+                const int dstStride = int(backing.bytesPerLine());
+                const int copyBytes = std::min(srcStride, dstStride);
+                const uchar* src = frame.bits(0);
+                if (src && copyBytes > 0) {
+                    for (int row = 0; row < frame.height(); ++row) {
+                        std::memcpy(backing.scanLine(row), src + qsizetype(row) * srcStride, size_t(copyBytes));
+                    }
+                    image = backing;
+                }
+            }
+        }
     }
     frame.unmap();
     return image;

@@ -65,6 +65,7 @@ Rectangle {
                         Layout.preferredWidth: Theme.dp(300)
                         Layout.preferredHeight: Theme.dp(300)
                         source: root.imageUrl
+                        asynchronous: true
                         smooth: false
                         fillMode: Image.PreserveAspectFit
                     }

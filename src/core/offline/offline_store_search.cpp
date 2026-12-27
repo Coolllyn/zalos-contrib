@@ -111,11 +111,34 @@ SearchFilterSql buildSearchFilter(const Db::Database& db, const SearchQuery& par
         else addInClause(filter, QStringLiteral("m.conv_id"), ids);
     }
     if (!parsed.sender.isEmpty()) {
-        const QStringList names = valuesMatching(
-            db, QStringLiteral("SELECT sender_name, sender_name FROM messages WHERE sender_name <> '' GROUP BY sender_name;"),
-            parsed.sender);
-        if (names.isEmpty()) filter.impossible = true;
-        else addInClause(filter, QStringLiteral("m.sender_name"), names);
+        const QString folded = foldForSearch(parsed.sender);
+        if (!convId.isEmpty()) {
+            QStringList names;
+            Db::Query q(db);
+            if (q.prepare(QStringLiteral("SELECT DISTINCT sender_name FROM messages WHERE conv_id = :conv AND sender_name <> '';"))) {
+                q.bindValue(QStringLiteral(":conv"), convId);
+                if (q.exec()) {
+                    while (q.next()) {
+                        const QString name = q.textAt(0);
+                        if (foldForSearch(name).contains(folded)) names << name;
+                    }
+                }
+            }
+            if (names.isEmpty()) filter.impossible = true;
+            else addInClause(filter, QStringLiteral("m.sender_name"), names);
+        } else {
+            const QStringList profileIds = valuesMatching(
+                db, QStringLiteral("SELECT id, name FROM profiles WHERE name <> '';"), parsed.sender);
+            if (!profileIds.isEmpty()) {
+                addInClause(filter, QStringLiteral("m.sender_id"), profileIds);
+            } else {
+                const QStringList names = valuesMatching(
+                    db, QStringLiteral("SELECT sender_name, sender_name FROM messages WHERE sender_name <> '' GROUP BY sender_name;"),
+                    parsed.sender);
+                if (names.isEmpty()) filter.impossible = true;
+                else addInClause(filter, QStringLiteral("m.sender_name"), names);
+            }
+        }
     }
     if (parsed.kind == QLatin1String("link")) {
         filter.sql += QStringLiteral(" AND (m.message_type = 'link' OR m.text LIKE '%://%')");

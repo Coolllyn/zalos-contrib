@@ -39,20 +39,35 @@ Item {
             y: tile.modelData.y
             width: tile.modelData.width
             height: tile.modelData.height
-            ZRoundedImage {
-                id: tileImage
-                visible: !tile.sticker
+            Loader {
+                id: mediaLoader
                 anchors.fill: tile
-                cache: false
-                autoRetryRecent: tile.media.ts > 0 && (TextUtils.nowMs() - tile.media.ts) < 300000
-                animate: runItem.inViewport
-                source: tile.sticker ? "" : tile.media.mediaUrl
-                animatedSource: tile.sticker ? "" : tile.media.animatedUrl
-                errorGlyph: false
+                sourceComponent: tile.sticker ? stickerComp : imageComp
+            }
+            readonly property ZRoundedImage tileImage: tile.sticker ? null : (mediaLoader.item as ZRoundedImage)
+            readonly property ZSticker tileSticker: tile.sticker ? (mediaLoader.item as ZSticker) : null
+            Component {
+                id: imageComp
+                ZRoundedImage {
+                    cache: false
+                    autoRetryRecent: tile.media.ts > 0 && (TextUtils.nowMs() - tile.media.ts) < 300000
+                    animate: runItem.inViewport
+                    source: tile.media.mediaUrl
+                    animatedSource: tile.media.animatedUrl
+                    errorGlyph: false
+                }
+            }
+            Component {
+                id: stickerComp
+                ZSticker {
+                    info: tile.media.stickerInfo
+                    fallbackUrl: tile.media.mediaUrl
+                    playing: tile.sticker && runItem.inViewport
+                }
             }
             ColumnLayout {
                 objectName: "mediaRunExpiredHint"
-                visible: !tile.sticker && tileImage.status === Image.Error
+                visible: !tile.sticker && tile.tileImage !== null && tile.tileImage.status === Image.Error
                 anchors.centerIn: tile
                 spacing: 6
                 ZIcon {
@@ -76,18 +91,10 @@ Item {
                     color: Theme.zaloBlue
                 }
             }
-            ZSticker {
-                id: tileSticker
-                visible: tile.sticker
-                anchors.fill: tile
-                info: tile.media.stickerInfo
-                fallbackUrl: tile.sticker ? tile.media.mediaUrl : ""
-                playing: tileSticker.visible && runItem.inViewport
-            }
             Rectangle {
                 id: stickerPlaceholder
                 anchors.fill: tile
-                visible: tile.sticker && tileSticker.status !== Image.Ready
+                visible: tile.sticker && (tile.tileSticker === null || tile.tileSticker.status !== Image.Ready)
                 radius: 12
                 color: Theme.mediaPlaceholder
                 ZIcon { anchors.centerIn: stickerPlaceholder; name: "sticker"; size: 28; color: ThemeManager.secondaryTextColor }
@@ -108,11 +115,11 @@ Item {
                     if (mouse.button === Qt.RightButton) {
                         runItem.menuRequested(tile, tile.media.menuInfo, mouse.x, mouse.y);
                     } else if (tile.sticker) {
-                        if (tileSticker.status === Image.Ready)
+                        if (tile.tileSticker !== null && tile.tileSticker.status === Image.Ready)
                             ImageViewerState.show(tile.media.viewerItems, 0);
-                    } else if (tileImage.status === Image.Error
+                    } else if (tile.tileImage !== null && tile.tileImage.status === Image.Error
                                && !ZaloClient.isMediaTooLarge(tile.media.mediaUrl)) {
-                        tileImage.retry();
+                        tile.tileImage.retry();
                     } else {
                         runItem.viewerRequested(tile.media.msgId);
                     }

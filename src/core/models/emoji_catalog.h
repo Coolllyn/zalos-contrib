@@ -123,7 +123,7 @@ private:
 
     struct CellEntry {
         int emojiIndex{-1};
-        QString customGlyph;
+        int recentIndex{-1};
     };
 
     void rebuild();
@@ -133,6 +133,7 @@ private:
     int m_columns{8};
     QVector<RowSlice> m_rows;
     QVector<CellEntry> m_cells;
+    QVector<QString> m_recentGlyphs;
 };
 
 }

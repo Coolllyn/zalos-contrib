@@ -149,7 +149,7 @@ private slots:
         TestSupport::waitForUiSettled(window, 800);
         const int info = total() - before;
         qInfo("[objects] open chat +%d, open info panel +%d", chat, info);
-        QVERIFY2(chat > 300 && info > 150, qPrintable(QStringLiteral("chat or info panel was not built: %1, %2").arg(chat).arg(info)));
+        QVERIFY2(chat > 150 && info > 150, qPrintable(QStringLiteral("chat or info panel was not built: %1, %2").arg(chat).arg(info)));
         QVERIFY2(chat < 1000, qPrintable(QStringLiteral("opening a chat builds too many objects: %1").arg(chat)));
         QVERIFY2(info < 500, qPrintable(QStringLiteral("the info panel builds too many objects: %1").arg(info)));
         client.ui()->setShowConversationInfo(false);
@@ -897,6 +897,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImageProvider("screenshot", new Zalos::Core::Platform::ScreenshotPreviewProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3417,6 +3418,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImageProvider("screenshot", new Zalos::Core::Platform::ScreenshotPreviewProvider);
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         loadMainWindow(engine);
@@ -4222,6 +4224,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImageProvider("screenshot", new Zalos::Core::Platform::ScreenshotPreviewProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);

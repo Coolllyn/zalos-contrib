@@ -17,11 +17,35 @@ constexpr int kFrameMs = 16;
 
 DrawnItem::DrawnItem(QQuickItem* parent) : QQuickItem(parent) {
     setFlag(ItemHasContents, true);
-    if (auto* theme = ThemeManager::s_instance) connect(theme, &ThemeManager::lookChanged, this, &DrawnItem::refresh);
+    if (auto* theme = ThemeManager::s_instance) connect(theme, &ThemeManager::lookChanged, this, &DrawnItem::onThemeChanged);
+}
+
+void DrawnItem::onThemeChanged() {
+    markThemeDirty();
+    if (!isVisible()) {
+        m_themeDirty = true;
+        return;
+    }
+    refresh();
+}
+
+void DrawnItem::setBatching(bool batching) {
+    if (m_batching == batching) return;
+    m_batching = batching;
+    if (!m_batching && m_pendingRefresh) {
+        m_pendingRefresh = false;
+        refresh();
+    }
 }
 
 void DrawnItem::refresh() {
     if (!ready()) return;
+    if (m_batching) {
+        m_pendingRefresh = true;
+        return;
+    }
+    m_themeDirty = false;
+    m_pendingRefresh = false;
     measure();
     repaint();
 }
@@ -58,6 +82,7 @@ void DrawnItem::itemChange(ItemChange change, const ItemChangeData& value) {
     QQuickItem::itemChange(change, value);
     if (change == ItemSceneChange) refresh();
     else if (change == ItemDevicePixelRatioHasChanged) repaint();
+    else if (change == ItemVisibleHasChanged && value.boolValue && (m_themeDirty || m_pendingRefresh)) refresh();
 }
 
 }

@@ -68,6 +68,7 @@ bool ZaloOfflineStore::snapshotAt(const QString& dbPath, const QString& destPath
     }
     Db::Database copy = Db::Database::open(destPath, Db::OpenMode::ReadWrite);
     if (!copy.isOpen()) return false;
+    copy.applyOptions({});
     if (!owner.isEmpty() && storedOwner(copy) != owner) return false;
     Db::Query q(copy);
     const bool indexed = q.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE name = 'messages_fts';")) && q.next();
@@ -91,6 +92,7 @@ ZaloOfflineStore::ExportSummary readExportSummary(const Db::Database& db, const 
 ZaloOfflineStore::ExportSummary ZaloOfflineStore::exportSummaryAt(const QString& dbPath) {
     if (dbPath.isEmpty() || !QFileInfo::exists(dbPath)) return {};
     Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly);
+    if (db.isOpen()) db.applyOptions({});
     return db.isOpen() ? readExportSummary(db, dbPath) : ExportSummary{};
 }
 
@@ -407,22 +409,20 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
                     bindVariantAt(insert, 22, 0);
                 }
                 if (!keptIds.isEmpty() && !forcedRecall) {
-                    QJsonObject raw = decodeRaw(rows.value(20));
-                    QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
-                    auto idText = [](const QJsonValue& value) { return Zalos::Core::jsonIdText(value); };
-                    QString skipped = rows.textAt(16);
-                    for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
-                        if (!skipped.isEmpty() && skipped != QLatin1String("0")) break;
-                        skipped = idText(quote.value(field));
-                    }
-                    if (const auto kept = keptIds.constFind(skipped); kept != keptIds.cend()) {
-                        bindVariantAt(insert, 16, *kept);
-                        for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
-                            if (idText(quote.value(field)) == skipped) quote.insert(field, *kept);
-                        }
-                        if (!quote.isEmpty()) {
-                            raw.insert(QStringLiteral("quote"), quote);
-                            bindVariantAt(insert, 20, encodeRaw(raw));
+                    const QString skipped = rows.textAt(16);
+                    if (!skipped.isEmpty() && skipped != QLatin1String("0")) {
+                        if (const auto kept = keptIds.constFind(skipped); kept != keptIds.cend()) {
+                            bindVariantAt(insert, 16, *kept);
+                            QJsonObject raw = decodeRaw(rows.value(20));
+                            QJsonObject quote = raw.value(QStringLiteral("quote")).toObject();
+                            auto idText = [](const QJsonValue& value) { return Zalos::Core::jsonIdText(value); };
+                            for (const auto& field : {QStringLiteral("globalMsgId"), QStringLiteral("msgId")}) {
+                                if (idText(quote.value(field)) == skipped) quote.insert(field, *kept);
+                            }
+                            if (!quote.isEmpty()) {
+                                raw.insert(QStringLiteral("quote"), quote);
+                                bindVariantAt(insert, 20, encodeRaw(raw));
+                            }
                         }
                     }
                 }

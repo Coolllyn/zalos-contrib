@@ -23,15 +23,8 @@ QVector<QVariantMap> toMaps(const QVariantList& list) {
     return out;
 }
 
-QString displayTitle(const QVariantMap& m) {
-    const QString title = m.value(QStringLiteral("title")).toString();
-    return title.isEmpty() ? m.value(QStringLiteral("url")).toString() : title;
-}
-
-QString timeTextOf(const QVariantMap& m) {
-    const QString timeStr = m.value(QStringLiteral("timeStr")).toString();
+QString timeTextOf(const QString& timeStr, double ts) {
     if (!timeStr.isEmpty()) return timeStr;
-    const double ts = m.value(QStringLiteral("ts")).toDouble();
     if (ts <= 0.0 || ts < kEpochFloorMs) return {};
     return QDateTime::fromMSecsSinceEpoch(qint64(ts)).toString(QStringLiteral("dd/MM/yyyy HH:mm"));
 }
@@ -47,26 +40,26 @@ int CloudItemsModel::rowCount(const QModelIndex& parent) const {
 
 QVariant CloudItemsModel::data(const QModelIndex& index, int role) const {
     if (!index.isValid() || index.row() >= m_view.size()) return {};
-    const QVariantMap& m = m_source.at(m_view.at(index.row()));
+    const Item& item = m_source.at(m_view.at(index.row()));
     switch (role) {
-    case MsgIdRole: return m.value(QStringLiteral("msgId")).toString();
-    case ItemTypeRole: return m.value(QStringLiteral("itemType")).toString();
-    case TitleRole: return m.value(QStringLiteral("title")).toString();
-    case UrlRole: return m.value(QStringLiteral("url")).toString();
-    case ThumbRole: return m.value(QStringLiteral("thumb")).toString();
-    case IsVideoRole: return m.value(QStringLiteral("isVideo")).toBool();
-    case FileSizeRole: return m.value(QStringLiteral("fileSize")).toDouble();
-    case BinBankRole: return m.value(QStringLiteral("binBank")).toInt();
-    case LabelRole: return displayTitle(m);
-    case TimeTextRole: return timeTextOf(m);
-    case DayKeyRole: return groupedByDay() ? m.value(QStringLiteral("dayKey")).toString() : QString();
-    case PickedRole: return m_selected.contains(m.value(QStringLiteral("msgId")).toString());
+    case MsgIdRole: return item.msgId;
+    case ItemTypeRole: return item.itemType;
+    case TitleRole: return item.title;
+    case UrlRole: return item.url;
+    case ThumbRole: return item.thumb;
+    case IsVideoRole: return item.isVideo;
+    case FileSizeRole: return item.fileSize;
+    case BinBankRole: return item.binBank;
+    case LabelRole: return item.title.isEmpty() ? item.url : item.title;
+    case TimeTextRole: return timeTextOf(item.timeStr, item.ts);
+    case DayKeyRole: return groupedByDay() ? item.dayKey : QString();
+    case PickedRole: return m_selected.contains(item.msgId);
     default: return {};
     }
 }
 
 QHash<int, QByteArray> CloudItemsModel::roleNames() const {
-    return {
+    static const QHash<int, QByteArray> kRoles{
         {MsgIdRole, "msgId"},
         {ItemTypeRole, "itemType"},
         {TitleRole, "title"},
@@ -80,6 +73,7 @@ QHash<int, QByteArray> CloudItemsModel::roleNames() const {
         {DayKeyRole, "dayKey"},
         {PickedRole, "picked"}
     };
+    return kRoles;
 }
 
 void CloudItemsModel::setActiveTab(int tab) {
@@ -102,22 +96,44 @@ void CloudItemsModel::setSearchText(const QString& text) {
 }
 
 void CloudItemsModel::refresh() {
-    const QVector<QVariantMap> all = toMaps(m_provider(QStringLiteral("all")));
+    const auto parseMaps = [](const QVector<QVariantMap>& maps) {
+        QVector<Item> out;
+        out.reserve(maps.size());
+        for (const QVariantMap& m : maps) {
+            Item item;
+            item.msgId = m.value(QStringLiteral("msgId")).toString();
+            item.itemType = m.value(QStringLiteral("itemType")).toString();
+            item.title = m.value(QStringLiteral("title")).toString();
+            item.url = m.value(QStringLiteral("url")).toString();
+            item.thumb = m.value(QStringLiteral("thumb")).toString();
+            item.timeStr = m.value(QStringLiteral("timeStr")).toString();
+            item.dayKey = m.value(QStringLiteral("dayKey")).toString();
+            item.foldedTitle = foldForSearch(item.title);
+            item.foldedUrl = foldForSearch(item.url);
+            item.ts = m.value(QStringLiteral("ts")).toDouble();
+            item.fileSize = m.value(QStringLiteral("fileSize")).toDouble();
+            item.binBank = m.value(QStringLiteral("binBank")).toInt();
+            item.isVideo = m.value(QStringLiteral("isVideo")).toBool();
+            out.append(std::move(item));
+        }
+        return out;
+    };
+
+    const QVector<QVariantMap> allMaps = toMaps(m_provider(QStringLiteral("all")));
     QList<int> counts(kTabKeys.size(), 0);
-    counts[0] = int(all.size());
-    for (const QVariantMap& m : all) {
+    counts[0] = int(allMaps.size());
+    for (const QVariantMap& m : allMaps) {
         const int idx = kTabKeys.indexOf(m.value(QStringLiteral("itemType")).toString());
         if (idx > 0) ++counts[idx];
     }
     m_tabCounts = counts;
     emit countsChanged();
 
-    setSource(m_activeTab == 0 ? all : toMaps(m_provider(kTabKeys.at(m_activeTab))));
+    setSource(parseMaps(m_activeTab == 0 ? allMaps : toMaps(m_provider(kTabKeys.at(m_activeTab)))));
 
     QStringList kept;
-    for (const QVariantMap& m : std::as_const(m_source)) {
-        const QString id = m.value(QStringLiteral("msgId")).toString();
-        if (m_selected.contains(id)) kept.append(id);
+    for (const Item& item : std::as_const(m_source)) {
+        if (m_selected.contains(item.msgId)) kept.append(item.msgId);
     }
     m_selected = kept;
     emit selectionChanged();
@@ -149,12 +165,12 @@ void CloudItemsModel::prepareMenu(const QString& msgId) {
 
 QVariantMap CloudItemsModel::rowAt(int row) const {
     if (row < 0 || row >= m_view.size()) return {};
-    const QVariantMap& m = m_source.at(m_view.at(row));
+    const Item& item = m_source.at(m_view.at(row));
     return {
-        {QStringLiteral("msgId"), m.value(QStringLiteral("msgId"))},
-        {QStringLiteral("itemType"), m.value(QStringLiteral("itemType"))},
-        {QStringLiteral("title"), m.value(QStringLiteral("title"))},
-        {QStringLiteral("url"), m.value(QStringLiteral("url"))}
+        {QStringLiteral("msgId"), item.msgId},
+        {QStringLiteral("itemType"), item.itemType},
+        {QStringLiteral("title"), item.title},
+        {QStringLiteral("url"), item.url}
     };
 }
 
@@ -166,17 +182,17 @@ void CloudItemsModel::clearSelection() {
 
 void CloudItemsModel::dropItems(const QStringList& msgIds) {
     if (msgIds.isEmpty()) return;
-    QVector<QVariantMap> kept;
+    QVector<Item> kept;
     kept.reserve(m_source.size());
     bool removed = false;
-    for (const QVariantMap& m : std::as_const(m_source)) {
-        if (!msgIds.contains(m.value(QStringLiteral("msgId")).toString())) {
-            kept.append(m);
+    for (const Item& item : std::as_const(m_source)) {
+        if (!msgIds.contains(item.msgId)) {
+            kept.append(item);
             continue;
         }
         removed = true;
         m_tabCounts[0] = std::max(0, m_tabCounts.at(0) - 1);
-        const int idx = kTabKeys.indexOf(m.value(QStringLiteral("itemType")).toString());
+        const int idx = kTabKeys.indexOf(item.itemType);
         if (idx > 0) m_tabCounts[idx] = std::max(0, m_tabCounts.at(idx) - 1);
     }
     const qsizetype selectedBefore = m_selected.size();
@@ -196,27 +212,18 @@ void CloudItemsModel::dropItems(const QStringList& msgIds) {
     rebuildView();
 }
 
-void CloudItemsModel::setSource(QVector<QVariantMap> source) {
+void CloudItemsModel::setSource(QVector<Item> source) {
     m_source = std::move(source);
     m_titleRank.clear();
-    m_keys.clear();
-    m_keys.reserve(m_source.size());
-    for (const QVariantMap& m : std::as_const(m_source)) {
-        m_keys.append({foldForSearch(m.value(QStringLiteral("title")).toString()),
-                       foldForSearch(m.value(QStringLiteral("url")).toString()),
-                       m.value(QStringLiteral("ts")).toDouble(), m.value(QStringLiteral("fileSize")).toDouble()});
-    }
 }
 
 const QVector<int>& CloudItemsModel::titleRanks() {
     if (m_titleRank.size() == m_source.size()) return m_titleRank;
-    QVector<QString> titles;
-    titles.reserve(m_source.size());
-    for (const QVariantMap& m : std::as_const(m_source)) titles.append(m.value(QStringLiteral("title")).toString());
     QVector<int> order(m_source.size());
     for (int i = 0; i < order.size(); ++i) order[i] = i;
+    const QVector<Item>& source = m_source;
     std::stable_sort(order.begin(), order.end(),
-                     [&titles](int a, int b) { return QString::localeAwareCompare(titles.at(a), titles.at(b)) < 0; });
+                     [&source](int a, int b) { return QString::localeAwareCompare(source.at(a).title, source.at(b).title) < 0; });
     m_titleRank.resize(m_source.size());
     for (int pos = 0; pos < order.size(); ++pos) m_titleRank[order.at(pos)] = pos;
     return m_titleRank;
@@ -226,19 +233,19 @@ void CloudItemsModel::rebuildView() {
     const QString needle = foldForSearch(m_searchText.trimmed());
     QVector<int> next;
     next.reserve(m_source.size());
-    for (int i = 0; i < m_keys.size(); ++i) {
-        const SourceKeys& k = m_keys.at(i);
-        if (!needle.isEmpty() && !k.foldedTitle.contains(needle) && !k.foldedUrl.contains(needle)) continue;
+    for (int i = 0; i < m_source.size(); ++i) {
+        const Item& item = m_source.at(i);
+        if (!needle.isEmpty() && !item.foldedTitle.contains(needle) && !item.foldedUrl.contains(needle)) continue;
         next.append(i);
     }
 
-    const QVector<SourceKeys>& keys = m_keys;
+    const QVector<Item>& source = m_source;
     switch (m_sortMode) {
     case 0:
-        std::stable_sort(next.begin(), next.end(), [&keys](int a, int b) { return keys.at(a).ts > keys.at(b).ts; });
+        std::stable_sort(next.begin(), next.end(), [&source](int a, int b) { return source.at(a).ts > source.at(b).ts; });
         break;
     case 1:
-        std::stable_sort(next.begin(), next.end(), [&keys](int a, int b) { return keys.at(a).ts < keys.at(b).ts; });
+        std::stable_sort(next.begin(), next.end(), [&source](int a, int b) { return source.at(a).ts < source.at(b).ts; });
         break;
     case 2: {
         const QVector<int>& rank = titleRanks();
@@ -247,11 +254,11 @@ void CloudItemsModel::rebuildView() {
     }
     case 4:
         std::stable_sort(next.begin(), next.end(),
-                         [&keys](int a, int b) { return keys.at(a).fileSize < keys.at(b).fileSize; });
+                         [&source](int a, int b) { return source.at(a).fileSize < source.at(b).fileSize; });
         break;
     default:
         std::stable_sort(next.begin(), next.end(),
-                         [&keys](int a, int b) { return keys.at(a).fileSize > keys.at(b).fileSize; });
+                         [&source](int a, int b) { return source.at(a).fileSize > source.at(b).fileSize; });
         break;
     }
 

@@ -165,6 +165,7 @@ Item {
         active: root.animate && TextUtils.urlText(root.animatedSource) !== ""
         sourceComponent: AnimatedImage {
             source: root.animatedSource
+            asynchronous: true
             cache: false
             smooth: true
             fillMode: img.fillMode

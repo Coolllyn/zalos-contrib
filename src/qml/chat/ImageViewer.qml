@@ -354,6 +354,7 @@ Rectangle {
                 id: animPhoto
                 anchors.fill: parent
                 source: (!root.isVideo && root.isAnimated && root.currentUrl !== "") ? root.currentUrl : ""
+                asynchronous: true
                 cache: false
                 smooth: true
                 fillMode: Image.PreserveAspectFit
@@ -421,9 +422,7 @@ Rectangle {
                         } else if (root.currentDrawTool === "arrow") {
                             root.currentStroke = root.strokes.startStroke("arrow", root.drawHex, mouse.x, mouse.y);
                         } else if (root.currentDrawTool === "text") {
-                            textInputDialog.targetX = mouse.x;
-                            textInputDialog.targetY = mouse.y;
-                            textInputDialog.open();
+                            root.openTextInputDialog(mouse.x, mouse.y);
                         }
                     }
                     onPositionChanged: function(mouse: MouseEvent): void {
@@ -908,57 +907,76 @@ Rectangle {
         }
     }
 
-    ImageViewerAnnotateBar {
-        id: annotationBar
+    Loader {
+        id: annotationBarLoader
         anchors.top: topBar.bottom
         anchors.topMargin: Theme.dp(12)
         anchors.horizontalCenter: root.horizontalCenter
         z: 10
-        visible: root.annotating && !root.isVideo
-        maxBarWidth: root.width - Theme.dp(24)
-        currentTool: root.currentDrawTool
-        drawHex: root.drawHex
-        strokeCount: root.strokeCount
-        undoShortcut: root.undoShortcut
-        onToolSelected: function(tool: string): void {
-            root.currentDrawTool = tool;
+        active: root.annotating && !root.isVideo
+        visible: active
+        sourceComponent: ImageViewerAnnotateBar {
+            maxBarWidth: root.width - Theme.dp(24)
+            currentTool: root.currentDrawTool
+            drawHex: root.drawHex
+            strokeCount: root.strokeCount
+            undoShortcut: root.undoShortcut
+            onToolSelected: function(tool: string): void {
+                root.currentDrawTool = tool;
+            }
+            onColorSelected: function(hex: string): void {
+                root.drawHex = hex;
+            }
+            onUndoRequested: root.strokes.removeLast()
+            onClearRequested: {
+                root.currentStroke = null;
+                root.strokes.clear();
+            }
+            onDoneRequested: ImageViewerState.annotating = false
         }
-        onColorSelected: function(hex: string): void {
-            root.drawHex = hex;
-        }
-        onUndoRequested: root.strokes.removeLast()
-        onClearRequested: {
-            root.currentStroke = null;
-            root.strokes.clear();
-        }
-        onDoneRequested: ImageViewerState.annotating = false
     }
 
-    ZConfirmDialog {
-        id: textInputDialog
-        property real targetX: 0
-        property real targetY: 0
-        maxWidth: 300
-        title: I18n.t("Nhập ghi chú", "Enter note")
-        okText: I18n.t("Thêm", "Add")
-        onOpened: annotationField.forceActiveFocus()
-        ZTextField {
-            id: annotationField
-            Layout.fillWidth: true
-            placeholderText: I18n.t("Nội dung ghi chú...", "Note text...")
-            onAccepted: textInputDialog.accept()
-        }
-        onAccepted: {
-            root.pendingNote = TextUtils.trimmed(annotationField.text);
-            if (!TextUtils.isBlank(root.pendingNote)) {
-                const hex = root.drawHex;
-                const posX = textInputDialog.targetX;
-                const posY = textInputDialog.targetY;
-                const strokes = root.strokes;
-                strokes.appendText(hex, root.pendingNote, posX, posY);
+    property ZConfirmDialog textInputDialogItem: null
+    property real pendingTextX: 0
+    property real pendingTextY: 0
+    function openTextInputDialog(px: real, py: real): void {
+        root.pendingTextX = px;
+        root.pendingTextY = py;
+        if (!root.textInputDialogItem)
+            root.textInputDialogItem = textInputDialogComponent.createObject(root) as ZConfirmDialog;
+        root.textInputDialogItem.open();
+    }
+    Component {
+        id: textInputDialogComponent
+        ZConfirmDialog {
+            id: textInputDialog
+            maxWidth: 300
+            title: I18n.t("Nhập ghi chú", "Enter note")
+            okText: I18n.t("Thêm", "Add")
+            onOpened: annotationField.forceActiveFocus()
+            onClosed: {
+                const d = textInputDialog;
+                if (root.textInputDialogItem === d) root.textInputDialogItem = null;
+                d.destroy();
             }
-            annotationField.text = "";
+            ZTextField {
+                id: annotationField
+                Layout.fillWidth: true
+                placeholderText: I18n.t("Nội dung ghi chú...", "Note text...")
+                onAccepted: textInputDialog.accept()
+            }
+            onAccepted: {
+                root.pendingNote = TextUtils.trimmed(annotationField.text);
+                if (!TextUtils.isBlank(root.pendingNote)) {
+                    const hex = root.drawHex;
+                    const posX = root.pendingTextX;
+                    const posY = root.pendingTextY;
+                    const strokes = root.strokes;
+                    strokes.appendText(hex, root.pendingNote, posX, posY);
+                }
+                annotationField.text = "";
+            }
+            onRejected: annotationField.text = ""
         }
-        onRejected: annotationField.text = ""
     }
 }

@@ -103,9 +103,8 @@ struct AccountState {
     QHash<QString, CachePagingKey> m_cachePagingInFlight;
     QHash<QString, QVector<std::function<void()>>> m_cacheMergeWaiters;
     QStringList m_residentThreads;
-    QSet<QString> m_recentIds;
+    BoundedSet<QString> m_recentIds;
     QSet<QString> m_preloadPendingIds;
-    QStringList m_recentIdOrder;
     QHash<QString, qint64> m_muteUntil;
     QHash<QString, GroupRoster> m_groupRosters;
     QHash<QString, QVariantList> m_draftMentions;
@@ -126,8 +125,7 @@ struct AccountState {
     QStringList m_currentMentionIds;
     int m_composerUrgency{0};
     QHash<QString, int> m_pendingUrgency;
-    QHash<QString, QString> m_scrollAnchors;
-    QStringList m_scrollAnchorOrder;
+    BoundedHash<QString, QString> m_scrollAnchors;
     QVariantList m_pendingDraftAttachments;
     QHash<QString, QVariantList> m_parkedAttachments;
     bool m_showSyncPrompt{false};

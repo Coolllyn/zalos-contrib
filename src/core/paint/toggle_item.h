@@ -52,8 +52,10 @@ signals:
 protected:
     void activate() override;
     void measure() override;
+    void frame() override;
     bool animating() const override { return m_track.running() || m_knob.running(); }
     void paintBack(QSGNode* parent, qreal dpr) const override;
+    void patchBack(QSGNode* back) const override;
     void paintFront(QSGNode* parent, qreal dpr) const override;
 
 private:

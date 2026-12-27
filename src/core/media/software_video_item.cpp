@@ -103,6 +103,7 @@ void SoftwareVideoItem::onVideoFrameChanged(const QVideoFrame& frame) {
         {
             QMutexLocker lock(&m_mutex);
             m_image = QImage();
+            m_spareImage = QImage();
             m_dirty = true;
             m_pendingFrame = QVideoFrame();
             m_hasPendingFrame = false;
@@ -138,9 +139,17 @@ void SoftwareVideoItem::convertPendingFrame() {
         return;
     }
     m_converting = true;
-    convertPool().start([self = QPointer<SoftwareVideoItem>(this), frame, generation = m_generation]() {
-        const QImage image = convertVideoFrame(frame);
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, image, generation]() {
+    QImage backing;
+    {
+        QMutexLocker lock(&m_mutex);
+        backing = std::move(m_spareImage);
+        m_spareImage = QImage();
+    }
+    convertPool().start([self = QPointer<SoftwareVideoItem>(this), frame, generation = m_generation,
+                         backing = std::move(backing)]() mutable {
+        QImage image = convertVideoFrame(frame, backing);
+        backing = QImage();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, image = std::move(image), generation]() {
             if (!self) return;
             self->m_converting = false;
             if (generation == self->m_generation) self->showImage(image);
@@ -153,6 +162,7 @@ void SoftwareVideoItem::showImage(const QImage& img) {
     if (img.isNull()) return;
     {
         QMutexLocker lock(&m_mutex);
+        m_spareImage = std::move(m_image);
         m_image = img;
         m_dirty = true;
     }

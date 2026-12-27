@@ -25,6 +25,11 @@ protected:
 
     void refresh();
     void run(Tween& tween, qreal target, int duration);
+    void setBatching(bool batching);
+    bool batching() const { return m_batching; }
+    void markDirty() { m_pendingRefresh = true; }
+    bool isDirty() const { return m_pendingRefresh; }
+    virtual void markThemeDirty() {}
 
     template <typename Owner, typename T, typename V>
     bool assign(T& field, const V& value, void (Owner::*changed)()) {
@@ -41,7 +46,12 @@ protected:
     void itemChange(ItemChange change, const ItemChangeData& value) override;
 
 private:
+    void onThemeChanged();
+
     QBasicTimer m_frameTimer;
+    bool m_themeDirty{false};
+    bool m_batching{false};
+    bool m_pendingRefresh{false};
 };
 
 }

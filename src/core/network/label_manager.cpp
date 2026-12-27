@@ -104,7 +104,7 @@ void LabelManager::applyServer(const QJsonObject& data) {
 }
 
 void LabelManager::reset() {
-    ++m_generation;
+    dropPendingReplies();
     m_data = {};
     m_version = 0;
     m_loaded = false;
@@ -133,11 +133,9 @@ void LabelManager::publish() {
 void LabelManager::reload() {
     ZaloSession* s = session();
     if (!s) return;
-    QPointer<LabelManager> self(this);
-    const quint64 gen = m_generation;
-    s->fetchLabels([self, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (self && ok && gen == self->m_generation) self->applyServer(data.toObject());
-    });
+    s->fetchLabels(whileCurrent([this](bool ok, const QJsonValue& data, const QString&, int) {
+        if (ok) applyServer(data.toObject());
+    }));
 }
 
 int LabelManager::labelOf(const QString& convId) const {

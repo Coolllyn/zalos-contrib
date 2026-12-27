@@ -1,7 +1,8 @@
 #include "poll_board.h"
 
 #include "models/poll_view.h"
-#include "zalo_client_internal.h"
+#include "base/bounded_hash.h"
+#include "base/json_view.h"
 #include "zalo_session.h"
 
 #include <QDateTime>
@@ -12,8 +13,6 @@
 #include <utility>
 
 namespace Zalos::Core::Network {
-
-using namespace Detail;
 
 namespace {
 constexpr int kClosedPollError = 166;

@@ -44,7 +44,7 @@ public:
     int pinLimit() const { return m_boards.value(m_current).limit; }
 
     void setCurrent(const QString& convId);
-    void reset();
+    void reset() override;
     bool handleControl(const QString& act, const QJsonValue& data);
 
     Q_INVOKABLE void reload();
@@ -87,7 +87,6 @@ private:
 
     Hooks m_hooks;
     QHash<QString, Board> m_boards;
-    quint64 m_generation{0};
     QString m_current;
 };
 

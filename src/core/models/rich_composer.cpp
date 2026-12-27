@@ -581,11 +581,16 @@ QVariantList RichComposer::styles() const {
 }
 
 QVariantList RichComposer::exportStyles(const QTextDocument* document) {
-    QVariantList out;
-    if (!document) return out;
+    struct StyleSpan {
+        int start{0};
+        int len{0};
+        QString st;
+    };
+    QVector<StyleSpan> spans;
+    if (!document) return {};
     QHash<QString, std::pair<int, int>> open;
-    auto flush = [&out](const QString& st, const std::pair<int, int>& r) {
-        if (r.second > r.first) out.append(QVariantMap{{"start", r.first}, {"len", r.second - r.first}, {"st", st}});
+    auto flush = [&spans](const QString& st, const std::pair<int, int>& r) {
+        if (r.second > r.first) spans.append(StyleSpan{r.first, r.second - r.first, st});
     };
     for (QTextBlock b = document->begin(); b.isValid(); b = b.next()) {
         const QString list = listKey(b);
@@ -615,11 +620,14 @@ QVariantList RichComposer::exportStyles(const QTextDocument* document) {
         }
     }
     for (auto o = open.cbegin(); o != open.cend(); ++o) flush(o.key(), *o);
-    std::sort(out.begin(), out.end(), [](const QVariant& a, const QVariant& b) {
-        const QVariantMap x = a.toMap(), y = b.toMap();
-        return x.value("start").toInt() != y.value("start").toInt() ? x.value("start").toInt() < y.value("start").toInt()
-                                                                    : x.value("st").toString() < y.value("st").toString();
+    std::sort(spans.begin(), spans.end(), [](const StyleSpan& a, const StyleSpan& b) {
+        return a.start != b.start ? a.start < b.start : a.st < b.st;
     });
+    QVariantList out;
+    out.reserve(spans.size());
+    for (const StyleSpan& s : spans) {
+        out.append(QVariantMap{{"start", s.start}, {"len", s.len}, {"st", s.st}});
+    }
     return out;
 }
 

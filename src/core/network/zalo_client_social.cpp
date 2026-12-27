@@ -156,7 +156,6 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
-    if (!extras.isEmpty()) m_apiClient->session()->setPhotoSendExtras(cliMsgId, extras);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
         [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (!ok) {
@@ -172,7 +171,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
             if (!cdnUrl.isEmpty()) m_messageModel->setMedia(convId, localId, cdnUrl);
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
-        }, cliMsgId, ttl);
+        }, cliMsgId, ttl, extras);
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
@@ -231,9 +230,8 @@ bool ZaloClient::isImageFailureTransient(const QString& url) const {
 }
 
 QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) const {
-    for (const auto& item : m_messageModel->threadOf(convId)) {
-        if (item.id == msgId) return leftWhole(item.text.simplified(), 80);
-    }
+    const Models::MessageItem item = m_messageModel->message(convId, msgId);
+    if (!item.id.isEmpty()) return leftWhole(item.text.simplified(), 80);
     return m_offlineStore ? leftWhole(m_offlineStore->messageText(msgId).simplified(), 80) : QString();
 }
 
@@ -300,10 +298,11 @@ bool ZaloClient::canModerateCurrent() const {
 }
 
 QString ZaloClient::copyMessages(const QStringList& msgIds) {
+    const QSet<QString> wanted(msgIds.cbegin(), msgIds.cend());
     const QString convId = m_currentConvId;
     QStringList lines;
     for (const auto& m : m_messageModel->threadOf(convId)) {
-        if (!msgIds.contains(m.id) || !(Models::MessageModel::actionsFor(m) & Models::MessageModel::ActionCopy)) continue;
+        if (!wanted.contains(m.id) || !(Models::MessageModel::actionsFor(m) & Models::MessageModel::ActionCopy)) continue;
         const QString text = m.text.trimmed();
         if (text.isEmpty()) continue;
         lines << messageCopyLine(m.ts, m.senderName, text);
@@ -314,10 +313,11 @@ QString ZaloClient::copyMessages(const QStringList& msgIds) {
 }
 
 void ZaloClient::openForwardModalMulti(const QStringList& msgIds) {
+    const QSet<QString> wanted(msgIds.cbegin(), msgIds.cend());
     QStringList ordered;
     int skipped = 0;
     for (const auto& m : m_messageModel->threadOf(m_currentConvId)) {
-        if (!msgIds.contains(m.id)) continue;
+        if (!wanted.contains(m.id)) continue;
         if (Models::MessageModel::actionsFor(m) & Models::MessageModel::ActionForward) ordered << m.id;
         else ++skipped;
     }
@@ -382,16 +382,18 @@ void ZaloClient::forwardMessageIdsTo(const QString& targetThreadId, const QStrin
     auto index = std::make_shared<int>(0);
     auto succeeded = std::make_shared<int>(0);
     auto step = std::make_shared<std::function<void()>>();
-    *step = [guard, ids, targetThreadId, index, succeeded, step]() {
+    const std::weak_ptr<std::function<void()>> weakStep = step;
+    *step = [guard, ids, targetThreadId, index, succeeded, weakStep]() {
         if (!guard) return;
         if (*index >= ids.size()) {
             emit guard->forwardResult(targetThreadId, *succeeded > 0);
             return;
         }
         const QString id = ids.at((*index)++);
-        guard->sendForward(targetThreadId, id, false, [guard, step, succeeded](bool ok) {
+        guard->sendForward(targetThreadId, id, false, [guard, weakStep, succeeded](bool ok) {
             if (ok) ++*succeeded;
-            if (guard) QTimer::singleShot(150, guard, [step]() { (*step)(); });
+            if (!guard) return;
+            if (const auto next = weakStep.lock()) QTimer::singleShot(150, guard, [next]() { (*next)(); });
         });
     };
     (*step)();
@@ -687,8 +689,9 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
 
 void ZaloClient::refreshPresence() {
     if (!m_isLoggedIn || !m_windowVisible) return;
-    m_apiClient->session()->fetchFriendOnlines([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || !m_windowVisible) return;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchFriendOnlines([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok || !m_windowVisible || gen != m_logoutGen) return;
         QSet<QString> online;
         for (const QJsonValue& v : data.toObject().value("onlines").toArray()) {
             online.insert(idOf(v.toObject().value("userId")));
@@ -701,8 +704,8 @@ void ZaloClient::refreshPresence() {
         }
 
         if (!m_currentConvId.isEmpty() && !currentConversationIsGroup() && !m_onlineIds.contains(m_currentConvId)) {
-            m_apiClient->session()->fetchLastOnline(m_currentConvId, [this, convId = m_currentConvId](bool ok2, const QJsonValue& data2, const QString&, int) {
-                if (!ok2 || convId != m_currentConvId) return;
+            m_apiClient->session()->fetchLastOnline(m_currentConvId, [this, convId = m_currentConvId, gen](bool ok2, const QJsonValue& data2, const QString&, int) {
+                if (!ok2 || gen != m_logoutGen || convId != m_currentConvId) return;
                 const QJsonObject obj = data2.toObject();
                 if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
                 qint64 ts = obj.value("lastOnline").toVariant().toLongLong();
@@ -726,7 +729,7 @@ void ZaloClient::handlePresencePush(const QString& userId, qint64 lastOnline, in
             else m_onlineIds.remove(userId);
             m_conversationModel->setOnline(userId, isOnline);
             m_contactModel->setOnline(userId, isOnline);
-            emit conversationStatusChanged();
+            if (userId == m_currentConvId) emit conversationStatusChanged();
         }
     }
     if (userId == m_currentConvId && !currentConversationIsGroup() && lastOnline > 0) {
@@ -789,8 +792,9 @@ void ZaloClient::requestHiddenFlow(const QString& flow, const QString& id, bool 
 
 void ZaloClient::loadArchivedChats() {
     if (!m_isLoggedIn) return;
-    m_apiClient->session()->fetchArchivedChats([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchArchivedChats([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok || gen != m_logoutGen) return;
         m_archivedThreads.clear();
         for (const QJsonValue& v : data.toObject().value("items").toArray()) {
             const QJsonObject o = v.toObject();
@@ -807,8 +811,9 @@ void ZaloClient::loadArchivedChats() {
 
 void ZaloClient::loadAutoDeleteSettings() {
     if (!m_isLoggedIn) return;
-    m_apiClient->session()->fetchAutoDeleteChats([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+    const quint64 gen = m_logoutGen;
+    m_apiClient->session()->fetchAutoDeleteChats([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok || gen != m_logoutGen) return;
         m_autoDeleteTtl.clear();
         for (const QJsonValue& v : data.toObject().value("convers").toArray()) {
             const QJsonObject o = v.toObject();
@@ -940,7 +945,18 @@ bool ZaloClient::currentConversationIsOfficial() const {
     const QString name = m_currentConvName.isEmpty() && !m_currentConvId.isEmpty()
                              ? m_conversationModel->conversation(m_currentConvId).name
                              : m_currentConvName;
-    return isOfficialOrSystemAccount(m_currentConvId, name);
+    if (m_officialCacheConvId == m_currentConvId && m_officialCacheName == name
+        && m_officialCacheKnown == m_officialIds.contains(m_currentConvId)
+        && m_officialCacheFriend == m_friendIds.contains(m_currentConvId)) {
+        return m_officialCacheResult;
+    }
+    const bool result = isOfficialOrSystemAccount(m_currentConvId, name);
+    m_officialCacheConvId = m_currentConvId;
+    m_officialCacheName = name;
+    m_officialCacheKnown = m_officialIds.contains(m_currentConvId);
+    m_officialCacheFriend = m_friendIds.contains(m_currentConvId);
+    m_officialCacheResult = result;
+    return result;
 }
 
 bool ZaloClient::currentConversationIsDeleted() const {

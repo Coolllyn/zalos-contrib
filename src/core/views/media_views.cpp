@@ -44,6 +44,7 @@ StickerCategoryList::StickerCategoryList(QObject* parent) : QObject(parent) {}
 void StickerCategoryList::setSource(const QVariantList& value) {
     m_source = value;
     m_categories.resize(this, value.size());
+    m_categories.shrink(8);
     for (qsizetype i = 0; i < value.size(); ++i) m_categories[i]->apply(value.at(i).toMap());
     emit changed();
 }
@@ -127,7 +128,8 @@ void ImageViewerEntries::assignDrawing(const QString& url) {
 }
 
 void ImageViewerEntries::clear() {
-    m_items.resize(this, 0);
+    m_items.clear();
+    m_items.shrink(8);
     emit changed();
 }
 
@@ -397,6 +399,23 @@ void ImageViewerState::setCurrentIsAnimated(bool value) {
 
 AnnotationStroke::AnnotationStroke(QObject* parent) : QObject(parent) {}
 
+void AnnotationStroke::reset() {
+    m_type.clear();
+    m_color.clear();
+    m_text.clear();
+    m_points.clear();
+    m_startX = 0.0;
+    m_startY = 0.0;
+    m_x = 0.0;
+    m_y = 0.0;
+    m_w = 0.0;
+    m_h = 0.0;
+    m_x1 = 0.0;
+    m_y1 = 0.0;
+    m_x2 = 0.0;
+    m_y2 = 0.0;
+}
+
 void AnnotationStroke::start(const QString& type, const QString& color, qreal posX, qreal posY) {
     m_type = type;
     m_color = color;
@@ -475,12 +494,15 @@ void AnnotationStrokes::append(AnnotationStroke* stroke) {
 
 void AnnotationStrokes::removeLast() {
     if (m_strokes.isEmpty()) return;
+    m_strokes.active.constLast()->reset();
     m_strokes.popLast();
     emit changed();
 }
 
 void AnnotationStrokes::clear() {
+    for (AnnotationStroke* stroke : std::as_const(m_strokes.active)) stroke->reset();
     m_strokes.clear();
+    m_strokes.shrink(16);
     emit changed();
 }
 
@@ -497,15 +519,27 @@ std::span<const Models::RowColumn> GifGridModel::columns() const {
     return kColumns;
 }
 
+QVariantList GifGridModel::source() const {
+    QVariantList out;
+    out.reserve(m_items.size());
+    for (const Entry& e : m_items) {
+        out.append(QVariantMap{
+            {QStringLiteral("id"), e.gifId},
+            {QStringLiteral("preview"), e.preview},
+            {QStringLiteral("url"), e.url},
+            {QStringLiteral("width"), e.width},
+            {QStringLiteral("height"), e.height},
+        });
+    }
+    return out;
+}
+
 void GifGridModel::setSource(const QVariantList& value) {
-    if (m_source == value) return;
-    if (m_active) beginResetModel();
-    m_source = value;
-    m_items.clear();
-    m_items.reserve(value.size());
+    QList<Entry> next;
+    next.reserve(value.size());
     for (const QVariant& item : value) {
         const QVariantMap map = item.toMap();
-        m_items.append(Entry{
+        next.append(Entry{
             textOf(map, QStringLiteral("id")),
             textOf(map, QStringLiteral("preview")),
             textOf(map, QStringLiteral("url")),
@@ -513,6 +547,9 @@ void GifGridModel::setSource(const QVariantList& value) {
             intOr(map, QStringLiteral("height"), 0),
         });
     }
+    if (m_items == next) return;
+    if (m_active) beginResetModel();
+    m_items = std::move(next);
     if (m_active) endResetModel();
     emit sourceChanged();
     if (m_active) emit countChanged();
@@ -546,15 +583,19 @@ std::span<const Models::RowColumn> StickerGridModel::columns() const {
     return kColumns;
 }
 
+QVariantList StickerGridModel::source() const {
+    QVariantList out;
+    out.reserve(m_items.size());
+    for (const Entry& e : m_items) out.append(e.raw);
+    return out;
+}
+
 void StickerGridModel::setSource(const QVariantList& value) {
-    if (m_source == value) return;
-    if (m_active) beginResetModel();
-    m_source = value;
-    m_items.clear();
-    m_items.reserve(value.size());
+    QList<Entry> next;
+    next.reserve(value.size());
     for (const QVariant& item : value) {
         const QVariantMap map = item.toMap();
-        m_items.append(Entry{
+        next.append(Entry{
             textOf(map, QStringLiteral("id")),
             intOr(map, QStringLiteral("cateId"), 0),
             intOr(map, QStringLiteral("type"), 0),
@@ -567,6 +608,9 @@ void StickerGridModel::setSource(const QVariantList& value) {
             map,
         });
     }
+    if (m_items == next) return;
+    if (m_active) beginResetModel();
+    m_items = std::move(next);
     if (m_active) endResetModel();
     emit sourceChanged();
     if (m_active) emit countChanged();
