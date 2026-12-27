@@ -75,6 +75,7 @@ CallStageItem {
         anchors.fill: parent
         enabled: !root.minimized
         visible: !root.minimized
+        hoverEnabled: true
     }
 
     Timer {
@@ -88,7 +89,7 @@ CallStageItem {
     component CallStatusPill: Rectangle {
         id: pill
         property string text: ""
-        property color textColor: Theme.textOnColor
+        property color textColor: ThemeManager.textColor
         property int fontSize: Theme.fontBody
         property int fontWeight: Font.Normal
         property int padX: Theme.dp(20)
@@ -96,7 +97,9 @@ CallStageItem {
         implicitHeight: pill.pillHeight
         implicitWidth: pillText.implicitWidth + pill.padX
         radius: height / 2
-        color: "#B2000000"
+        color: ThemeManager.surfaceColor
+        border.width: 1
+        border.color: ThemeManager.borderColor
         ZText {
             id: pillText
             anchors.centerIn: pill
@@ -129,7 +132,7 @@ CallStageItem {
     }
 
     component OverlayActionButton: ZButton {
-        variant: root.lightStage ? "overlayLight" : "overlay"
+        variant: "overlayLight"
     }
 
     Rectangle {
@@ -142,9 +145,9 @@ CallStageItem {
         width: root.minimized ? Theme.dp(300) : root.width
         height: root.minimized ? (root.miniHasVideo ? Theme.dp(200) : Theme.dp(96)) : root.height
         radius: root.minimized ? 14 : 0
-        color: root.minimized ? "#F2181C24" : "#202124"
+        color: root.minimized ? ThemeManager.cardBackgroundColor : ThemeManager.chatBackgroundColor
         border.width: root.minimized ? 1 : 0
-        border.color: "#45FFFFFF"
+        border.color: ThemeManager.borderColor
         clip: true
 
         MouseArea {
@@ -290,7 +293,9 @@ CallStageItem {
                     height: Theme.dp(34)
                     width: callTimerText.implicitWidth + Theme.dp(24)
                     radius: height / 2
-                    color: "#99000000"
+                    color: ThemeManager.surfaceColor
+                    border.width: 1
+                    border.color: ThemeManager.borderColor
 
                     ZText {
                         id: callTimerText
@@ -532,7 +537,9 @@ CallStageItem {
             width: 240
             height: videoNote.implicitHeight + 20
             radius: 8
-            color: "#B2000000"
+            color: ThemeManager.surfaceColor
+            border.width: 1
+            border.color: ThemeManager.borderColor
             visible: !root.minimized && callTexts.videoNoteText !== ""
 
             ZText {
@@ -542,7 +549,7 @@ CallStageItem {
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 text: callTexts.videoNoteText
-                color: "#CFD3D8"
+                color: ThemeManager.secondaryTextColor
                 font.pixelSize: Theme.fontCaption
             }
     }
@@ -575,11 +582,14 @@ CallStageItem {
         z: 7
         active: !root.minimized && root.deviceMenuOpen && root.phase !== "ended" && root.phase !== "incoming"
         visible: active
-        anchors.horizontalCenter: callCard.horizontalCenter
-        anchors.bottom: bar.top
-        anchors.bottomMargin: 8
-        width: Math.min(340, callCard.width - 32)
-        height: Math.min(440, Math.max(120, root.height - bar.height - 28), deviceMenuLoader.implicitHeight)
+        readonly property real menuBottom: bar.y + bar.controlsTop - Theme.dp(12)
+        width: Math.min(Theme.dp(340), callCard.width - Theme.dp(24))
+        height: Math.min(Theme.dp(440), Math.max(Theme.dp(120), deviceMenuLoader.menuBottom - Theme.dp(12)), deviceMenuLoader.implicitHeight)
+        readonly property real anchorRight: (bar.settingsButton !== null && bar.width >= 0 && callCard.width >= 0 && root.deviceMenuOpen)
+            ? PopupPlacement.mapX(bar.settingsButton, callCard, bar.settingsButton.width, 0)
+            : (callCard.width - Theme.dp(16))
+        x: Math.max(Theme.dp(12), Math.min(deviceMenuLoader.anchorRight - deviceMenuLoader.width, callCard.width - deviceMenuLoader.width - Theme.dp(12)))
+        y: Math.max(Theme.dp(12), deviceMenuLoader.menuBottom - deviceMenuLoader.height)
         sourceComponent: CallDeviceMenu {}
     }
 
