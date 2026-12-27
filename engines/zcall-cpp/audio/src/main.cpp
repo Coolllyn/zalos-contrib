@@ -29,7 +29,9 @@
 #include <sys/prctl.h>
 #endif
 #include <thread>
+#if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>
+#endif
 
 using namespace zcall::audio;
 

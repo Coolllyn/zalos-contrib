@@ -43,6 +43,8 @@ add_library(zcall_core STATIC
     src/group_invites.cpp
     src/ipc_link.h
     src/ipc_link.cpp
+    src/engine_runner.h
+    src/engine_runner.cpp
 )
 target_include_directories(zcall_core PUBLIC src)
 target_compile_definitions(zcall_core PRIVATE $<$<BOOL:${BUILD_TESTING}>:ZCALL_TEST_HOOKS>)
