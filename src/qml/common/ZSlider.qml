@@ -41,18 +41,24 @@ Item {
         }
     }
 
-    onBackgroundChanged: {
+    function attachBackground(): void {
         if (control.background !== null) {
             control.background.parent = control;
             control.background.z = -1;
         }
     }
-    onHandleChanged: {
+    function attachHandle(): void {
         if (control.handle !== null) {
             control.handle.parent = control;
             control.handle.z = 1;
         }
     }
+    Component.onCompleted: {
+        control.attachBackground();
+        control.attachHandle();
+    }
+    onBackgroundChanged: control.attachBackground()
+    onHandleChanged: control.attachHandle()
 
     Rectangle {
         id: defaultGroove

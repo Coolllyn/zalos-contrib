@@ -18,6 +18,7 @@ TextEdit {
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     wrapMode: TextEdit.Wrap
+    selectByMouse: true
 
     Text {
         x: control.leftPadding
