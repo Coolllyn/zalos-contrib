@@ -55,13 +55,17 @@ if [ -f "${QT_PLUG_SRC}/imageformats/kimg_avif.so" ]; then
     copy_plugin imageformats kimg_avif.so
 fi
 copy_plugin iconengines libqsvgicon.so
-if [ -f "${QT_PLUG_SRC}/multimedia/libffmpegmediaplugin.so" ]; then
-    copy_plugin multimedia libffmpegmediaplugin.so
-elif [ -f "${QT_PLUG_SRC}/multimedia/libgstreamermediaplugin.so" ]; then
-    copy_plugin multimedia libgstreamermediaplugin.so
+
+FFMPEG_LIB_SRC="${ZALOS_FFMPEG_ROOT:-/opt/ffmpeg}/lib"
+if [ -d "${FFMPEG_LIB_SRC}" ]; then
+    for pat in 'libavcodec.so*' 'libavformat.so*' 'libavutil.so*' 'libswresample.so*' 'libswscale.so*'; do
+        for f in "${FFMPEG_LIB_SRC}"/${pat}; do
+            [ -e "$f" ] && cp -a "$f" "${DEST_QT}/lib/"
+        done
+    done
 fi
 
-for mod in QtQml QtMultimedia; do
+for mod in QtQml; do
     [ -d "${QT_QML_SRC}/${mod}" ] && cp -a "${QT_QML_SRC}/${mod}" "${DEST_QT}/qml/"
 done
 rm -rf "${DEST_QT}/qml/QtQml/XmlListModel" "${DEST_QT}/qml/QtQml/DesignSupport"

@@ -2,8 +2,8 @@
 
 #include "call_bridge.h"
 
+#include "core/media/z_video_frame.h"
 #include <QList>
-#include <QVideoSink>
 
 namespace Zalos::Core::Call {
 
@@ -47,7 +47,7 @@ void CallVideoFeed::setSource(int source) {
 }
 
 void CallVideoFeed::setSink(QObject* sink) {
-    auto* next = qobject_cast<QVideoSink*>(sink);
+    auto* next = qobject_cast<Media::ZVideoSink*>(sink);
     if (next && m_sink == next) return;
     detach();
     m_sink = next;
@@ -72,7 +72,7 @@ CallVideoFeed* CallVideoFeed::ownerOf(const CallBridge* calls, int source) {
     return nullptr;
 }
 
-void CallVideoFeed::route(CallBridge* calls, int source, QVideoSink* sink) {
+void CallVideoFeed::route(CallBridge* calls, int source, Media::ZVideoSink* sink) {
     if (source == Peer) calls->setPeerVideoSink(sink);
     else if (source == Local) calls->capture()->setLocalVideoSink(sink);
     else calls->setMemberVideoSink(source, sink);

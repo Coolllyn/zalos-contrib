@@ -8,7 +8,9 @@
 
 Q_MOC_INCLUDE("call_bridge.h")
 
-class QVideoSink;
+namespace Zalos::Core::Media {
+class ZVideoSink;
+}
 
 namespace Zalos::Core::Call {
 
@@ -48,13 +50,13 @@ signals:
 
 private:
     static CallVideoFeed* ownerOf(const CallBridge* calls, int source);
-    static void route(CallBridge* calls, int source, QVideoSink* sink);
+    static void route(CallBridge* calls, int source, Media::ZVideoSink* sink);
     void attach();
     void detach();
     void reportWidth();
 
     QPointer<CallBridge> m_calls;
-    QPointer<QVideoSink> m_sink;
+    QPointer<Media::ZVideoSink> m_sink;
     QTimer m_widthTimer;
     int m_source{None};
     int m_pixelWidth{0};

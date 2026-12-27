@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zalos VERSION 1.7.5 LANGUAGES C CXX)
+project(zalos VERSION 1.8.0 LANGUAGES C CXX)
 option(BUILD_TESTING "Build unit tests" ON)
 option(ZALOS_USE_MIMALLOC "Embed static mimalloc allocator in zalos" ON)
 set(ZALOS_SANITIZE "" CACHE STRING "Sanitizers for every target (for example address;undefined or thread)")
@@ -83,7 +83,6 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Network
     DBus
     Svg
-    Multimedia
 )
 qt_standard_project_setup()
 
@@ -92,6 +91,15 @@ find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LZMA REQUIRED liblzma)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
+
+if(DEFINED ENV{ZALOS_FFMPEG_INCLUDE_DIR} AND EXISTS "$ENV{ZALOS_FFMPEG_INCLUDE_DIR}/libavcodec/avcodec.h")
+    set(ZALOS_FFMPEG_INCLUDE_DIRS "$ENV{ZALOS_FFMPEG_INCLUDE_DIR}")
+elseif(EXISTS "/opt/ffmpeg/include/libavcodec/avcodec.h")
+    set(ZALOS_FFMPEG_INCLUDE_DIRS "/opt/ffmpeg/include")
+else()
+    pkg_check_modules(ZALOS_FFMPEG REQUIRED libavcodec libavformat libavutil libswresample libswscale)
+    set(ZALOS_FFMPEG_INCLUDE_DIRS ${ZALOS_FFMPEG_INCLUDE_DIRS})
+endif()
 
 include(CheckIncludeFileCXX)
 check_include_file_cxx(wels/codec_api.h ZALOS_HAVE_OPENH264)
@@ -141,6 +149,16 @@ set(ZALOS_COMMON_SOURCES
     src/core/base/notice_localizer.h
     src/core/network/message_scheduler.h
     src/core/network/message_scheduler.cpp
+    src/core/media/z_video_frame.h
+    src/core/media/z_video_frame.cpp
+    src/core/media/video_frame_image.h
+    src/core/media/video_frame_image.cpp
+    src/core/media/ffmpeg_lazy.h
+    src/core/media/ffmpeg_lazy.cpp
+    src/core/media/miniaudio_engine.h
+    src/core/media/miniaudio_engine.cpp
+    src/core/media/z_media_player.h
+    src/core/media/z_media_player.cpp
     src/core/media/voice_recorder.h
     src/core/media/voice_recorder.cpp
     src/core/media/voice_playback.h
@@ -370,14 +388,17 @@ target_include_directories(zalos_core_common PUBLIC
     src
     src/core
     ${ZALOS_YYJSON_INCLUDE_DIR}
+    third_party
     third_party/unordered_dense
     ${LZMA_INCLUDE_DIRS}
+    ${ZALOS_FFMPEG_INCLUDE_DIRS}
 )
 target_include_directories(zalos_core_common PRIVATE third_party/mimalloc/include)
 target_compile_definitions(zalos_core_common PRIVATE ZALOS_APP_VERSION="${PROJECT_VERSION}")
 target_precompile_headers(zalos_core_common PRIVATE src/core/pch.h)
 if(ZALOS_UNITY_BUILD AND NOT ZALOS_COVERAGE)
     set_target_properties(zalos_core_common PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE ${ZALOS_UNITY_BATCH_SIZE})
+    set_source_files_properties(src/core/media/miniaudio_engine.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 endif()
 qt_extract_metatypes(zalos_core_common)
 target_link_libraries(zalos_core_common PUBLIC
@@ -388,7 +409,6 @@ target_link_libraries(zalos_core_common PUBLIC
     Qt6::Network
     Qt6::DBus
     Qt6::Svg
-    Qt6::Multimedia
     OpenSSL::Crypto
     ZLIB::ZLIB
     ${LZMA_LIBRARIES}
@@ -420,10 +440,9 @@ set(ZALOS_APP_SOURCES
     src/core/call/call_views.cpp
     src/core/platform/desktop_notifications.h
     src/core/platform/desktop_notifications.cpp
+    src/core/media/media_qml_types.h
     src/core/media/software_video_item.h
     src/core/media/software_video_item.cpp
-    src/core/media/video_frame_image.h
-    src/core/media/video_frame_image.cpp
     src/core/network/service_hooks.h
     src/core/network/group_admin.h
     src/core/network/group_admin.cpp

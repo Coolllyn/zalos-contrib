@@ -11,13 +11,13 @@
 #include <functional>
 #include <utility>
 
-class QMediaPlayer;
-
 namespace Zalos::Core::Platform {
 class MediaControls;
 }
 
 namespace Zalos::Core::Media {
+
+class ZMediaPlayer;
 
 class VoicePlayback : public QObject {
     Q_OBJECT
@@ -73,7 +73,7 @@ private:
     NextLookup m_nextLookup;
     LocalPathLookup m_localPath;
     Localizer m_localize;
-    QMediaPlayer* m_player{nullptr};
+    ZMediaPlayer* m_player{nullptr};
     QTimer m_teardownTimer;
     Platform::MediaControls* m_mediaControls{nullptr};
     QString m_playingVoiceId;

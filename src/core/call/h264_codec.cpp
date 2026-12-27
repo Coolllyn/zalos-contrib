@@ -162,7 +162,7 @@ H264Decoder::~H264Decoder() {
 #endif
 }
 
-QVideoFrame H264Decoder::decode(const QByteArray& accessUnit, bool* damaged) {
+Media::ZVideoFrame H264Decoder::decode(const QByteArray& accessUnit, bool* damaged) {
     if (damaged) *damaged = false;
 #ifdef ZALOS_HAVE_OPENH264
     if (!m_decoder || accessUnit.isEmpty()) return {};
@@ -179,22 +179,7 @@ QVideoFrame H264Decoder::decode(const QByteArray& accessUnit, bool* damaged) {
     const int strideUV = info.UsrData.sSystemBuffer.iStride[1];
     if (w <= 0 || h <= 0) return {};
 
-    QVideoFrame frame(QVideoFrameFormat(QSize(w, h), QVideoFrameFormat::Format_YUV420P));
-    if (!frame.map(QVideoFrame::WriteOnly)) return {};
-    auto copyPlane = [&](int plane, const unsigned char* src, int srcStride, int rows, int cols) {
-        uchar* dst = frame.bits(plane);
-        const int dstStride = frame.bytesPerLine(plane);
-        const int dstBytes = frame.mappedBytes(plane);
-        if (!dst || dstStride <= 0 || dstBytes <= 0) return;
-        const int dstRows = qMin(rows, dstBytes / dstStride);
-        const int dstCols = qMin(cols, dstStride);
-        for (int y = 0; y < dstRows; ++y) std::memcpy(dst + y * dstStride, src + y * srcStride, size_t(dstCols));
-    };
-    copyPlane(0, planes[0], strideY, h, w);
-    copyPlane(1, planes[1], strideUV, (h + 1) / 2, (w + 1) / 2);
-    copyPlane(2, planes[2], strideUV, (h + 1) / 2, (w + 1) / 2);
-    frame.unmap();
-    return frame;
+    return Media::ZVideoFrame::fromYuv420p(QSize(w, h), planes[0], strideY, planes[1], strideUV, planes[2], strideUV);
 #else
     Q_UNUSED(accessUnit);
     return {};
@@ -423,8 +408,8 @@ void scalePlane(uchar* dst, int w, int h, const uchar* src, int stride, int step
     }
 }
 
-bool planarToI420(const QVideoFrame& mapped, const Crop& crop, int w, int h, QByteArray& out) {
-    const bool interleaved = mapped.pixelFormat() == QVideoFrameFormat::Format_NV12;
+bool planarToI420(const Media::ZVideoFrame& mapped, const Crop& crop, int w, int h, QByteArray& out) {
+    const bool interleaved = mapped.pixelFormat() == Media::ZVideoFrame::PixelFormat::NV12;
     const uchar* srcY = mapped.bits(0);
     const uchar* srcU = mapped.bits(1);
     const uchar* srcV = interleaved ? srcU : mapped.bits(2);
@@ -440,12 +425,12 @@ bool planarToI420(const QVideoFrame& mapped, const Crop& crop, int w, int h, QBy
     return true;
 }
 
-bool packedToI420(const QVideoFrame& mapped, const Crop& crop, int w, int h, QByteArray& out) {
+bool packedToI420(const Media::ZVideoFrame& mapped, const Crop& crop, int w, int h, QByteArray& out) {
     const uchar* src = mapped.bits(0);
     const int stride = mapped.bytesPerLine(0);
     if (!src || stride <= 0) return false;
 
-    const bool lumaFirst = mapped.pixelFormat() == QVideoFrameFormat::Format_YUYV;
+    const bool lumaFirst = mapped.pixelFormat() == Media::ZVideoFrame::PixelFormat::YUYV;
     const int uOff = lumaFirst ? 1 : 0;
     const int vOff = lumaFirst ? 3 : 2;
     const I420Planes to = planesOf(out, w, h);
@@ -534,26 +519,24 @@ QByteArray imageToI420(const QImage& source, QSize size) {
     return out;
 }
 
-bool frameToI420Into(const QVideoFrame& source, QSize size, QByteArray& out) {
+bool frameToI420Into(const Media::ZVideoFrame& source, QSize size, QByteArray& out) {
     const int w = size.width() & ~1;
     const int h = size.height() & ~1;
     if (!source.isValid() || !fitsI420(source.size(), w, h)) return false;
 
     const auto format = source.pixelFormat();
-    const bool planar = format == QVideoFrameFormat::Format_YUV420P || format == QVideoFrameFormat::Format_NV12;
-    const bool packed = format == QVideoFrameFormat::Format_YUYV || format == QVideoFrameFormat::Format_UYVY;
+    const bool planar = format == Media::ZVideoFrame::PixelFormat::YUV420P
+                        || format == Media::ZVideoFrame::PixelFormat::NV12;
+    const bool packed = format == Media::ZVideoFrame::PixelFormat::YUYV
+                        || format == Media::ZVideoFrame::PixelFormat::UYVY;
     if (planar || packed) {
-        QVideoFrame mapped(source);
-        if (mapped.map(QVideoFrame::ReadOnly)) {
-            const auto unmap = qScopeGuard([&mapped]() { mapped.unmap(); });
-            const Crop crop = cropToAspect(source.size(), w, h);
-            if (planar ? planarToI420(mapped, crop, w, h, out) : packedToI420(mapped, crop, w, h, out)) return true;
-        }
+        const Crop crop = cropToAspect(source.size(), w, h);
+        if (planar ? planarToI420(source, crop, w, h, out) : packedToI420(source, crop, w, h, out)) return true;
     }
     return imageToI420Into(source.toImage(), size, out);
 }
 
-QByteArray frameToI420(const QVideoFrame& source, QSize size) {
+QByteArray frameToI420(const Media::ZVideoFrame& source, QSize size) {
     QByteArray out;
     if (!frameToI420Into(source, size, out)) return {};
     return out;

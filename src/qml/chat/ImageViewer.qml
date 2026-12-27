@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtMultimedia
 import Zalos
 
 Rectangle {
@@ -174,16 +173,16 @@ Rectangle {
     function downloadSelected(): void {
         ZaloClient.mediaSaver.saveBatch(ImageViewerState.entries.saveItems(ImageViewerState.selectedIndexes));
     }
-    property MediaPlayer videoPlayer: null
+    property ZMediaPlayer videoPlayer: null
     property bool videoFetching: false
     property bool videoFetchError: false
-    readonly property bool videoPlaying: !!videoPlayer && videoPlayer.playbackState === MediaPlayer.PlayingState
-    readonly property bool videoLoading: root.videoFetching || (!!videoPlayer && (videoPlayer.mediaStatus === MediaPlayer.LoadingMedia
-                                                           || videoPlayer.mediaStatus === MediaPlayer.BufferingMedia))
+    readonly property bool videoPlaying: !!videoPlayer && videoPlayer.playbackState === ZMediaPlayer.PlayingState
+    readonly property bool videoLoading: root.videoFetching || (root.videoPlayer !== null && (root.videoPlayer.mediaStatus === ZMediaPlayer.LoadingMedia
+                                                           || root.videoPlayer.mediaStatus === ZMediaPlayer.BufferingMedia))
     readonly property bool videoFailed: (root.isVideo && !ZaloClient.multimediaAvailable)
                                         || root.videoFetchError
-                                        || (!!videoPlayer && videoPlayer.error !== MediaPlayer.NoError)
-    readonly property bool videoMuted: !videoPlayer || (videoPlayer.audioOutput as AudioOutput).muted
+                                        || (root.videoPlayer !== null && root.videoPlayer.hasError)
+    readonly property bool videoMuted: !videoPlayer || videoPlayer.muted
     readonly property real videoPosition: videoPlayer ? videoPlayer.position : 0
     readonly property real videoDuration: videoPlayer ? videoPlayer.duration : 0
     readonly property bool videoSeekable: !!videoPlayer && videoPlayer.seekable
@@ -204,7 +203,7 @@ Rectangle {
     }
     function toggleVideoPlayback(): void {
         if (!root.isVideo || !videoPlayer) return;
-        if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
+        if (videoPlayer.playbackState === ZMediaPlayer.PlayingState) videoPlayer.pause();
         else videoPlayer.play();
     }
     property bool reloading: false
@@ -287,8 +286,8 @@ Rectangle {
 
     Component {
         id: videoPlayerComponent
-        MediaPlayer {
-            audioOutput: AudioOutput { muted: false }
+        ZMediaPlayer {
+            muted: false
             videoOutput: videoOut.item ? (videoOut.item as ZVideoView).output : null
         }
     }
@@ -303,7 +302,7 @@ Rectangle {
                 return;
             }
             root.videoFetchError = false;
-            if (!root.videoPlayer) root.videoPlayer = videoPlayerComponent.createObject(root) as MediaPlayer;
+            if (!root.videoPlayer) root.videoPlayer = videoPlayerComponent.createObject(root) as ZMediaPlayer;
             if (!root.videoPlayer) return;
             root.videoPlayer.source = localFileUrl;
             root.startVideo();
@@ -639,8 +638,7 @@ Rectangle {
                     iconName: root.videoMuted ? "volume_off" : "volume"
                     onClicked: {
                         if (root.videoPlayer) {
-                            const out = root.videoPlayer.audioOutput as AudioOutput;
-                            out.muted = !out.muted;
+                            root.videoPlayer.muted = !root.videoPlayer.muted;
                         }
                     }
                 }

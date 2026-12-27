@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/media/z_video_frame.h"
 #include "h264_codec.h"
 #include "screen_grabber.h"
 
@@ -14,12 +15,10 @@
 #include <QRect>
 #include <QSize>
 #include <QString>
-#include <QVideoFrame>
-#include <QVideoSink>
 #include <atomic>
+#include <vector>
 
-class QCamera;
-class QMediaCaptureSession;
+class QSocketNotifier;
 class QThread;
 class QTimer;
 
@@ -53,7 +52,7 @@ public:
     bool startScreen(QString* error = nullptr);
     bool startPortalScreen(QString* error = nullptr);
     void stop();
-    bool running() const { return m_camera != nullptr; }
+    bool running() const { return m_v4l2Fd >= 0; }
     void setScreenTarget(const QString& target) { m_grabber.setTarget(target); }
 
     using ScreenParts = ScreenGrabber::ScreenParts;
@@ -70,12 +69,12 @@ public:
     int fps() const;
     int bitrate() const;
     void requestKeyFrame() { m_forceKey = true; }
-    void setPreviewSink(QVideoSink* sink) { m_preview = sink; }
+    void setPreviewSink(Media::ZVideoSink* sink) { m_preview = sink; }
     void setPreferredCameraId(const QString& id);
     void setEncodingEnabled(bool enabled);
     bool encodingEnabled() const { return m_encodingEnabled.load(); }
 
-    void processFrame(const QVideoFrame& frame);
+    void processFrame(const Media::ZVideoFrame& frame);
     void processScreenImage(const QImage& image);
 
 signals:
@@ -87,11 +86,18 @@ signals:
     void portalScreenStopped();
 
 private:
+    struct MmapBuffer {
+        void* data{nullptr};
+        size_t length{0};
+    };
+
     static size_t sampledImageSignature(const QImage& img);
     void ensureEncodeThread();
     void stopEncodeThread();
     void stopLocalCapture();
     void stopPortalCast();
+    void readCameraFrame();
+    void closeV4l2();
     ScreenParts grabScreens() const;
     void composeOffThread(const ScreenParts& parts);
     void shareToolCapture();
@@ -101,16 +107,21 @@ private:
     void captureScreenFrame();
     void showPreview(const QImage& image);
     void dispatchScreenImage(const QImage& image, bool paced = false);
-    void encodeFrame(const QVideoFrame& frame, qint64 now);
+    void encodeFrame(const Media::ZVideoFrame& frame, qint64 now);
     void encodeImage(const QImage& image, qint64 now);
     void encodeI420Buffer(const QByteArray& i420, QSize targetSize, int fps, int bitrate,
                           bool needReopen, bool screenContent, qint64 now, bool needRetune = false);
 
-    QCamera* m_camera{nullptr};
-    QMediaCaptureSession* m_capture{nullptr};
-    QVideoSink* m_sink{nullptr};
+    int m_v4l2Fd{-1};
+    quint32 m_v4l2PixFmt{0};
+    int m_v4l2Width{0};
+    int m_v4l2Height{0};
+    int m_v4l2Stride{0};
+    bool m_v4l2Streaming{false};
+    std::vector<MmapBuffer> m_v4l2Buffers;
+    QSocketNotifier* m_v4l2Notifier{nullptr};
     QTimer* m_repeatTimer{nullptr};
-    QVideoFrame m_lastCameraFrame;
+    Media::ZVideoFrame m_lastCameraFrame;
     QString m_preferredCameraId;
     QTimer* m_screenTimer{nullptr};
     ScreenGrabber m_grabber;
@@ -122,7 +133,7 @@ private:
     QObject* m_encodeWorker{nullptr};
     std::atomic<bool> m_encodeBusy{false};
     mutable QMutex m_stateMutex;
-    QPointer<QVideoSink> m_preview;
+    QPointer<Media::ZVideoSink> m_preview;
     H264Encoder m_encoder;
     QByteArray m_i420Buf;
     QSize m_size{640, 360};

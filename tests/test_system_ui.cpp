@@ -36,16 +36,14 @@
 #include <QDBusMetaType>
 #include <QDBusVariant>
 #include <QFontInfo>
-#include <QMediaPlayer>
 #include <QPalette>
 #include <QQuickImageProvider>
 #include <QQuickImageResponse>
 #include <QQuickTextureFactory>
-#include <QSoundEffect>
 #include <QStyleHints>
 #include <QSvgRenderer>
-#include <QVideoFrame>
-#include <QVideoFrameFormat>
+#include "core/media/z_media_player.h"
+#include "core/media/z_video_frame.h"
 #include "core/network/reaction_board.h"
 #include "core/platform/render_profile.h"
 #include "core/platform/screenshot_service.h"
@@ -741,25 +739,24 @@ Window {
 
     void testSoundEngineIsLazy() {
         SoundEngine engine;
-        QVERIFY(engine.findChild<QSoundEffect*>() == nullptr);
+        QVERIFY(engine.findChild<Zalos::Core::Media::ZMediaPlayer*>() == nullptr);
         QVERIFY(!engine.isPlaying());
         engine.stop();
         engine.play("notification", "pop");
-        const bool effectCreated = engine.findChild<QSoundEffect*>() != nullptr;
-        QCOMPARE(effectCreated, SoundEngine::externalPlayer().isEmpty()
-                                    && Zalos::Core::Platform::MultimediaSupport::available());
+        QVERIFY(engine.findChild<Zalos::Core::Media::ZMediaPlayer*>() == nullptr);
         engine.stop();
     }
 
     void testVoicePlayerDropsFinishedClips() {
-        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
         using Zalos::Core::Media::VoicePlayback;
+        using Zalos::Core::Media::ZMediaPlayer;
+        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("FFmpeg backend is not available");
         const QString first = QUrl::fromLocalFile(SoundEngine::renderToFile(QStringLiteral("classic"))).toString();
         const QString second = QUrl::fromLocalFile(SoundEngine::renderToFile(QStringLiteral("pop"))).toString();
         VoicePlayback voice;
         voice.setVoicePlaybackRate(1.5);
         voice.toggleVoice(QStringLiteral("v1"), first);
-        auto* player = voice.findChild<QMediaPlayer*>();
+        auto* player = voice.findChild<ZMediaPlayer*>();
         QVERIFY(player != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(voice.voicePosition() > 0, 5000);
 
@@ -770,7 +767,7 @@ Window {
         QCOMPARE(player->source(), QUrl(first));
         QCOMPARE(voice.voicePosition(), pausedAt);
         voice.toggleVoice(QStringLiteral("v1"), first);
-        QTRY_COMPARE(player->playbackState(), QMediaPlayer::PlayingState);
+        QTRY_COMPARE(player->playbackState(), ZMediaPlayer::PlayingState);
 
         voice.toggleVoice(QStringLiteral("v2"), second);
         QTest::qWait(50);
@@ -893,7 +890,7 @@ Window {
             return id == QLatin1String("v1") ? QVariantMap{{"id", "v2"}, {"url", clip}} : QVariantMap{};
         });
         voice.toggleVoice(QStringLiteral("v1"), clip);
-        auto* player = voice.findChild<QMediaPlayer*>();
+        auto* player = voice.findChild<Zalos::Core::Media::ZMediaPlayer*>();
         QVERIFY(player != nullptr);
         QTRY_COMPARE_WITH_TIMEOUT(voice.playingVoiceId(), QStringLiteral("v2"), 5000);
         QTRY_VERIFY_WITH_TIMEOUT(voice.playingVoiceId().isEmpty(), 5000);
@@ -3517,24 +3514,26 @@ Window {
 
     void testVideoFramesConvertLikeQt() {
         using namespace Zalos::Core::Media;
-        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
-        using Format = QVideoFrameFormat;
-        auto fill = [](QVideoFrame& frame) {
-            if (!frame.map(QVideoFrame::WriteOnly)) return false;
-            for (int plane = 0; plane < frame.planeCount(); ++plane) {
-                uchar* bits = frame.bits(plane);
+        auto fill = [](ZVideoFrame& frame, int planes, int h) {
+            for (int plane = 0; plane < planes; ++plane) {
+                uchar* bits = frame.writableBits(plane);
                 const int stride = frame.bytesPerLine(plane);
-                for (int i = 0; i < frame.mappedBytes(plane); ++i) bits[i] = uchar(40 + ((i / stride) / 4 * 3 + (i % stride) / 8 * 5 + plane * 60) % 170);
+                const int rows = (planes > 1 && plane > 0) ? (h + 1) / 2 : h;
+                const int bytes = stride * rows;
+                for (int i = 0; i < bytes; ++i) bits[i] = uchar(40 + ((i / stride) / 4 * 3 + (i % stride) / 8 * 5 + plane * 60) % 170);
             }
-            frame.unmap();
-            return true;
         };
-        const QList<Format::PixelFormat> formats{Format::Format_YUV420P, Format::Format_NV12, Format::Format_YUYV,
-                                                 Format::Format_UYVY, Format::Format_BGRX8888};
-        for (const auto pixelFormat : formats) {
-            QVideoFrame frame(Format(QSize(320, 240), pixelFormat));
-            QVERIFY(fill(frame));
-            QVERIFY2(canConvertVideoFrame(frame), qPrintable(Format::pixelFormatToString(pixelFormat)));
+        const QList<QPair<ZVideoFrame::PixelFormat, int>> formats{
+            {ZVideoFrame::PixelFormat::YUV420P, 3},
+            {ZVideoFrame::PixelFormat::NV12, 2},
+            {ZVideoFrame::PixelFormat::YUYV, 1},
+            {ZVideoFrame::PixelFormat::UYVY, 1},
+            {ZVideoFrame::PixelFormat::RGB32, 1},
+        };
+        for (const auto& entry : formats) {
+            ZVideoFrame frame(QSize(320, 240), entry.first);
+            fill(frame, entry.second, 240);
+            QVERIFY(canConvertVideoFrame(frame));
             const QImage expected = frame.toImage().convertToFormat(QImage::Format_RGB32);
             const QImage actual = convertVideoFrame(frame).convertToFormat(QImage::Format_RGB32);
             QCOMPARE(actual.size(), expected.size());
@@ -3546,35 +3545,26 @@ Window {
                     worst = std::max({worst, qAbs(qRed(a) - qRed(b)), qAbs(qGreen(a) - qGreen(b)), qAbs(qBlue(a) - qBlue(b))});
                 }
             }
-            QVERIFY2(worst <= 4, qPrintable(QStringLiteral("%1 differs from Qt by %2").arg(Format::pixelFormatToString(pixelFormat)).arg(worst)));
+            QVERIFY2(worst <= 4, qPrintable(QStringLiteral("format %1 differs by %2").arg(int(entry.first)).arg(worst)));
         }
+        QVERIFY(!canConvertVideoFrame(ZVideoFrame()));
 
-        QVideoFrame mirrored(Format(QSize(64, 64), Format::Format_YUV420P));
-        mirrored.setMirrored(true);
-        QVERIFY(!canConvertVideoFrame(mirrored));
-        QVERIFY(!canConvertVideoFrame(QVideoFrame()));
-
-        QVideoFrame large(Format(QSize(1280, 720), Format::Format_YUV420P));
-        QVERIFY(fill(large));
+        ZVideoFrame large(QSize(1280, 720), ZVideoFrame::PixelFormat::YUV420P);
+        fill(large, 3, 720);
         QElapsedTimer clock;
         clock.start();
         for (int i = 0; i < 20; ++i) QVERIFY(!convertVideoFrame(large).isNull());
         qInfo() << "convert 1280x720 ms" << double(clock.nsecsElapsed()) / 20e6;
-        clock.restart();
-        for (int i = 0; i < 20; ++i) QVERIFY(!large.toImage().isNull());
-        qInfo() << "Qt toImage 1280x720 ms" << double(clock.nsecsElapsed()) / 20e6;
     }
 
     void testSoftwareVideoItemSkipsUnseenFrames() {
         using Zalos::Core::Media::SoftwareVideoItem;
-        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
+        using Zalos::Core::Media::ZVideoFrame;
         const auto grayFrame = [](int level) {
-            QVideoFrame frame(QVideoFrameFormat(QSize(160, 160), QVideoFrameFormat::Format_YUV420P));
-            if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
-            std::memset(frame.bits(0), level, size_t(frame.bytesPerLine(0) * 160));
-            std::memset(frame.bits(1), 128, size_t(frame.bytesPerLine(1) * 80));
-            std::memset(frame.bits(2), 128, size_t(frame.bytesPerLine(2) * 80));
-            frame.unmap();
+            ZVideoFrame frame(QSize(160, 160), ZVideoFrame::PixelFormat::YUV420P);
+            std::memset(frame.writableBits(0), level, size_t(frame.bytesPerLine(0) * 160));
+            std::memset(frame.writableBits(1), 128, size_t(frame.bytesPerLine(1) * 80));
+            std::memset(frame.writableBits(2), 128, size_t(frame.bytesPerLine(2) * 80));
             return frame;
         };
         QQuickWindow window;
@@ -3610,8 +3600,8 @@ Window {
 
     void testSoftwareVideoItemDropsLateFrames() {
         using Zalos::Core::Media::SoftwareVideoItem;
-        if (!Zalos::Core::Platform::MultimediaSupport::available()) QSKIP("Qt Multimedia backend is not available");
-        QVideoFrame frame(QVideoFrameFormat(QSize(640, 480), QVideoFrameFormat::Format_YUV420P));
+        using Zalos::Core::Media::ZVideoFrame;
+        ZVideoFrame frame(QSize(640, 480), ZVideoFrame::PixelFormat::YUV420P);
         QQuickWindow window;
         window.resize(640, 480);
         window.show();
@@ -3620,7 +3610,7 @@ Window {
         item->setSize(QSizeF(640, 480));
         item->videoSink()->setVideoFrame(frame);
         QVERIFY(item->hasFrame());
-        item->videoSink()->setVideoFrame(QVideoFrame());
+        item->videoSink()->setVideoFrame(ZVideoFrame());
         QTest::qWait(50);
         QVERIFY(!item->hasFrame());
         QVERIFY(item->frameSize().isEmpty());
@@ -3654,7 +3644,9 @@ Window {
         QCOMPARE(target, QRectF(0, 0, 80, 80));
         QCOMPARE(source, QRectF(0, 40, 80, 80));
 
-        if (Zalos::Core::Platform::MultimediaSupport::available()) {
+        {
+            using Zalos::Core::Media::ZVideoFrame;
+            using Zalos::Core::Media::ZMediaPlayer;
             QQuickWindow window;
             window.setColor(Qt::black);
             window.resize(160, 160);
@@ -3662,12 +3654,10 @@ Window {
             item->setSize(QSizeF(160, 160));
             QVERIFY(item->videoSink() != nullptr);
 
-            QVideoFrame yuvFrame(QVideoFrameFormat(QSize(160, 80), QVideoFrameFormat::Format_YUV420P));
-            QVERIFY(yuvFrame.map(QVideoFrame::WriteOnly));
-            std::memset(yuvFrame.bits(0), 150, size_t(yuvFrame.bytesPerLine(0) * 80));
-            std::memset(yuvFrame.bits(1), 44, size_t(yuvFrame.bytesPerLine(1) * 40));
-            std::memset(yuvFrame.bits(2), 21, size_t(yuvFrame.bytesPerLine(2) * 40));
-            yuvFrame.unmap();
+            ZVideoFrame yuvFrame(QSize(160, 80), ZVideoFrame::PixelFormat::YUV420P);
+            std::memset(yuvFrame.writableBits(0), 150, size_t(yuvFrame.bytesPerLine(0) * 80));
+            std::memset(yuvFrame.writableBits(1), 44, size_t(yuvFrame.bytesPerLine(1) * 40));
+            std::memset(yuvFrame.writableBits(2), 21, size_t(yuvFrame.bytesPerLine(2) * 40));
             item->videoSink()->setVideoFrame(yuvFrame);
             QVERIFY(item->hasFrame());
             QCOMPARE(item->frameSize(), QSize(160, 80));
@@ -3694,14 +3684,9 @@ Window {
                      qPrintable(QStringLiteral("expected green cropped pixel, got (%1,%2,%3)")
                                     .arg(qRed(croppedTop)).arg(qGreen(croppedTop)).arg(qBlue(croppedTop))));
 
-            QVideoFrame argbFrame(QVideoFrameFormat(QSize(160, 160), QVideoFrameFormat::Format_BGRA8888));
-            QVERIFY(argbFrame.map(QVideoFrame::WriteOnly));
-            for (int row = 0; row < 160; ++row) {
-                auto* dst = reinterpret_cast<QRgb*>(argbFrame.bits(0) + row * argbFrame.bytesPerLine(0));
-                std::fill(dst, dst + 160, 0xFF0000FF);
-            }
-            argbFrame.unmap();
-            item->videoSink()->setVideoFrame(argbFrame);
+            QImage blueImg(160, 160, QImage::Format_ARGB32);
+            blueImg.fill(0xFF0000FF);
+            item->videoSink()->setVideoFrame(ZVideoFrame::fromImage(blueImg));
             QTest::qWait(50);
             grab = window.grabWindow();
             const QRgb centerBlue = grab.pixel(80, 80);
@@ -3709,13 +3694,13 @@ Window {
                      qPrintable(QStringLiteral("expected blue pixel, got (%1,%2,%3)")
                                     .arg(qRed(centerBlue)).arg(qGreen(centerBlue)).arg(qBlue(centerBlue))));
 
-            item->videoSink()->setVideoFrame(QVideoFrame());
+            item->videoSink()->setVideoFrame(ZVideoFrame());
             QVERIFY(!item->hasFrame());
             QVERIFY(item->frameSize().isEmpty());
 
-            QMediaPlayer player;
+            ZMediaPlayer player;
             player.setVideoOutput(item);
-            QCOMPARE(player.videoSink(), item->videoSink());
+            QCOMPARE(player.videoOutput(), item);
         }
 
         const QByteArray prevBackend = qgetenv("QT_QUICK_BACKEND");

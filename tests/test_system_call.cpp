@@ -16,12 +16,9 @@
 #include "core/call/h264_codec.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/call/portal_screen_cast.h"
-#include <QMediaDevices>
+#include "core/media/z_video_frame.h"
 #include <QProcess>
 #include <QProcessEnvironment>
-#include <QVideoFrame>
-#include <QVideoFrameFormat>
-#include <QVideoSink>
 #include "core/network/reaction_board.h"
 #include "core/platform/render_profile.h"
 #include "core/network/zalo_session.h"
@@ -194,9 +191,9 @@ private slots:
     void testCallBridgeDefersMediaDevices() {
         using Zalos::Core::Call::CallBridge;
         CallBridge bridge(nullptr);
-        QVERIFY(bridge.findChild<QMediaDevices*>() == nullptr);
+        QCOMPARE(bridge.devices()->revision(), 0);
         bridge.devices()->refresh();
-        QCOMPARE(bridge.findChild<QMediaDevices*>() != nullptr, Zalos::Core::Platform::MultimediaSupport::available());
+        QCOMPARE(bridge.devices()->revision(), 0);
     }
 
     void testCallDeviceHelpersMapSelection() {
@@ -805,13 +802,13 @@ private slots:
     }
 
     void testCameraSenderEncodesFrames() {
+        using Zalos::Core::Media::ZVideoFrame;
         if (!OpenH264::instance().available())
             QSKIP(qPrintable("OpenH264 unavailable: " + OpenH264::instance().unavailableReason()));
         auto makeFrame = [](int w, int h, int shade) {
-            QVideoFrame frame(QVideoFrameFormat(QSize(w, h), QVideoFrameFormat::Format_BGRA8888));
-            if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
+            QImage img(w, h, QImage::Format_ARGB32);
             for (int y = 0; y < h; ++y) {
-                uchar* row = frame.bits(0) + y * frame.bytesPerLine(0);
+                uchar* row = img.scanLine(y);
                 for (int x = 0; x < w; ++x) {
                     row[x * 4 + 0] = uchar((x + shade) & 0xff);
                     row[x * 4 + 1] = uchar((y * 2) & 0xff);
@@ -819,8 +816,7 @@ private slots:
                     row[x * 4 + 3] = 0xff;
                 }
             }
-            frame.unmap();
-            return frame;
+            return ZVideoFrame::fromImage(img);
         };
         const QByteArray i420 = frameToI420(makeFrame(640, 480, 10), QSize(320, 180));
         QCOMPARE(i420.size(), 320 * 180 * 3 / 2);
@@ -831,12 +827,11 @@ private slots:
             }
             return false;
         };
-        auto makeYuvFrame = [](int w, int h, QVideoFrameFormat::PixelFormat fmt) {
-            QVideoFrame frame(QVideoFrameFormat(QSize(w, h), fmt));
-            if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
+        auto makeYuvFrame = [](int w, int h, ZVideoFrame::PixelFormat fmt) {
+            ZVideoFrame frame(QSize(w, h), fmt);
             for (int r = 0; r < h; ++r) {
-                uchar* line = frame.bits(0) + r * frame.bytesPerLine(0);
-                if (fmt == QVideoFrameFormat::Format_YUYV) {
+                uchar* line = frame.writableBits(0) + r * frame.bytesPerLine(0);
+                if (fmt == ZVideoFrame::PixelFormat::YUYV) {
                     for (int c = 0; c < w; c += 2) {
                         line[c * 2 + 0] = uchar((r + c + 16) & 0xff);
                         line[c * 2 + 1] = 90;
@@ -847,25 +842,24 @@ private slots:
                     std::memset(line, uchar(64 + (r & 0x3f)), size_t(w));
                 }
             }
-            if (fmt == QVideoFrameFormat::Format_YUV420P) {
+            if (fmt == ZVideoFrame::PixelFormat::YUV420P) {
                 for (int r = 0; r < h / 2; ++r) {
-                    std::memset(frame.bits(1) + r * frame.bytesPerLine(1), 96, size_t(w / 2));
-                    std::memset(frame.bits(2) + r * frame.bytesPerLine(2), 144, size_t(w / 2));
+                    std::memset(frame.writableBits(1) + r * frame.bytesPerLine(1), 96, size_t(w / 2));
+                    std::memset(frame.writableBits(2) + r * frame.bytesPerLine(2), 144, size_t(w / 2));
                 }
-            } else if (fmt == QVideoFrameFormat::Format_NV12) {
+            } else if (fmt == ZVideoFrame::PixelFormat::NV12) {
                 for (int r = 0; r < h / 2; ++r) {
-                    uchar* uv = frame.bits(1) + r * frame.bytesPerLine(1);
+                    uchar* uv = frame.writableBits(1) + r * frame.bytesPerLine(1);
                     for (int c = 0; c < w / 2; ++c) {
                         uv[c * 2] = 96;
                         uv[c * 2 + 1] = 144;
                     }
                 }
             }
-            frame.unmap();
             return frame;
         };
-        for (const auto fmt : {QVideoFrameFormat::Format_YUV420P, QVideoFrameFormat::Format_NV12,
-                                QVideoFrameFormat::Format_YUYV}) {
+        for (const auto fmt : {ZVideoFrame::PixelFormat::YUV420P, ZVideoFrame::PixelFormat::NV12,
+                                ZVideoFrame::PixelFormat::YUYV}) {
             const QByteArray exact = frameToI420(makeYuvFrame(320, 180, fmt), QSize(320, 180));
             QCOMPARE(exact.size(), 320 * 180 * 3 / 2);
             QVERIFY(nonZeroBytes(exact));
@@ -909,7 +903,7 @@ private slots:
         H264Decoder decoder;
         QVERIFY(decoder.isOpen());
         bool damaged = false;
-        const QVideoFrame decoded = decoder.decode(units.first(), &damaged);
+        const ZVideoFrame decoded = decoder.decode(units.first(), &damaged);
         QVERIFY(!damaged);
         QVERIFY(decoded.isValid());
         QCOMPARE(decoded.size(), QSize(320, 180));
@@ -983,8 +977,8 @@ private slots:
 
     void testVideoFeedHandsTheSourceOverInAnyOrder() {
         CallBridge bridge(nullptr);
-        QVideoSink stageSink;
-        QVideoSink miniSink;
+        Zalos::Core::Media::ZVideoSink stageSink;
+        Zalos::Core::Media::ZVideoSink miniSink;
         for (const int source : {int(CallVideoFeed::Peer), int(CallVideoFeed::Local), 7001}) {
             CallVideoFeed stage;
             stage.setCalls(&bridge);
@@ -1022,8 +1016,8 @@ private slots:
 
     void testVideoFeedSwapsSourcesBetweenTwoTiles() {
         CallBridge bridge(nullptr);
-        QVideoSink firstSink;
-        QVideoSink secondSink;
+        Zalos::Core::Media::ZVideoSink firstSink;
+        Zalos::Core::Media::ZVideoSink secondSink;
         CallVideoFeed first;
         CallVideoFeed second;
         first.setCalls(&bridge);
@@ -1048,8 +1042,8 @@ private slots:
                     out.append({action.value("src").toInt(), action.value("width").toInt()});
             return out;
         };
-        QVideoSink sink;
-        QVideoSink peerSink;
+        Zalos::Core::Media::ZVideoSink sink;
+        Zalos::Core::Media::ZVideoSink peerSink;
         CallVideoFeed peer;
         peer.setCalls(&bridge);
         peer.setSource(CallVideoFeed::Peer);
@@ -1094,18 +1088,18 @@ private slots:
             H264Decoder decoder;
             QVERIFY(decoder.isOpen());
             bool damaged = true;
-            const QVideoFrame frame = decoder.decode(units.first().second, &damaged);
+            const Zalos::Core::Media::ZVideoFrame frame = decoder.decode(units.first().second, &damaged);
             QVERIFY(!damaged);
             QVERIFY(frame.isValid());
             QCOMPARE(frame.size(), size);
-            QCOMPARE(frame.pixelFormat(), QVideoFrameFormat::Format_YUV420P);
+            QCOMPARE(frame.pixelFormat(), Zalos::Core::Media::ZVideoFrame::PixelFormat::YUV420P);
         }
 
         ZaloClient client;
         auto* calls = client.calls();
-        QVideoSink sink;
+        Zalos::Core::Media::ZVideoSink sink;
         calls->setPeerVideoSink(&sink);
-        QSignalSpy sinkSpy(&sink, &QVideoSink::videoFrameChanged);
+        QSignalSpy sinkSpy(&sink, &Zalos::Core::Media::ZVideoSink::videoFrameChanged);
         QSignalSpy activeSpy(calls, &CallBridge::peerVideoChanged);
         calls->injectUiLineForTesting(R"({"type":"state","phase":"connected","video":true,"name":"Fixture","since":1})");
 
@@ -1124,8 +1118,8 @@ private slots:
         QVERIFY(calls->peerVideoActive());
         QVERIFY(activeSpy.count() >= 1);
 
-        QVideoSink overlaySink;
-        QVideoSink nextSink;
+        Zalos::Core::Media::ZVideoSink overlaySink;
+        Zalos::Core::Media::ZVideoSink nextSink;
         CallVideoFeed overlayFeed;
         overlayFeed.setCalls(calls);
         overlayFeed.setSource(CallVideoFeed::Peer);
@@ -1483,8 +1477,8 @@ private slots:
                 QVERIFY(QTest::qWaitForWindowExposed(&win));
 
                 Zalos::Core::Call::CameraSender liveSender;
-                QVideoSink previewSink;
-                QSignalSpy previewSpy(&previewSink, &QVideoSink::videoFrameChanged);
+                Zalos::Core::Media::ZVideoSink previewSink;
+                QSignalSpy previewSpy(&previewSink, &Zalos::Core::Media::ZVideoSink::videoFrameChanged);
                 QSignalSpy liveEncSpy(&liveSender, &Zalos::Core::Call::CameraSender::frameEncoded);
                 liveSender.setPreviewSink(&previewSink);
                 liveSender.setEncodingEnabled(true);
@@ -1492,13 +1486,13 @@ private slots:
                 QTRY_VERIFY_WITH_TIMEOUT(previewSpy.count() >= 1 && liveEncSpy.count() >= 1, 2000);
                 QCOMPARE(liveEncSpy.first().at(0).toBool(), true);
                 liveSender.stop();
-                QCOMPARE(previewSpy.last().at(0).value<QVideoFrame>().isValid(), false);
+                QCOMPARE(previewSpy.last().at(0).value<Zalos::Core::Media::ZVideoFrame>().isValid(), false);
                 const auto framesAfterStop = previewSpy.count();
                 QVERIFY(liveSender.startScreen());
                 liveSender.stop();
                 QTest::qWait(150);
                 for (auto i = framesAfterStop; i < previewSpy.count(); ++i)
-                    QVERIFY(!previewSpy.at(i).at(0).value<QVideoFrame>().isValid());
+                    QVERIFY(!previewSpy.at(i).at(0).value<Zalos::Core::Media::ZVideoFrame>().isValid());
             }
         }
 
@@ -2270,15 +2264,28 @@ private slots:
     }
 
     void testVideoFramesConvertTheSameWay() {
-        const auto frameOf = [](QSize size, QVideoFrameFormat::PixelFormat format) {
-            QVideoFrame frame(QVideoFrameFormat(size, format));
-            if (!frame.map(QVideoFrame::WriteOnly)) return QVideoFrame();
-            for (int plane = 0; plane < frame.planeCount(); ++plane) {
-                uchar* bits = frame.bits(plane);
-                for (int i = 0; i < frame.mappedBytes(plane); ++i) bits[i] = uchar((i * 31 + (i >> 7) * 17 + plane * 53) & 0xff);
+        using Zalos::Core::Media::ZVideoFrame;
+        const auto frameOf = [](QSize size, ZVideoFrame::PixelFormat format) {
+            ZVideoFrame frame(size, format);
+            const int planes = format == ZVideoFrame::PixelFormat::YUV420P ? 3
+                             : format == ZVideoFrame::PixelFormat::NV12 ? 2 : 1;
+            for (int plane = 0; plane < planes; ++plane) {
+                uchar* bits = frame.writableBits(plane);
+                const int rows = (plane == 0 || (format != ZVideoFrame::PixelFormat::YUV420P && format != ZVideoFrame::PixelFormat::NV12))
+                                     ? size.height() : (size.height() + 1) / 2;
+                const int bytes = frame.bytesPerLine(plane) * rows;
+                for (int i = 0; i < bytes; ++i) bits[i] = uchar((i * 31 + (i >> 7) * 17 + plane * 53) & 0xff);
             }
-            frame.unmap();
             return frame;
+        };
+        const auto fmtName = [](ZVideoFrame::PixelFormat format) {
+            switch (format) {
+            case ZVideoFrame::PixelFormat::YUV420P: return QStringLiteral("YUV420P");
+            case ZVideoFrame::PixelFormat::NV12: return QStringLiteral("NV12");
+            case ZVideoFrame::PixelFormat::YUYV: return QStringLiteral("YUYV");
+            case ZVideoFrame::PixelFormat::UYVY: return QStringLiteral("UYVY");
+            default: return QStringLiteral("Invalid");
+            }
         };
         QStringList lines;
         const auto note = [&lines](const QString& name, QSize from, const QByteArray& out) {
@@ -2290,12 +2297,12 @@ private slots:
             for (int row = 0; row < from.height(); ++row)
                 for (int col = 0; col < from.width(); ++col) image.setPixel(col, row, qRgb((col * 7 + row) & 255, (row * 5) & 255, (col ^ row) & 255));
             note(QStringLiteral("rgb"), from, imageToI420(image, QSize(320, 180)));
-            for (const auto format : {QVideoFrameFormat::Format_YUV420P, QVideoFrameFormat::Format_NV12, QVideoFrameFormat::Format_YUYV,
-                                      QVideoFrameFormat::Format_UYVY})
-                note(QVideoFrameFormat::pixelFormatToString(format), from, frameToI420(frameOf(from, format), QSize(320, 180)));
+            for (const auto format : {ZVideoFrame::PixelFormat::YUV420P, ZVideoFrame::PixelFormat::NV12,
+                                      ZVideoFrame::PixelFormat::YUYV, ZVideoFrame::PixelFormat::UYVY})
+                note(fmtName(format), from, frameToI420(frameOf(from, format), QSize(320, 180)));
         }
-        QVERIFY(frameToI420(QVideoFrame(), QSize(320, 180)).isEmpty());
-        QVERIFY(frameToI420(frameOf(QSize(320, 180), QVideoFrameFormat::Format_NV12), QSize(0, 180)).isEmpty());
+        QVERIFY(frameToI420(ZVideoFrame(), QSize(320, 180)).isEmpty());
+        QVERIFY(frameToI420(frameOf(QSize(320, 180), ZVideoFrame::PixelFormat::NV12), QSize(0, 180)).isEmpty());
         QFile expected(QStringLiteral(ZALOS_SOURCE_DIR "/tests/data/video_frames.txt"));
         QVERIFY(expected.open(QIODevice::ReadOnly));
         const QStringList recorded = QString::fromUtf8(expected.readAll()).trimmed().split(QLatin1Char('\n'));

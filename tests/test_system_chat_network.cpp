@@ -7,8 +7,7 @@
 #include "core/network/message_scheduler.h"
 #include "core/network/presence.h"
 #include "core/call/h264_codec.h"
-#include <QVideoFrame>
-#include <QVideoSink>
+#include "core/media/z_video_frame.h"
 #include "core/media/voice_recorder.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_session.h"
@@ -423,19 +422,18 @@ private slots:
 
         {
             Zalos::Core::Call::CameraSender sender;
-            QVideoSink previewSink;
-            QSignalSpy previewSpy(&previewSink, &QVideoSink::videoFrameChanged);
+            Zalos::Core::Media::ZVideoSink previewSink;
+            QSignalSpy previewSpy(&previewSink, &Zalos::Core::Media::ZVideoSink::videoFrameChanged);
             QSignalSpy encodeSpy(&sender, &Zalos::Core::Call::CameraSender::frameEncoded);
             sender.setPreviewSink(&previewSink);
             sender.setEncodingEnabled(false);
             QCOMPARE(sender.encodingEnabled(), false);
 
-            QVideoFrame frame(QVideoFrameFormat(QSize(640, 360), QVideoFrameFormat::Format_YUV420P));
-            QVERIFY(frame.map(QVideoFrame::WriteOnly));
-            for (int p = 0; p < frame.planeCount(); ++p) {
-                memset(frame.bits(p), 128, size_t(frame.mappedBytes(p)));
+            Zalos::Core::Media::ZVideoFrame frame(QSize(640, 360), Zalos::Core::Media::ZVideoFrame::PixelFormat::YUV420P);
+            for (int p = 0; p < 3; ++p) {
+                const int rows = p == 0 ? 360 : 180;
+                memset(frame.writableBits(p), 128, size_t(frame.bytesPerLine(p) * rows));
             }
-            frame.unmap();
 
             sender.processFrame(frame);
             QCOMPARE(previewSpy.count(), 1);

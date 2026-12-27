@@ -6,8 +6,9 @@ Zalos is released under the MIT License (see `LICENSE`). The packages (`.deb`, `
 
 | Component | Version | License | Shipped as | Copyright / source |
 | :--- | :--- | :--- | :--- | :--- |
-| Qt (QtBase, QtDeclarative, QtMultimedia, QtImageFormats, QtSvg, QtWayland, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/zalos/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
-| FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build) | 9.1 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz |
+| Qt (QtBase, QtDeclarative, QtImageFormats, QtSvg, QtWayland, QtShaderTools) | 6.12.1 | LGPL-3.0-only | `usr/lib/zalos/qt6/` (`LICENSE.Qt-LGPLv3`) | Copyright (C) The Qt Company Ltd. and other contributors. Source: https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/ |
+| FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale; slim LGPL build, loaded lazily via `dlopen`) | 9.1 | LGPL-2.1-or-later | `usr/lib/zalos/qt6/lib/` | Copyright (c) the FFmpeg developers. Source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz |
+| miniaudio | 0.11.26 | MIT-0 / Public Domain | `usr/bin/zalos` (header-only, bundled in `third_party/miniaudio/`) | Copyright (c) David Reid (`mackron/miniaudio`) |
 | ICU (libicuuc, libicui18n, libicudata) | 73 (as shipped in Qt 6.12.1) | ICU License / Unicode-3.0 | `usr/lib/zalos/qt6/lib/` | Copyright (c) 2016 and later Unicode, Inc. and others |
 | libva, libva-drm | 2.20.0 | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (c) the libva project authors |
 | libxcb, xcb-util modules (cursor, icccm, image, keysyms, randr, render, render-util, shape, shm, sync, util, xfixes) and libXext | 1.15 (Ubuntu 24.04 builder) | MIT | `usr/lib/zalos/qt6/lib/` | Copyright (C) the X Consortium and the XCB project authors |

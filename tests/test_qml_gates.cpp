@@ -125,11 +125,8 @@ void TestQmlGates::qmlStyle() {
                 errors << QStringLiteral("%1: R18 banned QML pattern").arg(where);
             if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Effects")))
                 errors << QStringLiteral("%1: R19 QtQuick.Effects import is banned").arg(where);
-            if (line.trimmed().startsWith(QStringLiteral("import QtMultimedia"))
-                && name != QLatin1String("call/CallOverlay.qml")
-                && name != QLatin1String("chat/ImageViewer.qml")
-                && name != QLatin1String("common/ZVideoView.qml"))
-                errors << QStringLiteral("%1: R19 QtMultimedia import outside allowed files").arg(where);
+            if (line.trimmed().startsWith(QStringLiteral("import QtMultimedia")))
+                errors << QStringLiteral("%1: R19 QtMultimedia import is banned").arg(where);
             if (sourceCompEffectRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: R19 sourceComponent loading Effects/Multimedia wrapper").arg(where);
             if (const QRegularExpressionMatch sp = sectionPropRe.match(line); sp.hasMatch()
@@ -407,7 +404,8 @@ void TestQmlGates::coreLayers() {
         {QStringLiteral("fs"), {QStringLiteral("base")}},
         {QStringLiteral("models"), {QStringLiteral("base")}},
         {QStringLiteral("media"), {QStringLiteral("base"), QStringLiteral("fs"), QStringLiteral("platform/media_controls.h"),
-                                   QStringLiteral("platform/multimedia_support.h")}},
+                                   QStringLiteral("platform/multimedia_support.h"),
+                                   QStringLiteral("network/safe_network_access_manager.h")}},
         {QStringLiteral("platform"), {QStringLiteral("base"), QStringLiteral("db"), QStringLiteral("fs"), QStringLiteral("media"),
                                       QStringLiteral("network/curl_runtime.h"), QStringLiteral("network/guarded_network_access_manager.h"),
                                       QStringLiteral("call/call_wire.h"), QStringLiteral("call/h264_codec.h")}},

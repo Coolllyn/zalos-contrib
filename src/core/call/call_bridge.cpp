@@ -14,8 +14,6 @@
 #include <QFileInfo>
 #include <QThread>
 #include <QTimer>
-#include <QVideoFrame>
-#include <QVideoSink>
 
 #include "fs/file_utils.h"
 #include "base/app_settings.h"
@@ -138,9 +136,9 @@ void CallBridge::startVideoPipeline() {
     m_videoThread->start();
 }
 
-void CallBridge::setPeerVideoSink(QVideoSink* sink) { m_peerSink = sink; }
+void CallBridge::setPeerVideoSink(Media::ZVideoSink* sink) { m_peerSink = sink; }
 
-void CallBridge::setMemberVideoSink(int src, QVideoSink* sink) {
+void CallBridge::setMemberVideoSink(int src, Media::ZVideoSink* sink) {
     if (src == 0) return;
     if (sink) m_memberSinks.insert(src, sink);
     else m_memberSinks.remove(src);
@@ -210,7 +208,7 @@ void CallBridge::clearGroupVideo() {
     if (had) emit groupVideoChanged();
 }
 
-void CallBridge::onPeerFrame(const QVideoFrame& frame, int src) {
+void CallBridge::onPeerFrame(const Media::ZVideoFrame& frame, int src) {
     if (phase().isEmpty() || phase() == "ended") return;
     if (src != 0) {
         if (!isGroup()) return;
@@ -407,10 +405,10 @@ void CallBridge::shutdown() {
     m_cameraOffAnnounced = false;
     m_uiSkipBytes = 0;
     m_uiDiscardBytes = 0;
-    if (m_peerSink) m_peerSink->setVideoFrame(QVideoFrame());
+    if (m_peerSink) m_peerSink->setVideoFrame(Media::ZVideoFrame());
     for (auto it = m_memberSinks.begin(); it != m_memberSinks.end();) {
         if (it.value()) {
-            it.value()->setVideoFrame(QVideoFrame());
+            it.value()->setVideoFrame(Media::ZVideoFrame());
             ++it;
         } else {
             it = m_memberSinks.erase(it);
@@ -957,10 +955,10 @@ void CallBridge::onUiMessage(const QJsonObject& msg) {
 void CallBridge::resetUi() {
     if (m_hangupWatchdog) m_hangupWatchdog->stop();
     emit peerVideoResetRequested();
-    if (m_peerSink) m_peerSink->setVideoFrame(QVideoFrame());
+    if (m_peerSink) m_peerSink->setVideoFrame(Media::ZVideoFrame());
     for (auto it = m_memberSinks.begin(); it != m_memberSinks.end();) {
         if (it.value()) {
-            it.value()->setVideoFrame(QVideoFrame());
+            it.value()->setVideoFrame(Media::ZVideoFrame());
             ++it;
         } else {
             it = m_memberSinks.erase(it);

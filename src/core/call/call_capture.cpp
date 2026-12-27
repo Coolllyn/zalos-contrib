@@ -121,7 +121,7 @@ bool CallCapture::screenShareAvailable() const {
     return CameraSender::encoderAvailable() && CameraSender::screenAvailable();
 }
 
-void CallCapture::setLocalVideoSink(QVideoSink* sink) {
+void CallCapture::setLocalVideoSink(Media::ZVideoSink* sink) {
     m_localSink = sink;
     if (m_sender) m_sender->setPreviewSink(sink);
 }

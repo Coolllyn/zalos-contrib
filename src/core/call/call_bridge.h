@@ -13,8 +13,7 @@
 #include <QString>
 #include <QVariantMap>
 #include <QVector>
-#include <QVideoSink>
-#include <QPointer>
+#include "core/media/z_video_frame.h"
 #include <QStringList>
 #include "call_capture.h"
 #include "call_devices.h"
@@ -30,7 +29,6 @@
 
 class QThread;
 class QTimer;
-class QVideoFrame;
 
 namespace Zalos::Core::Network {
 class ZaloSession;
@@ -117,8 +115,8 @@ public:
     bool peerVideoActive() const { return m_peerVideoActive; }
 
 
-    Q_INVOKABLE void setPeerVideoSink(QVideoSink* sink);
-    Q_INVOKABLE void setMemberVideoSink(int src, QVideoSink* sink);
+    Q_INVOKABLE void setPeerVideoSink(Zalos::Core::Media::ZVideoSink* sink);
+    Q_INVOKABLE void setMemberVideoSink(int src, Zalos::Core::Media::ZVideoSink* sink);
     Q_INVOKABLE void reportTileWidth(int src, int width);
     QQmlListProperty<CallVideoSourceView> groupVideoSources() { return viewList(this, &m_groupVideoViews); }
     GroupCallTileModel* groupTiles() const { return m_groupTileModel; }
@@ -200,7 +198,7 @@ private:
     void drainUiBuffer();
     void resetUi();
     void startVideoPipeline();
-    void onPeerFrame(const QVideoFrame& frame, int src);
+    void onPeerFrame(const Zalos::Core::Media::ZVideoFrame& frame, int src);
     void requestKeyFrame(const QString& why, int src);
 
     Network::ZaloSession* m_session{nullptr};
@@ -218,7 +216,7 @@ private:
     bool m_lastVideoKey{false};
     QString m_lastVideoCodec;
     int m_lastVideoSrc{0};
-    QHash<int, QPointer<QVideoSink>> m_memberSinks;
+    QHash<int, QPointer<Media::ZVideoSink>> m_memberSinks;
     QHash<int, int> m_tileWidths;
     bool m_recordUiActions{false};
     QList<QJsonObject> m_sentUiActions;
@@ -252,7 +250,7 @@ private:
     CallNotice noticeOf(const char* codeKey, const char* paramsKey) const;
     QThread* m_videoThread{nullptr};
     PeerVideoDecoder* m_videoDecoder{nullptr};
-    QPointer<QVideoSink> m_peerSink;
+    QPointer<Media::ZVideoSink> m_peerSink;
     QTimer* m_peerVideoIdle{nullptr};
     QTimer* m_idleShutdownTimer{nullptr};
     QTimer* m_hangupWatchdog{nullptr};
