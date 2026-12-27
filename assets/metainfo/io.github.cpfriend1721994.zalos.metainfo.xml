@@ -41,14 +41,13 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="1.7.5" date="2026-12-27">
+    <release version="1.8.0" date="2026-12-27">
       <description>
+        <p>Major startup memory and bundle size reductions: lazy system Kerberos loading, mold identical-code folding, removal of Qt Quick Templates2, and lighter native Z-kit controls.</p>
+        <p>Unified screenshot preview directly inside the photo and video viewer.</p>
         <p>Drag over the text of a message to copy just the part you need, with Ctrl+C or the right-click menu.</p>
-        <p>Double-clicking a message picks the word under the pointer.</p>
         <p>Scheduled messages wait for the network and can be sent again when they fail.</p>
-        <p>Unsent pictures and files stay in their chat when you switch, and table cells paste as text.</p>
-        <p>Voice messages and videos pause when Zalos is locked.</p>
-        <p>The microphone stays off while a call is on hold, and backups and phone sync are safer.</p>
+        <p>Unsent pictures and files stay in their chat when you switch, and voice messages and videos pause when Zalos is locked.</p>
       </description>
     </release>
     <release version="1.7.4" date="2026-12-25">
