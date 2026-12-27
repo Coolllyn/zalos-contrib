@@ -121,6 +121,7 @@ private:
     void executeRegionCapture();
     void captureViaPortal();
     bool tryScreenGrabFallback(const QString& noticeText);
+    void endCapture();
     void finishCaptureWithImage(const QImage& img, const QString& mode);
     void finishCaptureFailed(const QString& noticeText = QString());
     void disconnectPortal();

@@ -56,6 +56,7 @@ QImage iconImage(const QString& name, const QColor& color, bool filled, int size
 QImage dotImage(const QColor& ring, const QColor& fill, int innerPermille, int sizePx);
 QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr);
 void clearCaches();
+qsizetype liveTextureCountForTesting(QQuickWindow* window);
 
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect);
 void addBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal dpr);

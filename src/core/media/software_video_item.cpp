@@ -1,5 +1,4 @@
 #include "software_video_item.h"
-#include "../base/memory_tuning.h"
 
 #include "platform/multimedia_support.h"
 #include "video_frame_image.h"
@@ -148,7 +147,6 @@ void SoftwareVideoItem::convertPendingFrame() {
     }
     convertPool().start([self = QPointer<SoftwareVideoItem>(this), frame, generation = m_generation,
                          backing = std::move(backing)]() mutable {
-        const Zalos::Core::ThreadHeapRelease heapRelease;
         QImage image = convertVideoFrame(frame, backing);
         backing = QImage();
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, image = std::move(image), generation]() {

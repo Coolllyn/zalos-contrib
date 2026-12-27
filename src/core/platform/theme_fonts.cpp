@@ -140,9 +140,7 @@ bool ThemeManager::isEmojiOrSymbolFamily(const QString& family) {
     return systems.size() == 1 && systems.first() == QFontDatabase::Symbol;
 }
 
-bool ThemeManager::isUsableUiFamily(const QString& family) {
-    const QString name = installedFamilyName(family);
-    if (name.isEmpty() || isEmojiOrSymbolFamily(name)) return false;
+static bool supportsVietnameseLatin(const QString& name) {
     QFont probe(name);
     probe.setStyleStrategy(QFont::NoFontMerging);
     const QRawFont raw = QRawFont::fromFont(probe);
@@ -153,15 +151,10 @@ bool ThemeManager::isUsableUiFamily(const QString& family) {
     return true;
 }
 
-static bool supportsVietnameseLatin(const QString& name) {
-    QFont probe(name);
-    probe.setStyleStrategy(QFont::NoFontMerging);
-    const QRawFont raw = QRawFont::fromFont(probe);
-    if (!raw.isValid()) return false;
-    for (const char16_t c : {u'a', u'\u1EA1', u'\u01B0', u'\u01A1', u'\u0111', u'\u1EC5'}) {
-        if (!raw.supportsCharacter(QChar(c))) return false;
-    }
-    return true;
+bool ThemeManager::isUsableUiFamily(const QString& family) {
+    const QString name = installedFamilyName(family);
+    if (name.isEmpty() || isEmojiOrSymbolFamily(name)) return false;
+    return supportsVietnameseLatin(name);
 }
 
 QString ThemeManager::chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,

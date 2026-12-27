@@ -44,6 +44,7 @@ constexpr int kDefaultCoverWidth = 0;
 constexpr int kMaxAvatarCacheKiB = 8 * 1024;
 constexpr int kMaxMediaCacheKiB = 4 * 1024;
 constexpr int kMaxCachedMediaImageKiB = 4 * 1024;
+constexpr int kMinConvertedDepth = 24;
 constexpr int kRetryDelayMs = 750;
 constexpr qint64 kTouchIntervalSecs = 24 * 3600;
 constexpr qint64 kMaxAvatarBytes = 32LL * 1024 * 1024;
@@ -518,10 +519,10 @@ public:
         }
         const int maxW = targetSize.width() > 0 ? targetSize.width() : 2048;
         const int maxH = targetSize.height() > 0 ? targetSize.height() : qMax(maxW * 4, 2048);
-        if (source.width() > maxW || source.height() > maxH) {
-            return source.scaled(maxW, maxH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        }
-        return source;
+        const bool oversized = source.width() > maxW || source.height() > maxH;
+        const QImage fitted = oversized ? source.scaled(maxW, maxH, Qt::KeepAspectRatio, Qt::SmoothTransformation) : source;
+        const bool uploadsAsIs = fitted.format() == QImage::Format_RGB32 || fitted.format() == QImage::Format_ARGB32_Premultiplied;
+        return uploadsAsIs || fitted.depth() < kMinConvertedDepth ? fitted : fitted.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
 
     QQuickTextureFactory* textureFactory() const override {

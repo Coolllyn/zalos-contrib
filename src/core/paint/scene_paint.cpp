@@ -13,7 +13,6 @@
 #include <QPainterPath>
 #include <QQuickItem>
 #include <QQuickWindow>
-#include <QRunnable>
 #include <QSGImageNode>
 #include <QSGRectangleNode>
 #include <QSGTextNode>
@@ -22,9 +21,9 @@
 #include <QUrl>
 #include <QtMath>
 
+#include <algorithm>
 #include <memory>
 #include <utility>
-#include <vector>
 
 namespace Zalos::Core::Paint::ScenePaint {
 
@@ -34,7 +33,7 @@ using Platform::ThemeManager;
 namespace {
 
 constexpr int kMaxBoxCacheKiB = 256;
-constexpr int kMaxTexturesPerWindow = 512;
+constexpr qsizetype kFirstTexturePrune = 128;
 constexpr qreal kSliceFromPixels = 6000.0;
 constexpr qreal kSliceFromPixelsUneven = 24000.0;
 
@@ -43,19 +42,12 @@ struct TextureRefNode : QSGNode {
     explicit TextureRefNode(std::shared_ptr<QSGTexture> tex) : texture(std::move(tex)) {}
 };
 
+using TextureMap = QHash<qint64, std::weak_ptr<QSGTexture>>;
+
 struct WindowTextureCache {
-    QHash<qint64, std::shared_ptr<QSGTexture>> byKey;
+    TextureMap byKey;
+    qsizetype pruneAt{kFirstTexturePrune};
     bool hooked{false};
-};
-
-class DropTexturesJob : public QRunnable {
-public:
-    explicit DropTexturesJob(std::vector<std::shared_ptr<QSGTexture>> textures)
-        : m_textures(std::move(textures)) {}
-    void run() override { m_textures.clear(); }
-
-private:
-    std::vector<std::shared_ptr<QSGTexture>> m_textures;
 };
 
 QMutex& textureMutex() {
@@ -68,16 +60,23 @@ QHash<QQuickWindow*, WindowTextureCache>& windowTextureCaches() {
     return caches;
 }
 
-void dropWindowTextures(QQuickWindow* window, bool removeEntry) {
-    QHash<qint64, std::shared_ptr<QSGTexture>> old;
-    {
-        QMutexLocker lock(&textureMutex());
-        auto it = windowTextureCaches().find(window);
-        if (it == windowTextureCaches().end()) return;
-        old.swap(it->byKey);
-        if (removeEntry) windowTextureCaches().erase(it);
-    }
-    old.clear();
+void forgetWindowTextures(QQuickWindow* window) {
+    QMutexLocker lock(&textureMutex());
+    const auto it = windowTextureCaches().find(window);
+    if (it == windowTextureCaches().end()) return;
+    it->byKey.clear();
+    it->pruneAt = kFirstTexturePrune;
+}
+
+void forgetWindow(QQuickWindow* window) {
+    QMutexLocker lock(&textureMutex());
+    windowTextureCaches().remove(window);
+}
+
+void pruneTextures(WindowTextureCache& cache) {
+    if (cache.byKey.size() < cache.pruneAt) return;
+    cache.byKey.removeIf([](TextureMap::iterator entry) { return entry->expired(); });
+    cache.pruneAt = qMax(kFirstTexturePrune, cache.byKey.size() * 2);
 }
 
 std::shared_ptr<QSGTexture> acquireTexture(QQuickWindow* window, const QImage& image) {
@@ -88,19 +87,20 @@ std::shared_ptr<QSGTexture> acquireTexture(QQuickWindow* window, const QImage& i
         if (!cache.hooked) {
             cache.hooked = true;
             QObject::connect(window, &QQuickWindow::sceneGraphInvalidated, window,
-                             [window]() { dropWindowTextures(window, false); }, Qt::DirectConnection);
+                             [window]() { forgetWindowTextures(window); }, Qt::DirectConnection);
             QObject::connect(window, &QObject::destroyed, window,
-                             [window]() { dropWindowTextures(window, true); }, Qt::DirectConnection);
+                             [window]() { forgetWindow(window); }, Qt::DirectConnection);
         }
-        if (auto it = cache.byKey.constFind(key); it != cache.byKey.constEnd()) return *it;
+        if (std::shared_ptr<QSGTexture> live = cache.byKey.value(key).lock()) return live;
     }
     QSGTexture* raw = window->createTextureFromImage(
         image, QQuickWindow::CreateTextureOptions(QQuickWindow::TextureHasAlphaChannel) | QQuickWindow::TextureCanUseAtlas);
     if (!raw) return {};
     std::shared_ptr<QSGTexture> shared(raw);
     QMutexLocker lock(&textureMutex());
-    auto it = windowTextureCaches().find(window);
-    if (it != windowTextureCaches().end() && it->byKey.size() < kMaxTexturesPerWindow) {
+    const auto it = windowTextureCaches().find(window);
+    if (it != windowTextureCaches().end()) {
+        pruneTextures(*it);
         it->byKey.insert(key, shared);
     }
     return shared;
@@ -315,28 +315,14 @@ QImage boxImage(const QSizeF& size, const BoxStyle& style, qreal dpr) {
 }
 
 void clearCaches() {
-    {
-        QMutexLocker lock(&boxMutex());
-        boxCache().clear();
-    }
-    std::vector<std::pair<QQuickWindow*, std::vector<std::shared_ptr<QSGTexture>>>> pending;
-    {
-        QMutexLocker lock(&textureMutex());
-        auto& caches = windowTextureCaches();
-        for (auto it = caches.begin(); it != caches.end(); ++it) {
-            if (it->byKey.isEmpty()) continue;
-            std::vector<std::shared_ptr<QSGTexture>> batch;
-            batch.reserve(size_t(it->byKey.size()));
-            for (auto& tex : it->byKey) batch.push_back(std::move(tex));
-            it->byKey.clear();
-            pending.emplace_back(it.key(), std::move(batch));
-        }
-    }
-    for (auto& [window, batch] : pending) {
-        if (window && window->isSceneGraphInitialized()) {
-            window->scheduleRenderJob(new DropTexturesJob(std::move(batch)), QQuickWindow::BeforeSynchronizingStage);
-        }
-    }
+    QMutexLocker lock(&boxMutex());
+    boxCache().clear();
+}
+
+qsizetype liveTextureCountForTesting(QQuickWindow* window) {
+    QMutexLocker lock(&textureMutex());
+    const TextureMap textures = windowTextureCaches().value(window).byKey;
+    return std::count_if(textures.cbegin(), textures.cend(), [](const std::weak_ptr<QSGTexture>& entry) { return !entry.expired(); });
 }
 
 QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& image, const QRectF& rect) {

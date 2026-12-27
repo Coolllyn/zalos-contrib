@@ -19,11 +19,13 @@ public:
         if (m_source == value) return;
         m_source = value;
         m_map = value.toMap();
+        emit changed();
         emit sourceChanged();
     }
 
 signals:
     void sourceChanged();
+    void changed();
 
 protected:
     QString str(const char* key) const { return m_map.value(QLatin1String(key)).toString(); }
@@ -48,9 +50,7 @@ class PinTopicView : public MapView {
     Q_PROPERTY(int msgType READ msgType NOTIFY changed FINAL)
 
 public:
-    explicit PinTopicView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &PinTopicView::changed);
-    }
+    explicit PinTopicView(QObject* parent = nullptr) : MapView(parent) {}
     QString topicId() const { return str("id"); }
     QString msgId() const { return str("msgId"); }
     QString cliMsgId() const { return str("cliMsgId"); }
@@ -58,9 +58,6 @@ public:
     QString senderName() const { return str("senderName"); }
     int topicType() const { return integer("type") > 0 ? integer("type") : 2; }
     int msgType() const { return integer("msgType"); }
-
-signals:
-    void changed();
 };
 
 class ChatItemView : public MapView {
@@ -75,9 +72,7 @@ class ChatItemView : public MapView {
     Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
 
 public:
-    explicit ChatItemView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &ChatItemView::changed);
-    }
+    explicit ChatItemView(QObject* parent = nullptr) : MapView(parent) {}
     QString uid() const { return str("uid"); }
     QString name() const { return str("name"); }
     QString avatar() const { return str("avatar"); }
@@ -86,9 +81,6 @@ public:
     QString preview() const { return str("preview"); }
     QString text() const { return str("text"); }
     QString url() const { return str("url"); }
-
-signals:
-    void changed();
 };
 
 class MessageMenuInfoView : public MapView {
@@ -108,9 +100,7 @@ class MessageMenuInfoView : public MapView {
     Q_PROPERTY(QString bankHolder READ bankHolder NOTIFY changed FINAL)
 
 public:
-    explicit MessageMenuInfoView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &MessageMenuInfoView::changed);
-    }
+    explicit MessageMenuInfoView(QObject* parent = nullptr) : MapView(parent) {}
     bool hasMenu() const { return flag("hasMenu"); }
     bool canReact() const { return flag("canReact"); }
     bool canReply() const { return flag("canReply"); }
@@ -124,9 +114,6 @@ public:
     QString bankName() const { return str("bankName"); }
     QString bankAccount() const { return str("bankAccount"); }
     QString bankHolder() const { return str("bankHolder"); }
-
-signals:
-    void changed();
 };
 
 class ConversationSwitchView : public MapView {
@@ -135,14 +122,9 @@ class ConversationSwitchView : public MapView {
     Q_PROPERTY(bool stickToBottom READ stickToBottom NOTIFY changed FINAL)
 
 public:
-    explicit ConversationSwitchView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &ConversationSwitchView::changed);
-    }
+    explicit ConversationSwitchView(QObject* parent = nullptr) : MapView(parent) {}
     int scrollRow() const { return integer("scrollRow"); }
     bool stickToBottom() const { return flag("stickToBottom"); }
-
-signals:
-    void changed();
 };
 
 class MessageMenuMessageView : public MapView {
@@ -155,18 +137,13 @@ class MessageMenuMessageView : public MapView {
     Q_PROPERTY(QString selection READ selection NOTIFY changed FINAL)
 
 public:
-    explicit MessageMenuMessageView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &MessageMenuMessageView::changed);
-    }
+    explicit MessageMenuMessageView(QObject* parent = nullptr) : MapView(parent) {}
     QString selection() const { return str("selection"); }
     QString messageId() const { return str("id"); }
     QString text() const { return str("text"); }
     bool isMine() const { return flag("isMine"); }
     QString messageType() const { return str("messageType"); }
     QString url() const { return str("url"); }
-
-signals:
-    void changed();
 };
 
 class QuickMessageView : public MapView {
@@ -177,16 +154,11 @@ class QuickMessageView : public MapView {
     Q_PROPERTY(qreal quickId READ quickId NOTIFY changed FINAL)
 
 public:
-    explicit QuickMessageView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &QuickMessageView::changed);
-    }
+    explicit QuickMessageView(QObject* parent = nullptr) : MapView(parent) {}
     QString text() const { return str("text"); }
     QString keyword() const { return str("keyword"); }
     bool hasMedia() const { return flag("hasMedia"); }
     qreal quickId() const { return num("id"); }
-
-signals:
-    void changed();
 };
 
 class ReactionOptionView : public MapView {
@@ -195,14 +167,9 @@ class ReactionOptionView : public MapView {
     Q_PROPERTY(QString key READ key NOTIFY changed FINAL)
 
 public:
-    explicit ReactionOptionView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &ReactionOptionView::changed);
-    }
+    explicit ReactionOptionView(QObject* parent = nullptr) : MapView(parent) {}
     QString emoji() const { return str("emoji"); }
     QString key() const { return str("key"); }
-
-signals:
-    void changed();
 };
 
 class ScheduledMessageView : public MapView {
@@ -213,16 +180,11 @@ class ScheduledMessageView : public MapView {
     Q_PROPERTY(qreal sendAt READ sendAt NOTIFY changed FINAL)
 
 public:
-    explicit ScheduledMessageView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &ScheduledMessageView::changed);
-    }
+    explicit ScheduledMessageView(QObject* parent = nullptr) : MapView(parent) {}
     QString messageId() const { return str("id"); }
     QString text() const { return str("text"); }
     QString sendState() const { return str("state"); }
     qreal sendAt() const { return num("sendAt"); }
-
-signals:
-    void changed();
 };
 
 class FormatStateView : public MapView {
@@ -233,17 +195,12 @@ class FormatStateView : public MapView {
     Q_PROPERTY(QString size READ size NOTIFY changed FINAL)
 
 public:
-    explicit FormatStateView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &FormatStateView::changed);
-    }
+    explicit FormatStateView(QObject* parent = nullptr) : MapView(parent) {}
     QString color() const { return str("color"); }
     QString list() const { return str("list"); }
     qreal indent() const { return num("indent"); }
     QString size() const { return str("size"); }
     Q_INVOKABLE bool isOn(const QString& key) const { return flag(key); }
-
-signals:
-    void changed();
 };
 
 class MemberView : public MapView {
@@ -255,17 +212,12 @@ class MemberView : public MapView {
     Q_PROPERTY(bool memberIsMe READ memberIsMe NOTIFY changed FINAL)
 
 public:
-    explicit MemberView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &MemberView::changed);
-    }
+    explicit MemberView(QObject* parent = nullptr) : MapView(parent) {}
     QString memberId() const { return str("id"); }
     QString memberName() const { return str("name"); }
     QString memberAvatar() const { return str("avatar"); }
     QString memberRole() const { const QString r = str("role"); return r.isEmpty() ? QStringLiteral("member") : r; }
     bool memberIsMe() const { return flag("isMe"); }
-
-signals:
-    void changed();
 };
 
 class SharedMediaView : public MapView {
@@ -275,15 +227,10 @@ class SharedMediaView : public MapView {
     Q_PROPERTY(bool isVideo READ isVideo NOTIFY changed FINAL)
 
 public:
-    explicit SharedMediaView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &SharedMediaView::changed);
-    }
+    explicit SharedMediaView(QObject* parent = nullptr) : MapView(parent) {}
     QString msgId() const { return str("msgId"); }
     QString thumb() const { return str("thumb"); }
     bool isVideo() const { return flag("isVideo"); }
-
-signals:
-    void changed();
 };
 
 class SharedLinkView : public MapView {
@@ -292,14 +239,9 @@ class SharedLinkView : public MapView {
     Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
 
 public:
-    explicit SharedLinkView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &SharedLinkView::changed);
-    }
+    explicit SharedLinkView(QObject* parent = nullptr) : MapView(parent) {}
     QString title() const { return str("title"); }
     QString url() const { return str("url"); }
-
-signals:
-    void changed();
 };
 
 class CloudSummaryView : public MapView {
@@ -312,18 +254,13 @@ class CloudSummaryView : public MapView {
     Q_PROPERTY(qreal fileBytes READ fileBytes NOTIFY changed FINAL)
 
 public:
-    explicit CloudSummaryView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &CloudSummaryView::changed);
-    }
+    explicit CloudSummaryView(QObject* parent = nullptr) : MapView(parent) {}
     int mediaCount() const { return integer("mediaCount"); }
     int fileCount() const { return integer("fileCount"); }
     int linkCount() const { return integer("linkCount"); }
     int mapCount() const { return integer("mapCount"); }
     int bankCount() const { return integer("bankCount"); }
     qreal fileBytes() const { return num("fileBytes"); }
-
-signals:
-    void changed();
 };
 
 class CloudItemView : public MapView {
@@ -334,16 +271,11 @@ class CloudItemView : public MapView {
     Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
 
 public:
-    explicit CloudItemView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &CloudItemView::changed);
-    }
+    explicit CloudItemView(QObject* parent = nullptr) : MapView(parent) {}
     QString msgId() const { return str("msgId"); }
     QString itemType() const { return str("itemType"); }
     QString title() const { return str("title"); }
     QString url() const { return str("url"); }
-
-signals:
-    void changed();
 };
 
 class PollRefView : public MapView {
@@ -351,13 +283,8 @@ class PollRefView : public MapView {
     Q_PROPERTY(qreal pollId READ pollId NOTIFY changed FINAL)
 
 public:
-    explicit PollRefView(QObject* parent = nullptr) : MapView(parent) {
-        connect(this, &MapView::sourceChanged, this, &PollRefView::changed);
-    }
+    explicit PollRefView(QObject* parent = nullptr) : MapView(parent) {}
     qreal pollId() const { return num("poll_id"); }
-
-signals:
-    void changed();
 };
 
 }

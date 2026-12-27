@@ -197,7 +197,6 @@ MessageRowItem {
                  : (msgRow.status === "seen" ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
     footerHosted: (msgRow.lastInGroup || msgRow.showStatus) && (msgRow.seenCount > 0 || msgRow.resendShown)
     searchHit: msgRow.isSearchHit
-    drawSelectionOverlay: true
     rowSelectionMode: msgRow.selectionMode
     rowSelected: msgRow.selected
     selectionSelectable: msgRow.hasMenu && (!msgRow.isLocal || msgRow.isCall)

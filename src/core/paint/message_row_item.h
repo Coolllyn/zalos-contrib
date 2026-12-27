@@ -74,19 +74,12 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(qreal partOpacity READ partOpacity NOTIFY partOpacityChanged FINAL)
     Q_PROPERTY(bool timeHovered READ timeHovered NOTIFY timeHoveredChanged FINAL)
     Q_PROPERTY(bool hovered READ hovered NOTIFY hoveredChanged FINAL)
-    Q_PROPERTY(bool drawReactionPill READ drawReactionPill WRITE setDrawReactionPill NOTIFY drawReactionPillChanged FINAL)
-    Q_PROPERTY(bool rowHasUnreadReaction READ rowHasUnreadReaction WRITE setRowHasUnreadReaction NOTIFY rowHasUnreadReactionChanged FINAL)
-    Q_PROPERTY(QRectF reactionBox READ reactionBox NOTIFY layoutChanged FINAL)
-    Q_PROPERTY(bool reactionHovered READ reactionHovered NOTIFY reactionHoveredChanged FINAL)
-    Q_PROPERTY(bool drawSelectionOverlay READ drawSelectionOverlay WRITE setDrawSelectionOverlay NOTIFY drawSelectionOverlayChanged FINAL)
     Q_PROPERTY(bool rowSelectionMode READ rowSelectionMode WRITE setRowSelectionMode NOTIFY rowSelectionModeChanged FINAL)
     Q_PROPERTY(bool rowSelected READ rowSelected WRITE setRowSelected NOTIFY rowSelectedChanged FINAL)
     Q_PROPERTY(bool selectionSelectable READ selectionSelectable WRITE setSelectionSelectable NOTIFY selectionSelectableChanged FINAL)
-    Q_PROPERTY(bool rowFlashing READ rowFlashing WRITE setRowFlashing NOTIFY rowFlashingChanged FINAL)
-    Q_PROPERTY(bool rowSendEntering READ rowSendEntering WRITE setRowSendEntering NOTIFY rowSendEnteringChanged FINAL)
 
 public:
-    enum class Zone : quint8 { None, Avatar, Sender, Quote, Body, Link, Time, Reaction };
+    enum class Zone : quint8 { None, Avatar, Sender, Quote, Body, Link, Time };
 
     struct Parts {
         QRectF datePill;
@@ -97,7 +90,6 @@ public:
         QRectF quoteSender;
         QRectF quoteText;
         QRectF text;
-        QRectF reaction;
         QRectF footer;
         QRectF unread;
         QRectF head;
@@ -201,25 +193,12 @@ public:
     bool dimmed() const { return m_dimmed; }
     void setDimmed(bool value);
 
-    bool drawReactionPill() const { return m_drawReactionPill; }
-    void setDrawReactionPill(bool value) { assignLayout(m_drawReactionPill, value, &MessageRowItem::drawReactionPillChanged); }
-    bool rowHasUnreadReaction() const { return m_hasUnreadReaction; }
-    void setRowHasUnreadReaction(bool value) { assignPaint(m_hasUnreadReaction, value, &MessageRowItem::rowHasUnreadReactionChanged); }
-    QRectF reactionBox() const { return m_parts.reaction; }
-    bool reactionHovered() const { return m_zone == Zone::Reaction; }
-
-    bool drawSelectionOverlay() const { return m_drawSelectionOverlay; }
-    void setDrawSelectionOverlay(bool value) { assignPaint(m_drawSelectionOverlay, value, &MessageRowItem::drawSelectionOverlayChanged); }
     bool rowSelectionMode() const { return m_selectionMode; }
     void setRowSelectionMode(bool value) { assignPaint(m_selectionMode, value, &MessageRowItem::rowSelectionModeChanged); }
     bool rowSelected() const { return m_selected; }
     void setRowSelected(bool value) { assignPaint(m_selected, value, &MessageRowItem::rowSelectedChanged); }
     bool selectionSelectable() const { return m_selectionSelectable; }
     void setSelectionSelectable(bool value) { assignPaint(m_selectionSelectable, value, &MessageRowItem::selectionSelectableChanged); }
-    bool rowFlashing() const { return m_flashing; }
-    void setRowFlashing(bool value) { assignPaint(m_flashing, value, &MessageRowItem::rowFlashingChanged); }
-    bool rowSendEntering() const { return m_sendEntering; }
-    void setRowSendEntering(bool value) { assignPaint(m_sendEntering, value, &MessageRowItem::rowSendEnteringChanged); }
 
     QQuickItem* unreadPart() const { return m_hosted[UnreadPart].data(); }
     void setUnreadPart(QQuickItem* item) { host(UnreadPart, item); }
@@ -300,16 +279,9 @@ signals:
     void textClicked();
     void textDoubleClicked(qreal x, qreal y);
     void textDragged(qreal fromX, qreal fromY, qreal toX, qreal toY);
-    void drawReactionPillChanged();
-    void rowHasUnreadReactionChanged();
-    void reactionClicked();
-    void reactionHoveredChanged(bool hovered);
-    void drawSelectionOverlayChanged();
     void rowSelectionModeChanged();
     void rowSelectedChanged();
     void selectionSelectableChanged();
-    void rowFlashingChanged();
-    void rowSendEnteringChanged();
     void rowSelectionToggled();
 
 protected:
@@ -444,14 +416,9 @@ private:
     bool m_contentDirty{true};
     bool m_textDirty{true};
     bool m_layoutDirty{true};
-    bool m_drawReactionPill{false};
-    bool m_hasUnreadReaction{false};
-    bool m_drawSelectionOverlay{false};
     bool m_selectionMode{false};
     bool m_selected{false};
     bool m_selectionSelectable{false};
-    bool m_flashing{false};
-    bool m_sendEntering{false};
     bool m_selectionPressed{false};
 };
 

@@ -12,6 +12,7 @@
 #include <QSGNode>
 #include <QtMath>
 
+#include <memory>
 #include <utility>
 
 namespace Zalos::Core::Paint {
@@ -275,20 +276,7 @@ MessageRowItem::Parts MessageRowItem::arrange() {
         parts.content = parts.media.isEmpty() ? parts.bubble : parts.media.united(parts.bubble);
         y = parts.bubble.bottom();
     }
-    if (!m_reaction.isEmpty()) {
-        if (m_drawReactionPill) {
-            const QRectF anchor = !parts.bubble.isEmpty() ? parts.bubble : parts.media;
-            if (!anchor.isEmpty()) {
-                const ScenePaint::TextLine pillText(m_reaction, ScenePaint::uiFont(ScenePaint::fontPx(11, 9)));
-                const qreal pillW = qMax<qreal>(ScenePaint::dp(26), pillText.width() + ScenePaint::dp(12));
-                const qreal pillH = ScenePaint::dp(22);
-                const qreal pillX = m_authorRight ? anchor.left() + ScenePaint::dp(6) : anchor.right() - pillW - ScenePaint::dp(6);
-                const qreal pillY = anchor.bottom() - pillH / 2.0 + ScenePaint::dp(2);
-                parts.reaction = QRectF(pillX, pillY, pillW, pillH);
-            }
-        }
-        y += kReactionHeight;
-    }
+    if (!m_reaction.isEmpty()) y += kReactionHeight;
     m_footerMetrics = {};
     if (m_lastInGroup || m_showStatus) {
         m_footerMetrics = MessageFooterItem::metricsOf(m_footer);
@@ -383,7 +371,6 @@ QString MessageRowItem::linkAt(const QPointF& position) const {
 
 MessageRowItem::Zone MessageRowItem::zoneAt(const QPointF& position) const {
     if (!m_drawn) return Zone::None;
-    if (m_drawReactionPill && !m_parts.reaction.isEmpty() && m_parts.reaction.contains(position)) return Zone::Reaction;
     if (!m_senderId.isEmpty() && m_parts.avatar.contains(position)) return Zone::Avatar;
     if (m_parts.sender.contains(position)) return Zone::Sender;
     if (m_parts.quote.contains(position)) return Zone::Quote;
@@ -405,15 +392,13 @@ void MessageRowItem::setZone(Zone zone) {
     case Zone::Avatar:
     case Zone::Sender:
     case Zone::Quote:
-    case Zone::Link:
-    case Zone::Reaction: setCursor(Qt::PointingHandCursor); break;
+    case Zone::Link: setCursor(Qt::PointingHandCursor); break;
     case Zone::Body: setCursor(m_isRecalled ? Qt::ArrowCursor : Qt::IBeamCursor); break;
     default: unsetCursor(); break;
     }
-    const auto highlights = [](Zone part) { return part == Zone::Sender || part == Zone::Quote || part == Zone::Reaction; };
+    const auto highlights = [](Zone part) { return part == Zone::Sender || part == Zone::Quote; };
     if (highlights(previous) || highlights(zone)) repaint();
     if (previous == Zone::Time || zone == Zone::Time) emit timeHoveredChanged();
-    if (previous == Zone::Reaction || zone == Zone::Reaction) emit reactionHoveredChanged(zone == Zone::Reaction);
 }
 
 void MessageRowItem::setHovered(bool hovered) {
@@ -446,7 +431,7 @@ void MessageRowItem::hoverLeaveEvent(QHoverEvent* event) {
 void MessageRowItem::mousePressEvent(QMouseEvent* event) {
     m_pressedZone = Zone::None;
     m_selectionPressed = false;
-    if (m_drawSelectionOverlay && m_selectionMode && m_selectionSelectable && event->button() == Qt::LeftButton) {
+    if (m_selectionMode && m_selectionSelectable && event->button() == Qt::LeftButton) {
         m_selectionPressed = true;
         event->accept();
         return;
@@ -511,8 +496,7 @@ void MessageRowItem::mouseReleaseEvent(QMouseEvent* event) {
         return;
     }
     if (zone == Zone::None || zoneAt(position) != zone) return;
-    if (zone == Zone::Reaction) emit reactionClicked();
-    else if (zone == Zone::Avatar || zone == Zone::Sender) emit authorClicked();
+    if (zone == Zone::Avatar || zone == Zone::Sender) emit authorClicked();
     else if (zone == Zone::Quote && m_quoteOpens) emit quoteClicked();
     else if (zone == Zone::Link && link == linkAt(position)) emit linkClicked(link);
 }
@@ -580,26 +564,11 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     }
     if (!m_footerHosted && !m_parts.footer.isEmpty())
         MessageFooterItem::paint(parent, window(), m_footer, m_footerMetrics, m_parts.footer);
-    if (m_drawReactionPill && !m_parts.reaction.isEmpty()) {
-        const QRectF& pill = m_parts.reaction;
-        const QColor fill = m_hasUnreadReaction ? theme->accentTonalColor() : theme->surfaceColor();
-        const QColor border = (m_hasUnreadReaction || m_zone == Zone::Reaction) ? theme->accentColor() : theme->borderColor();
-        ScenePaint::addBox(parent, window(), pill,
-                           {.fill = fill, .radius = pill.height() / 2.0, .border = border,
-                            .borderWidth = m_hasUnreadReaction ? 1.5 : 1.0}, dpr);
-        const ScenePaint::TextLine text(m_reaction, ScenePaint::uiFont(ScenePaint::fontPx(11, 9)));
-        ScenePaint::addText(parent, window(), text, ScenePaint::centered(pill, QSizeF(text.width(), text.height())), theme->textColor());
-    }
 }
 
 void MessageRowItem::paintSelectionOverlay(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return;
-    if (m_flashing) {
-        QColor tint = theme->accentColor();
-        tint.setAlphaF(0.16F);
-        ScenePaint::addBox(parent, window(), boundingRect(), {.fill = tint}, dpr);
-    }
     if (m_selectionMode && m_selected) {
         ScenePaint::addBox(parent, window(), boundingRect(), {.fill = theme->selectedColor()}, dpr);
     }
@@ -619,10 +588,10 @@ QSGNode* MessageRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
         return nullptr;
     }
     if (!root || m_contentDirty) {
-        delete root;
+        const std::unique_ptr<QSGNode> replaced(root);
         root = new RowNode;
         const qreal dpr = ScenePaint::pixelRatio(this);
-        if (m_drawSelectionOverlay) paintSelectionOverlay(root, dpr);
+        paintSelectionOverlay(root, dpr);
         paintDate(root, dpr);
         root->fade = new QSGOpacityNode;
         if (m_framed) paintContent(root->fade, dpr);

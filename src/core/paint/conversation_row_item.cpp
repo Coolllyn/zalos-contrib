@@ -13,6 +13,8 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
 namespace Zalos::Core::Paint {
 
@@ -296,12 +298,11 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
     const bool needBadge = m_unread > 0 && (rebuilt || m_badgePop.running() || (root->badge && !root->badge->matrix().isIdentity()));
     Parts parts;
     if (rebuilt || needBadge) parts = layoutParts();
+    std::unique_ptr<QSGNode> replacedContent;
+    std::unique_ptr<QSGNode> replacedBadge;
     if (rebuilt) {
-        root->removeChildNode(root->content);
-        delete root->content;
-        delete root->badge;
-        root->badge = nullptr;
-        root->content = new QSGNode;
+        replacedContent.reset(std::exchange(root->content, new QSGNode));
+        replacedBadge.reset(std::exchange(root->badge, nullptr));
         paintContent(root->content, parts, dpr);
         root->appendChildNode(root->content);
         m_contentDirty = false;

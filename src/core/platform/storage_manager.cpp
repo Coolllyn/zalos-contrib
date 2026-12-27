@@ -159,44 +159,29 @@ QString StorageManager::formatBytes(qint64 bytes) const {
 }
 
 void StorageManager::clear(const QString& key) {
-    if (key == "downloads" || !kKeys.contains(key)) return;
-    const bool clearAvatars = key == "avatars";
-    QPointer<StorageManager> self(this);
-    QThreadPool::globalInstance()->start([self, key, clearAvatars]() {
-        const QString dir = directory(key);
-        QDir d(dir);
-        for (const QFileInfo& fi : d.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
-            if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
-            else QFile::remove(fi.absoluteFilePath());
-        }
-        QObject* app = QCoreApplication::instance();
-        if (app && self) {
-            QMetaObject::invokeMethod(app, [self, clearAvatars]() {
-                if (!self) return;
-                if (clearAvatars && self->m_avatarMemoryCleaner) self->m_avatarMemoryCleaner();
-                emit self->usageChanged();
-            }, Qt::QueuedConnection);
-        }
-    });
+    if (key != QLatin1String("downloads") && kKeys.contains(key)) clearDirectories({key});
 }
 
 void StorageManager::clearAllCaches() {
+    clearDirectories(kKeys);
+}
+
+void StorageManager::clearDirectories(const QStringList& keys) {
     QPointer<StorageManager> self(this);
-    QThreadPool::globalInstance()->start([self]() {
-        for (const QString& key : kKeys) {
+    QThreadPool::globalInstance()->start([self, keys]() {
+        for (const QString& key : keys) {
             if (key == QLatin1String("downloads")) continue;
-            const QString dir = directory(key);
-            QDir d(dir);
-            for (const QFileInfo& fi : d.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
+            const QDir dir(directory(key));
+            for (const QFileInfo& fi : dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
                 if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
                 else QFile::remove(fi.absoluteFilePath());
             }
         }
         QObject* app = QCoreApplication::instance();
         if (app && self) {
-            QMetaObject::invokeMethod(app, [self]() {
+            QMetaObject::invokeMethod(app, [self, cleanAvatars = keys.contains(QLatin1String("avatars"))]() {
                 if (!self) return;
-                if (self->m_avatarMemoryCleaner) self->m_avatarMemoryCleaner();
+                if (cleanAvatars) self->cleanAvatarMemory();
                 emit self->usageChanged();
             }, Qt::QueuedConnection);
         }

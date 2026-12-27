@@ -31,32 +31,19 @@ struct LayerBSInfo24 {
     int* pNalLengthInByte;
     unsigned char* pBsBuf;
 };
-struct FrameBSInfo24 {
-    int iLayerNum;
-    LayerBSInfo24 sLayerInfo[MAX_LAYER_NUM_OF_FRAME];
-    EVideoFrameType eFrameType;
-    int iFrameSizeInBytes;
-    long long uiTimeStamp;
-};
-struct LayerBSInfo26 {
-    unsigned char uiTemporalId;
-    unsigned char uiSpatialId;
-    unsigned char uiQualityId;
-    EVideoFrameType eFrameType;
-    unsigned char uiLayerType;
-    int iSubSeqId;
-    int iNalCount;
-    int* pNalLengthInByte;
-    unsigned char* pBsBuf;
+struct LayerBSInfo26 : LayerBSInfo24 {
     float rPsnr[3];
 };
-struct FrameBSInfo26 {
+template <typename Layer>
+struct FrameBSInfo {
     int iLayerNum;
-    LayerBSInfo26 sLayerInfo[MAX_LAYER_NUM_OF_FRAME];
+    Layer sLayerInfo[MAX_LAYER_NUM_OF_FRAME];
     EVideoFrameType eFrameType;
     int iFrameSizeInBytes;
     long long uiTimeStamp;
 };
+using FrameBSInfo24 = FrameBSInfo<LayerBSInfo24>;
+using FrameBSInfo26 = FrameBSInfo<LayerBSInfo26>;
 
 static_assert(sizeof(SFrameBSInfo) == sizeof(FrameBSInfo24) || sizeof(SFrameBSInfo) == sizeof(FrameBSInfo26),
               "unknown OpenH264 SFrameBSInfo layout");

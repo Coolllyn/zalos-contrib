@@ -9,6 +9,8 @@
 #include <QMouseEvent>
 #include <QSGNode>
 
+#include <memory>
+
 namespace Zalos::Core::Paint {
 
 EmojiRowItem::EmojiRowItem(QQuickItem* parent) : DrawnItem(parent) {
@@ -87,7 +89,7 @@ QSGNode* EmojiRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
         return nullptr;
     }
     if (!root || m_dirty) {
-        delete root;
+        const std::unique_ptr<QSGNode> replaced(root);
         root = new QSGNode;
         const auto* theme = ThemeManager::s_instance;
         const qreal dpr = ScenePaint::pixelRatio(this);
@@ -111,13 +113,11 @@ QSGNode* EmojiRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
                 }
                 const QString icon = col < m_icons.size() ? m_icons.at(col) : QString();
                 if (!icon.isEmpty()) {
-                    const QImage img = Platform::IconImageProvider::render(
-                        QStringLiteral("%1/%2").arg(icon).arg(iconPx), QSize(iconPx, iconPx));
-                    if (!img.isNull()) {
-                        const QRectF dst(cell.x() + (cell.width() - iconPx) / 2.0,
-                                         cell.y() + (cell.height() - iconPx) / 2.0, iconPx, iconPx);
-                        ScenePaint::addImage(root, window(), img, dst);
-                    }
+                    const int pixels = qMax(1, qRound(iconPx * dpr));
+                    const QSizeF box(iconPx, iconPx);
+                    ScenePaint::addImage(root, window(),
+                                         Platform::IconImageProvider::render(QStringLiteral("%1/%2").arg(icon).arg(iconPx), QSize(pixels, pixels)),
+                                         QRectF(ScenePaint::centered(cell, box), box));
                 } else if (col < m_glyphs.size() && !m_glyphs.at(col).isEmpty()) {
                     const ScenePaint::TextLine line(m_glyphs.at(col), emojiFont);
                     ScenePaint::addText(root, window(), line, ScenePaint::centered(cell, QSizeF(line.width(), line.height())),

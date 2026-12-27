@@ -494,7 +494,7 @@ bool ScreenshotService::tryScreenGrabFallback(const QString& noticeText) {
     return true;
 }
 
-void ScreenshotService::finishCaptureWithImage(const QImage& img, const QString& mode) {
+void ScreenshotService::endCapture() {
     const bool shouldRestore = m_windowHiddenForCapture;
     m_busy = false;
     m_countdownSeconds = 0;
@@ -503,6 +503,10 @@ void ScreenshotService::finishCaptureWithImage(const QImage& img, const QString&
     m_windowHiddenForCapture = false;
     emit stateChanged();
     if (shouldRestore) emit restoreWindowRequested();
+}
+
+void ScreenshotService::finishCaptureWithImage(const QImage& img, const QString& mode) {
+    endCapture();
 
     m_captureMode = mode;
     m_baseImage = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -513,14 +517,7 @@ void ScreenshotService::finishCaptureWithImage(const QImage& img, const QString&
 }
 
 void ScreenshotService::finishCaptureFailed(const QString& noticeText) {
-    const bool shouldRestore = m_windowHiddenForCapture;
-    m_busy = false;
-    m_countdownSeconds = 0;
-    m_pendingTarget = PendingTarget::None;
-    m_pendingHideWindow = false;
-    m_windowHiddenForCapture = false;
-    emit stateChanged();
-    if (shouldRestore) emit restoreWindowRequested();
+    endCapture();
     if (!noticeText.isEmpty()) emit noticeRequested(noticeText);
 }
 

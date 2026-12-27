@@ -22,6 +22,7 @@
 #include "test_support_loopback.h"
 #include "core/platform/media_controls.h"
 #include "core/media/media_utils.h"
+#include "core/paint/scene_paint.h"
 #include "core/network/message_parser.h"
 #include "multimedia_support.h"
 #include "core/network/qr_login.h"
@@ -55,6 +56,8 @@
 #include "views/bank_views.h"
 #include "views/media_views.h"
 #include <QJSEngine>
+#include <QQuickImageResponse>
+#include <QSGNode>
 #include <QSignalSpy>
 #include <QWindow>
 #include <QTest>
@@ -89,6 +92,25 @@
 #include <vector>
 
 namespace {
+
+class PictureProbe : public QQuickItem {
+public:
+    PictureProbe(QQuickItem* parent, const QImage& image) : QQuickItem(parent), m_image(image) {
+        setFlag(ItemHasContents, true);
+        setSize(QSizeF(image.size()));
+    }
+
+protected:
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) override {
+        delete oldNode;
+        auto* root = new QSGNode;
+        ScenePaint::addImage(root, window(), m_image, boundingRect());
+        return root;
+    }
+
+private:
+    QImage m_image;
+};
 
 QByteArray httpResponse(int status, const QByteArray& reason, const QByteArray& body, const QByteArray& extraHeaders = {}) {
     return "HTTP/1.1 " + QByteArray::number(status) + " " + reason + "\r\nContent-Length: " + QByteArray::number(body.size())
@@ -335,6 +357,57 @@ private slots:
         QVERIFY(!AvatarImageProvider::lookupMemCache(QStringLiteral("idle#fixture"), &out));
         QVERIFY(ImageFailures::isTooLarge(huge));
         AvatarImageProvider::clearMemCache();
+    }
+
+    void testDecodedImagesAreCachedReadyToUpload() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto cachedFormat = [&dir](const QString& name, QImage::Format format) {
+            QImage image(8, 8, format);
+            image.fill(format == QImage::Format_ARGB32 ? QColor(200, 100, 50, 128) : QColor(Qt::gray));
+            const QUrl url = QUrl::fromLocalFile(dir.filePath(name));
+            if (!image.save(url.toLocalFile())) return QImage::Format_Invalid;
+            AvatarImageProvider provider(false);
+            const QScopedPointer<QQuickImageResponse> response(provider.requestImageResponse(url.toString(), QSize(16, 0)));
+            QSignalSpy finished(response.data(), &QQuickImageResponse::finished);
+            if (!finished.wait(5000)) return QImage::Format_Invalid;
+            QImage cached;
+            AvatarImageProvider::lookupMemCache(AvatarImageProvider::cacheKey(url) + QStringLiteral("#16x0"), &cached);
+            return cached.format();
+        };
+        QCOMPARE(cachedFormat(QStringLiteral("clear.png"), QImage::Format_ARGB32), QImage::Format_ARGB32_Premultiplied);
+        QCOMPARE(cachedFormat(QStringLiteral("gray.png"), QImage::Format_Grayscale8), QImage::Format_Grayscale8);
+        AvatarImageProvider::clearMemCache();
+    }
+
+    void testTexturesLiveOnlyWhileDrawn() {
+        QQuickWindow win;
+        win.resize(320, 200);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        const auto picture = [](int shade) {
+            QImage image(12, 12, QImage::Format_ARGB32_Premultiplied);
+            image.fill(QColor(shade, 0, 0));
+            return image;
+        };
+        QList<PictureProbe*> probes;
+        for (int i = 0; i < 24; ++i) probes.append(new PictureProbe(win.contentItem(), picture(i)));
+        const QImage shared = picture(200);
+        auto* first = new PictureProbe(win.contentItem(), shared);
+        auto* second = new PictureProbe(win.contentItem(), shared);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 25);
+
+        delete first;
+        while (probes.size() > 4) delete probes.takeLast();
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 5);
+
+        delete second;
+        qDeleteAll(probes);
+        QVERIFY(!win.grabWindow().isNull());
+        QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
     }
 
     void testInputActivityFollowsLastPointerDevice() {

@@ -2300,6 +2300,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT((secondCard = findVisual(picker, QStringLiteral("screenSourceCard_screen:1"))) != nullptr
                                      && secondCard->x() > 100.0 && secondCard->width() > 0.0,
                                  1000);
+        QCOMPARE(calls->capture()->findChildren<CallScreenSourceView*>().size(), multi.size());
         auto* shareBtn = window->findChild<QQuickItem*>(QStringLiteral("callScreenPickerShareBtn"));
         QVERIFY(secondCard && shareBtn);
         const QPoint cardCenter = secondCard->mapToScene(QPointF(secondCard->width() / 2.0, secondCard->height() / 2.0)).toPoint();
@@ -2309,6 +2310,7 @@ private slots:
         const QPoint shareCenter = shareBtn->mapToScene(QPointF(shareBtn->width() / 2.0, shareBtn->height() / 2.0)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, shareCenter);
         QTRY_VERIFY_WITH_TIMEOUT(!calls->capture()->screenPickerOpen(), 1000);
+        QTRY_VERIFY2(calls->capture()->findChildren<CallScreenSourceView*>().isEmpty(), "closing the picker must free its previews");
         calls->hangup();
     }
 

@@ -71,7 +71,6 @@ public:
     int requestedPixels() const { return m_picture.pixels; }
     bool statusDotShown() const;
     QColor statusDotColor() const;
-    void releaseCpuImage();
 
 signals:
     void avatarUrlChanged();

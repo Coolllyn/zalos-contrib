@@ -61,16 +61,24 @@ QByteArray readBoundedFile(const QString& path, qint64 maxBytes) {
     return file.read(maxBytes);
 }
 
-QString gtkSettingsIniValue(const QByteArray& content, const QString& targetKey) {
+QStringList gtkSettingsLines(const QByteArray& content) {
+    QStringList entries;
     const QStringList lines = QString::fromUtf8(content).split(QLatin1Char('\n'));
     for (QString line : lines) {
         line = line.trimmed();
         if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';'))
-            || line.startsWith(QLatin1Char('['))) {
+            || line.startsWith(QLatin1Char('[')) || line.indexOf(QLatin1Char('=')) <= 0) {
             continue;
         }
-        const int eq = line.indexOf(QLatin1Char('='));
-        if (eq <= 0) continue;
+        entries.append(line);
+    }
+    return entries;
+}
+
+QString gtkSettingsIniValue(const QByteArray& content, const QString& targetKey) {
+    const QStringList lines = gtkSettingsLines(content);
+    for (const QString& line : lines) {
+        const qsizetype eq = line.indexOf(QLatin1Char('='));
         if (line.left(eq).trimmed() == targetKey) return stripMatchingQuotes(line.mid(eq + 1));
     }
     return {};
@@ -269,15 +277,9 @@ bool ThemeManager::gtkDarkFromSettingsIni(const QByteArray& content, bool* known
     bool preferDark = false;
     bool hasPreferDark = false;
     bool themeDark = false;
-    const QStringList lines = QString::fromUtf8(content).split(QLatin1Char('\n'));
-    for (QString line : lines) {
-        line = line.trimmed();
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';'))
-            || line.startsWith(QLatin1Char('['))) {
-            continue;
-        }
-        const int eq = line.indexOf(QLatin1Char('='));
-        if (eq <= 0) continue;
+    const QStringList lines = gtkSettingsLines(content);
+    for (const QString& line : lines) {
+        const qsizetype eq = line.indexOf(QLatin1Char('='));
         const QString key = line.left(eq).trimmed();
         const QString val = stripMatchingQuotes(line.mid(eq + 1)).toLower();
         if (key == QLatin1String("gtk-application-prefer-dark-theme")) {

@@ -16,6 +16,8 @@
 #include <QTimerEvent>
 #include <QUrl>
 
+#include <memory>
+
 namespace Zalos::Core::Paint {
 
 using Platform::ThemeManager;
@@ -81,23 +83,6 @@ void AvatarItem::touch() {
 
 void AvatarItem::frame() {
     update();
-}
-
-void AvatarItem::releaseCpuImage() {
-    if (m_picture.state == PictureState::Ready) {
-        m_picture.image = QImage();
-        m_picture.state = PictureState::None;
-        m_contentDirty = true;
-    }
-    if (m_members) {
-        for (Picture& member : *m_members) {
-            if (member.state == PictureState::Ready) {
-                member.image = QImage();
-                member.state = PictureState::None;
-                m_contentDirty = true;
-            }
-        }
-    }
 }
 
 void AvatarItem::setAvatarUrl(const QString& url) {
@@ -537,7 +522,7 @@ QSGNode* AvatarItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) {
     }
     auto* root = static_cast<AvatarNode*>(oldNode);
     if (!root || m_contentDirty) {
-        delete root;
+        const std::unique_ptr<QSGNode> replaced(root);
         root = new AvatarNode;
         const qreal dpr = ScenePaint::pixelRatio(this);
         if (placeholderShown()) paintDisc(root, dpr);
