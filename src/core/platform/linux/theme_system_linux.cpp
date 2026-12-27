@@ -1,5 +1,5 @@
-#include "theme_manager.h"
-#include "theme_manager_p.h"
+#include "platform/theme_manager.h"
+#include "platform/theme_manager_p.h"
 #include "base/app_settings.h"
 
 #include <QDBusConnection>

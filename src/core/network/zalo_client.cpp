@@ -41,9 +41,9 @@
 #include "platform/app_lock.h"
 #include "platform/desktop_notifications.h"
 #include "platform/screenshot_service.h"
+#include "platform/system_power_monitor.h"
 #include "platform/ui_state.h"
 #include "sync/mobile_history_sync.h"
-#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QNetworkInformation>
 #include "base/app_settings.h"
@@ -272,12 +272,11 @@ void ZaloClient::watchConnectivity() {
             m_apiClient->session()->preconnect();
         });
     }
-    QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"), QStringLiteral("/org/freedesktop/login1"),
-                                         QStringLiteral("org.freedesktop.login1.Manager"), QStringLiteral("PrepareForSleep"),
-                                         this, SLOT(onPrepareForSleep(bool)));
-    QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.NetworkManager"), QStringLiteral("/org/freedesktop/NetworkManager"),
-                                         QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"),
-                                         this, SLOT(onNetworkManagerChanged(QString,QVariantMap,QStringList)));
+    m_powerMonitor = new Platform::SystemPowerMonitor(this);
+    connect(m_powerMonitor, &Platform::SystemPowerMonitor::prepareForSleep, this, &ZaloClient::onPrepareForSleep);
+    connect(m_powerMonitor, &Platform::SystemPowerMonitor::networkManagerPropertiesChanged,
+            this, &ZaloClient::onNetworkManagerChanged);
+    m_powerMonitor->start();
 }
 
 void ZaloClient::onNetworkManagerChanged(const QString& interface, const QVariantMap& changed, const QStringList&) {

@@ -18,7 +18,9 @@
 #include "core/network/blocked_users.h"
 #include "core/views/business_views.h"
 #include "core/network/business_tools.h"
-#include "core/platform/system_tray_dbus.h"
+#ifdef ZALOS_PLATFORM_LINUX
+#include "core/platform/linux/system_tray_dbus.h"
+#endif
 #include "core/network/message_parser.h"
 #include "core/network/presence.h"
 #include "core/network/server_settings.h"

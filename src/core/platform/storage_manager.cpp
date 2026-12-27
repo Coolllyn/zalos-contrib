@@ -17,7 +17,9 @@
 
 #include <algorithm>
 
+#ifdef Q_OS_UNIX
 #include <unistd.h>
+#endif
 
 namespace Zalos::Core::Platform {
 
@@ -262,12 +264,18 @@ QString StorageManager::privateTempDir() {
 }
 
 void StorageManager::cleanTemporaryFiles() {
+#ifdef Q_OS_UNIX
     const uint selfUid = uint(::getuid());
+#endif
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
     constexpr qint64 kDayMaxAgeMs = 24 * 60 * 60 * 1000;
     const auto stale = [&](const QFileInfo& fi, qint64 maxAgeMs) {
+#ifdef Q_OS_UNIX
         return fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > maxAgeMs;
+#else
+        return now - fi.lastModified().toMSecsSinceEpoch() > maxAgeMs;
+#endif
     };
     for (const QString& tempDir : {privateTempDir(), QStandardPaths::writableLocation(QStandardPaths::TempLocation)}) {
         if (tempDir.isEmpty()) continue;

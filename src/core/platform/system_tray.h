@@ -1,13 +1,12 @@
 #pragma once
 
-#include "system_tray_dbus.h"
-
 #include <QtQml/qqmlregistration.h>
 
 class QQmlEngine;
 class QJSEngine;
 
 #include <QAction>
+#include <QByteArray>
 #include <QColor>
 #include <QImage>
 #include <QList>
@@ -20,6 +19,37 @@ class QJSEngine;
 class QDBusServiceWatcher;
 
 namespace Zalos::Core::Platform {
+
+struct SniPixmap {
+    int width{0};
+    int height{0};
+    QByteArray data;
+};
+using SniPixmapList = QList<SniPixmap>;
+
+struct SniToolTip {
+    QString iconName;
+    SniPixmapList iconPixmap;
+    QString title;
+    QString subTitle;
+};
+
+struct DbusMenuLayoutItem {
+    int id{0};
+    QVariantMap properties;
+    QVariantList children;
+};
+
+struct DbusMenuItemProps {
+    int id{0};
+    QVariantMap properties;
+};
+using DbusMenuItemPropsList = QList<DbusMenuItemProps>;
+
+namespace Detail {
+class StatusNotifierAdaptor;
+class DbusMenuAdaptor;
+}
 
 class SystemTrayController : public QObject {
     Q_OBJECT
@@ -107,6 +137,10 @@ private:
     void setupDbus();
     void refreshAvailabilityAsync();
     void setAvailable(bool available);
+    void notifyMenuLayoutUpdated();
+    void notifySniIconChanged(bool overlayChanged);
+    void notifySniToolTipChanged();
+    void broadcastLauncherUnreadCount();
     QImage createBadgeImage(int count, bool hasMentions, bool mutedOnly, bool overlayOnly = false);
     QVariantMap actionProperties(const QAction* action, const QStringList& filter) const;
     void notifyMenuChanged();
@@ -179,3 +213,10 @@ private:
 };
 
 }
+
+Q_DECLARE_METATYPE(Zalos::Core::Platform::SniPixmap)
+Q_DECLARE_METATYPE(Zalos::Core::Platform::SniPixmapList)
+Q_DECLARE_METATYPE(Zalos::Core::Platform::SniToolTip)
+Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuLayoutItem)
+Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuItemProps)
+Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuItemPropsList)

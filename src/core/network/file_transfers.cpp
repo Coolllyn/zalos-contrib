@@ -7,6 +7,7 @@
 #include "offline/media_archive.h"
 #include "base/app_settings.h"
 #include "base/memory_tuning.h"
+#include "platform/file_reveal.h"
 #include "platform/storage_manager.h"
 #include "base/url_policy.h"
 #include "views/file_state_views.h"
@@ -15,10 +16,6 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -443,17 +440,7 @@ void FileTransfers::reveal(const QString& path) {
         notice(t("Không tìm thấy tệp trên máy.", "The file wasn't found on this computer."));
         return;
     }
-    QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
-                                                      QStringLiteral("/org/freedesktop/FileManager1"),
-                                                      QStringLiteral("org.freedesktop.FileManager1"),
-                                                      QStringLiteral("ShowItems"));
-    msg << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
-    const QString dir = QFileInfo(path).absolutePath();
-    auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, 3000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, dir]() {
-        watcher->deleteLater();
-        if (QDBusPendingReply<>(*watcher).isError()) m_hooks.openLocal(dir);
-    });
+    Platform::revealInFileManager(this, path, [this](const QString& dir) { m_hooks.openLocal(dir); });
 }
 
 bool FileTransfers::pathWithinRoots(const QString& path, const QStringList& roots) {

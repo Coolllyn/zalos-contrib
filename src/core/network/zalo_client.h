@@ -89,6 +89,7 @@ namespace Zalos::Core::Models { class PollView; class PollVoteDraft; class RichC
 namespace Zalos::Core::Offline { class MediaArchive; class DataTransfer; }
 namespace Zalos::Core::Platform {
 class DesktopNotifications; class SystemTrayController; class BackgroundPortal; class PrintPortal; class SoundEngine;
+class SystemPowerMonitor;
 class AppLock; class Autostart; class RenderSettings; class SoundPreview; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState;
 }
 namespace Zalos::Core::Views {
@@ -1019,6 +1020,7 @@ private:
                                bool useOld, bool initialOpen, bool allowOldFollowup);
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
+    Platform::SystemPowerMonitor* m_powerMonitor{nullptr};
     bool m_seenBatchOpen{false};
     MessageRemoval* m_removal{nullptr};
     void wireRemoval();

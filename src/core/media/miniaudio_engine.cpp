@@ -26,8 +26,12 @@ bool g_contextInit = false;
 bool ensureContext() {
     QMutexLocker lock(&g_contextMutex);
     if (g_contextInit) return true;
+#ifdef __linux__
     static const ma_backend kBackends[] = {ma_backend_pulseaudio, ma_backend_alsa};
     const ma_result rc = ma_context_init(kBackends, sizeof(kBackends) / sizeof(kBackends[0]), nullptr, &g_context);
+#else
+    const ma_result rc = ma_context_init(nullptr, 0, nullptr, &g_context);
+#endif
     if (rc != MA_SUCCESS) {
         qWarning() << "miniaudio context init failed:" << int(rc);
         return false;

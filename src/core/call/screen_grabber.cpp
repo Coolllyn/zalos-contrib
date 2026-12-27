@@ -150,9 +150,11 @@ void ScreenGrabber::startWaylandGrab(std::function<void(std::function<void()>)> 
         m_grabToolsInitialized = true;
         m_grabToolIndex = 0;
         m_grabTools.clear();
+#ifdef __linux__
         for (const QString& candidate : {QStringLiteral("grim"), QStringLiteral("spectacle"), QStringLiteral("gnome-screenshot")}) {
             if (!QStandardPaths::findExecutable(candidate).isEmpty()) m_grabTools << candidate;
         }
+#endif
     }
     if (m_grabToolIndex >= m_grabTools.size()) return;
 

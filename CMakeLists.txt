@@ -75,22 +75,48 @@ if(NOT "$ENV{ZALOS_EMULATED}" STREQUAL "1"
     endif()
 endif()
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS
-    Core
-    Gui
-    Qml
-    Quick
-    Network
-    DBus
-    Svg
-)
+set(ZALOS_PLATFORM_BACKEND "auto" CACHE STRING "Platform backend: auto, linux, stub")
+if(ZALOS_PLATFORM_BACKEND STREQUAL "auto")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set(ZALOS_PLATFORM_BACKEND "linux")
+    else()
+        set(ZALOS_PLATFORM_BACKEND "stub")
+    endif()
+endif()
+if(NOT ZALOS_PLATFORM_BACKEND STREQUAL "linux" AND NOT ZALOS_PLATFORM_BACKEND STREQUAL "stub")
+    message(FATAL_ERROR "Invalid ZALOS_PLATFORM_BACKEND='${ZALOS_PLATFORM_BACKEND}' (expected auto, linux, or stub)")
+endif()
+message(STATUS "Platform backend: ${ZALOS_PLATFORM_BACKEND}")
+
+set(ZALOS_QT_COMPONENTS Core Gui Qml Quick Network Svg)
+if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
+    list(APPEND ZALOS_QT_COMPONENTS DBus)
+endif()
+find_package(Qt6 6.8 REQUIRED COMPONENTS ${ZALOS_QT_COMPONENTS})
 qt_standard_project_setup()
 
 find_package(OpenSSL REQUIRED)
 find_package(ZLIB REQUIRED)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(LZMA REQUIRED liblzma)
-pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(LZMA QUIET liblzma)
+    pkg_check_modules(ZSTD QUIET IMPORTED_TARGET libzstd)
+endif()
+if(NOT LZMA_FOUND)
+    find_package(LibLZMA REQUIRED)
+    set(LZMA_INCLUDE_DIRS ${LIBLZMA_INCLUDE_DIRS})
+    set(LZMA_LIBRARIES ${LIBLZMA_LIBRARIES})
+endif()
+if(NOT ZSTD_FOUND)
+    find_package(zstd CONFIG REQUIRED)
+    if(TARGET zstd::libzstd_shared)
+        add_library(PkgConfig::ZSTD ALIAS zstd::libzstd_shared)
+    elseif(TARGET zstd::libzstd_static)
+        add_library(PkgConfig::ZSTD ALIAS zstd::libzstd_static)
+    else()
+        message(FATAL_ERROR "zstd target not found")
+    endif()
+endif()
 
 if(DEFINED ENV{ZALOS_FFMPEG_INCLUDE_DIR} AND EXISTS "$ENV{ZALOS_FFMPEG_INCLUDE_DIR}/libavcodec/avcodec.h")
     set(ZALOS_FFMPEG_INCLUDE_DIRS "$ENV{ZALOS_FFMPEG_INCLUDE_DIR}")
@@ -126,6 +152,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
     src/core/media/media_utils.cpp
+    src/core/call/platform_camera.h
     src/core/call/camera_sender.h
     src/core/call/camera_sender.cpp
     src/core/call/screen_grabber.h
@@ -135,11 +162,11 @@ set(ZALOS_COMMON_SOURCES
     src/core/call/peer_video.h
     src/core/call/peer_video.cpp
     src/core/call/portal_screen_cast.h
-    src/core/call/portal_screen_cast.cpp
     src/core/call/pipewire_video_stream.h
-    src/core/call/pipewire_video_stream.cpp
     src/core/platform/single_instance.h
     src/core/platform/single_instance.cpp
+    src/core/base/dynlib.h
+    src/core/base/dynlib.cpp
     src/core/base/memory_tuning.h
     src/core/base/memory_tuning.cpp
     src/core/base/zstd_util.h
@@ -175,7 +202,12 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/middle_autoscroll.h
     src/core/platform/middle_autoscroll.cpp
     src/core/platform/leftover_mounts.h
-    src/core/platform/leftover_mounts.cpp
+    src/core/platform/platform_capabilities.h
+    src/core/platform/platform_capabilities.cpp
+    src/core/platform/secret_store.h
+    src/core/platform/file_reveal.h
+    src/core/platform/system_power_monitor.h
+    src/core/platform/os_runtime.h
     src/core/platform/idle_trim.h
     src/core/platform/input_activity.h
     src/core/platform/idle_trim.cpp
@@ -185,7 +217,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/app_lock.h
     src/core/platform/app_lock.cpp
     src/core/platform/portal_request.h
-    src/core/platform/portal_request.cpp
     src/core/platform/background_portal.h
     src/core/platform/background_portal.cpp
     src/core/platform/print_portal.h
@@ -299,8 +330,6 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/browser_session_reader.cpp
     src/core/platform/system_tray.h
     src/core/platform/system_tray.cpp
-    src/core/platform/system_tray_dbus.h
-    src/core/platform/system_tray_dbus.cpp
     src/core/platform/system_tray_icon.h
     src/core/platform/system_tray_icon.cpp
     src/core/platform/sound_engine.h
@@ -321,6 +350,50 @@ set(ZALOS_COMMON_SOURCES
     src/core/offline/pc_backup.h
     src/core/offline/pc_backup.cpp
 )
+
+if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
+    list(APPEND ZALOS_COMMON_SOURCES
+        src/core/call/linux/v4l2_camera_linux.cpp
+        src/core/call/linux/portal_screen_cast_linux.cpp
+        src/core/call/linux/pipewire_video_stream_linux.cpp
+        src/core/platform/linux/secret_store_linux.cpp
+        src/core/platform/linux/file_reveal_linux.cpp
+        src/core/platform/linux/system_power_monitor_linux.cpp
+        src/core/platform/linux/system_tray_dbus.h
+        src/core/platform/linux/system_tray_dbus.cpp
+        src/core/platform/linux/system_tray_linux.cpp
+        src/core/platform/linux/media_controls_dbus.h
+        src/core/platform/linux/media_controls_linux.cpp
+        src/core/platform/linux/print_portal_linux.cpp
+        src/core/platform/linux/portal_request_linux.cpp
+        src/core/platform/linux/theme_system_linux.cpp
+        src/core/platform/linux/background_portal_linux.cpp
+        src/core/platform/linux/browser_session_reader_linux.cpp
+        src/core/platform/linux/vulkan_probe_linux.cpp
+        src/core/platform/linux/dependency_report_linux.cpp
+        src/core/platform/linux/leftover_mounts_linux.cpp
+        src/core/platform/linux/os_runtime_linux.cpp
+    )
+else()
+    list(APPEND ZALOS_COMMON_SOURCES
+        src/core/call/stub/camera_stub.cpp
+        src/core/call/stub/portal_screen_cast_stub.cpp
+        src/core/platform/stub/secret_store_stub.cpp
+        src/core/platform/stub/file_reveal_stub.cpp
+        src/core/platform/stub/system_power_monitor_stub.cpp
+        src/core/platform/stub/system_tray_stub.cpp
+        src/core/platform/stub/media_controls_stub.cpp
+        src/core/platform/stub/print_portal_stub.cpp
+        src/core/platform/stub/portal_request_stub.cpp
+        src/core/platform/stub/theme_system_stub.cpp
+        src/core/platform/stub/background_portal_stub.cpp
+        src/core/platform/stub/browser_session_reader_stub.cpp
+        src/core/platform/stub/vulkan_probe_stub.cpp
+        src/core/platform/stub/dependency_report_stub.cpp
+        src/core/platform/stub/leftover_mounts_stub.cpp
+        src/core/platform/stub/os_runtime_stub.cpp
+    )
+endif()
 
 option(ZALOS_SYSTEM_YYJSON "Link against the system yyjson (0.8.0 or newer) instead of the bundled 0.13.0" OFF)
 if(ZALOS_SYSTEM_YYJSON)
@@ -407,7 +480,6 @@ target_link_libraries(zalos_core_common PUBLIC
     Qt6::Qml
     Qt6::Quick
     Qt6::Network
-    Qt6::DBus
     Qt6::Svg
     OpenSSL::Crypto
     ZLIB::ZLIB
@@ -416,6 +488,10 @@ target_link_libraries(zalos_core_common PUBLIC
     ${ZALOS_YYJSON_TARGET}
     ${CMAKE_DL_LIBS}
 )
+if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
+    target_compile_definitions(zalos_core_common PUBLIC ZALOS_PLATFORM_LINUX)
+    target_link_libraries(zalos_core_common PUBLIC Qt6::DBus)
+endif()
 
 set(ZALOS_APP_SOURCES
     src/core/call/call_bridge.h
@@ -602,7 +678,6 @@ set(ZALOS_APP_SOURCES
     src/core/platform/theme_color_math.h
     src/core/platform/theme_color_math.cpp
     src/core/platform/theme_fonts.cpp
-    src/core/platform/theme_system.cpp
     src/core/platform/text_utils.cpp
     src/core/platform/popup_placement.cpp
     src/core/platform/lazy_popup.h
@@ -679,6 +754,20 @@ set(ZALOS_APP_SOURCES
     src/app/qml_reg_services.h
     src/app/qml_reg_views.h
 )
+
+if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
+    list(APPEND ZALOS_APP_SOURCES
+        src/core/platform/linux/desktop_notifications_linux.cpp
+        src/core/platform/linux/file_picker_linux.cpp
+        src/core/platform/linux/screenshot_service_linux.cpp
+    )
+else()
+    list(APPEND ZALOS_APP_SOURCES
+        src/core/platform/stub/desktop_notifications_stub.cpp
+        src/core/platform/stub/file_picker_stub.cpp
+        src/core/platform/stub/screenshot_service_stub.cpp
+    )
+endif()
 
 qt_add_library(zalos_app STATIC ${ZALOS_APP_SOURCES})
 set_target_properties(zalos_app PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
@@ -1111,7 +1200,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 
-    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_mpris_bus test_fuzz test_spec)
+    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_fuzz test_spec)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
         target_link_libraries(${zalos_test} PRIVATE zalos_test_pch)
         target_precompile_headers(${zalos_test} REUSE_FROM zalos_test_pch)
@@ -1119,7 +1208,12 @@ if(BUILD_TESTING)
     add_test(NAME test_pc_transfer COMMAND test_pc_transfer)
     add_test(NAME test_e2e COMMAND test_e2e)
     add_test(NAME test_qr_login COMMAND test_qr_login)
-    add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+    if(ZALOS_PLATFORM_BACKEND STREQUAL "linux")
+        add_executable(test_mpris_bus tests/test_mpris_bus.cpp)
+        target_link_libraries(test_mpris_bus PRIVATE zalos_test_pch)
+        target_precompile_headers(test_mpris_bus REUSE_FROM zalos_test_pch)
+        add_test(NAME test_mpris_bus COMMAND dbus-run-session -- $<TARGET_FILE:test_mpris_bus>)
+    endif()
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
     zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)

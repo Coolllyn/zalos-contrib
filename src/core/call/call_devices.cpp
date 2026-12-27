@@ -1,19 +1,13 @@
 #include "call_devices.h"
 
 #include "base/app_settings.h"
-#include "core/media/media_utils.h"
 #include "core/media/miniaudio_engine.h"
+#include "platform_camera.h"
 
-#include <QDir>
 #include <QPointer>
 #include <QTimer>
 
 #include <algorithm>
-#include <cstring>
-#include <fcntl.h>
-#include <linux/videodev2.h>
-#include <sys/ioctl.h>
-#include <unistd.h>
 
 namespace Zalos::Core::Call {
 
@@ -38,23 +32,12 @@ QVariantList audioRows(const QList<Media::Audio::DeviceEntry>& devices) {
 QVariantList videoDevices() {
     QVariantList nonIr;
     QVariantList allCams;
-    const QDir dev(QStringLiteral("/dev"));
-    QStringList nodes = dev.entryList({QStringLiteral("video*")}, QDir::System, QDir::Name);
-    for (const QString& entry : std::as_const(nodes)) {
-        const QString path = dev.filePath(entry);
-        const int fd = ::open(path.toLocal8Bit().constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd < 0) continue;
-        struct v4l2_capability cap{};
-        const int rc = ::ioctl(fd, VIDIOC_QUERYCAP, &cap);
-        ::close(fd);
-        if (rc < 0) continue;
-        const quint32 caps = (cap.capabilities & V4L2_CAP_DEVICE_CAPS) ? cap.device_caps : cap.capabilities;
-        if (!(caps & V4L2_CAP_VIDEO_CAPTURE) || !(caps & V4L2_CAP_STREAMING)) continue;
-        const QString label = QString::fromUtf8(reinterpret_cast<const char*>(cap.card));
-        const QString name = label.isEmpty() ? path : label;
-        const QVariantMap item{{"id", path}, {"name", name}};
+    const QList<CameraDeviceInfo> devices = enumeratePlatformCameras();
+    for (const auto& device : devices) {
+        const QString name = device.label.isEmpty() ? device.id : device.label;
+        const QVariantMap item{{"id", device.id}, {"name", name}};
         allCams.append(item);
-        if (!Media::MediaUtils::isIrCamera(name)) nonIr.append(item);
+        if (!device.isIr) nonIr.append(item);
     }
     return nonIr.isEmpty() ? allCams : nonIr;
 }

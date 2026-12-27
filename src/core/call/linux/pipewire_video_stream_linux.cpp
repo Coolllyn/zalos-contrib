@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "pipewire_video_stream.h"
+#include "../pipewire_video_stream.h"
 
 #include <algorithm>
 #include <chrono>

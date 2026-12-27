@@ -4,8 +4,9 @@ CastIntegerToAddressAtReturn:*src/core/platform/avatar_image_provider.cpp
 CastIntegerToAddressAtReturn:*src/core/platform/middle_autoscroll.h
 ignoredReturnValue:*src/core/models/message_model*.cpp
 ignoredReturnValue:*src/core/offline/offline_store*.cpp
-noCopyConstructor:*src/core/call/pipewire_video_stream.cpp
-noOperatorEq:*src/core/call/pipewire_video_stream.cpp
-noDestructor:*src/core/call/pipewire_video_stream.cpp
-memleak:*src/core/call/pipewire_video_stream.cpp
+noCopyConstructor:*src/core/call/linux/pipewire_video_stream_linux.cpp
+noOperatorEq:*src/core/call/linux/pipewire_video_stream_linux.cpp
+noDestructor:*src/core/call/linux/pipewire_video_stream_linux.cpp
+memleak:*src/core/call/linux/pipewire_video_stream_linux.cpp
 identicalConditionAfterEarlyExit:*src/core/call/screen_grabber.cpp
+readdirCalled:*src/core/platform/linux/os_runtime_linux.cpp

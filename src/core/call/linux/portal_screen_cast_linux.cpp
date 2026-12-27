@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-#include "portal_screen_cast.h"
+#include "../portal_screen_cast.h"
 
-#include "camera_sender.h"
+#include "../camera_sender.h"
 
 #include <QDateTime>
 #include <QDBusArgument>

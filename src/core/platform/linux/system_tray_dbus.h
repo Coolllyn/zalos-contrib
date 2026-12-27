@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <QByteArray>
+#include "../system_tray.h"
+
 #include <QDBusAbstractAdaptor>
 #include <QDBusArgument>
 #include <QDBusMessage>
@@ -10,36 +11,8 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
-#include <QVariantList>
-#include <QVariantMap>
 
 namespace Zalos::Core::Platform {
-
-struct SniPixmap {
-    int width{0};
-    int height{0};
-    QByteArray data;
-};
-using SniPixmapList = QList<SniPixmap>;
-
-struct SniToolTip {
-    QString iconName;
-    SniPixmapList iconPixmap;
-    QString title;
-    QString subTitle;
-};
-
-struct DbusMenuLayoutItem {
-    int id{0};
-    QVariantMap properties;
-    QVariantList children;
-};
-
-struct DbusMenuItemProps {
-    int id{0};
-    QVariantMap properties;
-};
-using DbusMenuItemPropsList = QList<DbusMenuItemProps>;
 
 struct DbusMenuRemovedProps {
     int id{0};
@@ -67,8 +40,6 @@ QDBusArgument& operator<<(QDBusArgument& arg, const DbusMenuRemovedProps& props)
 const QDBusArgument& operator>>(const QDBusArgument& arg, DbusMenuRemovedProps& props);
 QDBusArgument& operator<<(QDBusArgument& arg, const DbusMenuEvent& ev);
 const QDBusArgument& operator>>(const QDBusArgument& arg, DbusMenuEvent& ev);
-
-class SystemTrayController;
 
 namespace Detail {
 
@@ -172,12 +143,6 @@ private:
 
 }
 
-Q_DECLARE_METATYPE(Zalos::Core::Platform::SniPixmap)
-Q_DECLARE_METATYPE(Zalos::Core::Platform::SniPixmapList)
-Q_DECLARE_METATYPE(Zalos::Core::Platform::SniToolTip)
-Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuLayoutItem)
-Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuItemProps)
-Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuItemPropsList)
 Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuRemovedProps)
 Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuRemovedPropsList)
 Q_DECLARE_METATYPE(Zalos::Core::Platform::DbusMenuEvent)

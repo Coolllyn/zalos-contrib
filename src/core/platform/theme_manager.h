@@ -17,7 +17,9 @@ class QJSEngine;
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#ifdef ZALOS_PLATFORM_LINUX
 #include <QDBusVariant>
+#endif
 #include <QFileSystemWatcher>
 #include <QTimer>
 
@@ -389,7 +391,9 @@ public slots:
     void detectGnomeOrPortalTheme();
     void detectSystemAccentColor();
     void onPortalSettingChanged(const QString& ns, const QString& key);
+#ifdef ZALOS_PLATFORM_LINUX
     void onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value);
+#endif
 
 private:
     void initSystemThemeDetection();

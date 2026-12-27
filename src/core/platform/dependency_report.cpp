@@ -8,7 +8,6 @@
 #include "network/curl_runtime.h"
 
 #include <QCoreApplication>
-#include <QDBusConnection>
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
@@ -98,7 +97,7 @@ QList<Line> collect() {
     out.append({"libcurl", Network::Curl::available() ? Network::Curl::version()
                                                      : QStringLiteral("missing (") + Network::Curl::unavailableReason() + ")"});
 
-    out.append({"dbus-session", yesNo(QDBusConnection::sessionBus().isConnected())});
+    out.append(checkDbusSession());
 
     const QString engine = Call::CallWire::findEngine();
     out.append({"call-engine", engine.isEmpty() ? QStringLiteral("missing") : engine});

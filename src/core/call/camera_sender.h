@@ -16,14 +16,14 @@
 #include <QSize>
 #include <QString>
 #include <atomic>
-#include <vector>
+#include <memory>
 
-class QSocketNotifier;
 class QThread;
 class QTimer;
 
 namespace Zalos::Core::Call {
 
+class IPlatformCamera;
 class PortalScreenCast;
 
 struct CameraFormatChoice {
@@ -52,7 +52,7 @@ public:
     bool startScreen(QString* error = nullptr);
     bool startPortalScreen(QString* error = nullptr);
     void stop();
-    bool running() const { return m_v4l2Fd >= 0; }
+    bool running() const;
     void setScreenTarget(const QString& target) { m_grabber.setTarget(target); }
 
     using ScreenParts = ScreenGrabber::ScreenParts;
@@ -86,18 +86,12 @@ signals:
     void portalScreenStopped();
 
 private:
-    struct MmapBuffer {
-        void* data{nullptr};
-        size_t length{0};
-    };
-
     static size_t sampledImageSignature(const QImage& img);
     void ensureEncodeThread();
     void stopEncodeThread();
     void stopLocalCapture();
     void stopPortalCast();
-    void readCameraFrame();
-    void closeV4l2();
+    void onCameraFrame(const Media::ZVideoFrame& frame);
     ScreenParts grabScreens() const;
     void composeOffThread(const ScreenParts& parts);
     void shareToolCapture();
@@ -112,14 +106,7 @@ private:
     void encodeI420Buffer(const QByteArray& i420, QSize targetSize, int fps, int bitrate,
                           bool needReopen, bool screenContent, qint64 now, bool needRetune = false);
 
-    int m_v4l2Fd{-1};
-    quint32 m_v4l2PixFmt{0};
-    int m_v4l2Width{0};
-    int m_v4l2Height{0};
-    int m_v4l2Stride{0};
-    bool m_v4l2Streaming{false};
-    std::vector<MmapBuffer> m_v4l2Buffers;
-    QSocketNotifier* m_v4l2Notifier{nullptr};
+    std::unique_ptr<IPlatformCamera> m_camera;
     QTimer* m_repeatTimer{nullptr};
     Media::ZVideoFrame m_lastCameraFrame;
     QString m_preferredCameraId;

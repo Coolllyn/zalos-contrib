@@ -1,11 +1,11 @@
 #include "h264_codec.h"
+#include "core/base/dynlib.h"
 
 #include <QImage>
 #include <QScopeGuard>
 #include <QVarLengthArray>
 #include <QVector>
 #include <cstring>
-#include <dlfcn.h>
 
 #ifdef ZALOS_HAVE_OPENH264
 #include <wels/codec_api.h>
@@ -76,27 +76,36 @@ OpenH264::OpenH264() {
 #ifndef ZALOS_HAVE_OPENH264
     m_error = QStringLiteral("built without OpenH264 headers");
 #else
+    static Base::DynLib lib;
     QStringList names;
     const QByteArray overridePath = qgetenv("ZALOS_OPENH264");
     if (!overridePath.isEmpty()) names << QString::fromLocal8Bit(overridePath);
+#if defined(Q_OS_MACOS)
+    names << "libopenh264.8.dylib" << "libopenh264.7.dylib" << "libopenh264.6.dylib" << "libopenh264.dylib";
+#elif defined(Q_OS_WIN)
+    names << "openh264-8.dll" << "openh264-7.dll" << "openh264-6.dll" << "openh264.dll";
+#else
     names << "libopenh264.so.8" << "libopenh264.so.7" << "libopenh264.so.6" << "libopenh264.so";
+#endif
     for (const QString& name : std::as_const(names)) {
-        m_handle = dlopen(name.toLocal8Bit().constData(), RTLD_NOW | RTLD_LOCAL);
-        if (m_handle) break;
+        if (lib.open(name.toLocal8Bit().constData(), false, false)) break;
     }
-    if (!m_handle) {
+    if (!lib.isOpen()) {
         m_error = QStringLiteral("libopenh264 not found");
         return;
     }
-    auto createDecoder = reinterpret_cast<CreateDecoderFn>(dlsym(m_handle, "WelsCreateDecoder"));
-    auto destroyDecoder = reinterpret_cast<DestroyDecoderFn>(dlsym(m_handle, "WelsDestroyDecoder"));
-    auto createEncoder = reinterpret_cast<CreateEncoderFn>(dlsym(m_handle, "WelsCreateSVCEncoder"));
-    auto destroyEncoder = reinterpret_cast<DestroyEncoderFn>(dlsym(m_handle, "WelsDestroySVCEncoder"));
+    m_handle = &lib;
+    CreateDecoderFn createDecoder = nullptr;
+    DestroyDecoderFn destroyDecoder = nullptr;
+    CreateEncoderFn createEncoder = nullptr;
+    DestroyEncoderFn destroyEncoder = nullptr;
     using VersionFn = void (*)(OpenH264Version*);
-    auto versionEx = reinterpret_cast<VersionFn>(dlsym(m_handle, "WelsGetCodecVersionEx"));
-    if (!createDecoder || !destroyDecoder || !createEncoder || !destroyEncoder || !versionEx) {
+    VersionFn versionEx = nullptr;
+    if (!lib.bind("WelsCreateDecoder", createDecoder) || !lib.bind("WelsDestroyDecoder", destroyDecoder)
+        || !lib.bind("WelsCreateSVCEncoder", createEncoder) || !lib.bind("WelsDestroySVCEncoder", destroyEncoder)
+        || !lib.bind("WelsGetCodecVersionEx", versionEx)) {
         m_error = QStringLiteral("libopenh264 lacks the expected symbols");
-        dlclose(m_handle);
+        lib.close();
         m_handle = nullptr;
         return;
     }
@@ -105,7 +114,7 @@ OpenH264::OpenH264() {
     m_version = QStringLiteral("%1.%2.%3").arg(v.uMajor).arg(v.uMinor).arg(v.uRevision);
     if (v.uMajor < 1 || v.uMajor > 2) {
         m_error = QStringLiteral("unsupported libopenh264 %1").arg(m_version);
-        dlclose(m_handle);
+        lib.close();
         m_handle = nullptr;
         return;
     }

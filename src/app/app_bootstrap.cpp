@@ -2,9 +2,6 @@
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
-#include <QDBusConnection>
-#include <QDBusConnectionInterface>
-#include <QDBusReply>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -14,27 +11,12 @@
 #include <QPixmapCache>
 #include <QSet>
 #include <QSettings>
-#include <QSocketNotifier>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QTimer>
 
-#include <csignal>
 #include <cstdio>
-#include <cstring>
-#include <fstream>
 #include <iostream>
-#include <string>
-#include <string_view>
-
-#include <sys/socket.h>
-
-#ifdef __linux__
-#include <dirent.h>
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-#endif
 
 #include "core/base/memory_tuning.h"
 #include "core/fs/file_utils.h"
@@ -42,53 +24,14 @@
 #include "core/network/protocol_health_check.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/leftover_mounts.h"
+#include "core/platform/os_runtime.h"
 #include "core/platform/vulkan_probe.h"
 
 namespace Zalos::App::Bootstrap {
 
-namespace {
+namespace OsRuntime = Zalos::Core::Platform::OsRuntime;
 
-void scanRunningInputMethods(bool& fcitxRunning, bool& ibusRunning) {
-#ifdef __linux__
-    DIR* dir = ::opendir("/proc");
-    if (!dir) return;
-    char path[64];
-    char buf[64];
-    while (const struct dirent* ent = ::readdir(dir)) {
-        const char* name = ent->d_name;
-        if (name[0] < '0' || name[0] > '9') continue;
-        bool numeric = true;
-        size_t len = 0;
-        for (; name[len] != '\0'; ++len) {
-            if (name[len] < '0' || name[len] > '9') {
-                numeric = false;
-                break;
-            }
-        }
-        if (!numeric || len == 0 || len + 12 >= sizeof(path)) continue;
-        std::memcpy(path, "/proc/", 6);
-        std::memcpy(path + 6, name, len);
-        std::memcpy(path + 6 + len, "/comm", 6);
-        const int fd = ::open(path, O_RDONLY | O_CLOEXEC);
-        if (fd < 0) continue;
-        const ssize_t n = ::read(fd, buf, sizeof(buf) - 1);
-        ::close(fd);
-        if (n <= 0) continue;
-        ssize_t end = n;
-        while (end > 0 && (buf[end - 1] == '\n' || buf[end - 1] == '\r' || buf[end - 1] == ' ' || buf[end - 1] == '\t')) {
-            --end;
-        }
-        const std::string_view comm(buf, static_cast<size_t>(end));
-        if (comm == "fcitx5" || comm == "fcitx") fcitxRunning = true;
-        else if (comm == "ibus-daemon") ibusRunning = true;
-        if (fcitxRunning && ibusRunning) break;
-    }
-    ::closedir(dir);
-#else
-    Q_UNUSED(fcitxRunning);
-    Q_UNUSED(ibusRunning);
-#endif
-}
+namespace {
 
 bool hasInputContextPlugin(const QString& key) {
     QStringList dirs;
@@ -106,20 +49,8 @@ bool hasInputContextPlugin(const QString& key) {
     return false;
 }
 
-const QStringList& sessionBusOwnedNames() {
-    static const QStringList names = [] {
-        QDBusConnection bus = QDBusConnection::sessionBus();
-        if (!bus.isConnected()) return QStringList{};
-        QDBusConnectionInterface* iface = bus.interface();
-        if (!iface) return QStringList{};
-        const QDBusReply<QStringList> reply = iface->registeredServiceNames();
-        return reply.isValid() ? reply.value() : QStringList{};
-    }();
-    return names;
-}
-
 bool sessionBusHasName(const QString& name) {
-    return sessionBusOwnedNames().contains(name);
+    return OsRuntime::hasInputMethodService(name);
 }
 
 void ensureSymlink(const QString& target, const QString& linkPath) {
@@ -131,13 +62,6 @@ void ensureSymlink(const QString& target, const QString& linkPath) {
         return;
     }
     QFile::link(target, linkPath);
-}
-
-int g_quitSignalFds[2] = {-1, -1};
-
-void onQuitSignal(int) {
-    const char byte = 1;
-    [[maybe_unused]] const ssize_t written = ::write(g_quitSignalFds[0], &byte, 1);
 }
 
 }
@@ -159,7 +83,7 @@ void configureInputMethod() {
     const bool hasIbusPlugin = hasInputContextPlugin("ibus");
     bool procFcitx = false;
     bool procIbus = false;
-    scanRunningInputMethods(procFcitx, procIbus);
+    OsRuntime::scanRunningInputMethods(procFcitx, procIbus);
     std::optional<bool> fcitxKnown;
     std::optional<bool> ibusKnown;
     const auto fcitxRunning = [&]() {
@@ -228,21 +152,14 @@ void setupMinimalPluginPath() {
         runtimeBase = QDir::tempPath();
         usingTempFallback = true;
     }
-#ifdef __linux__
-    const quint64 selfUid = quint64(::getuid());
+    const quint64 selfUid = OsRuntime::currentUserId();
     const QString uidStr = QString::number(selfUid);
-#else
-    const QString uidStr = QStringLiteral("0");
-#endif
     const QString runtimeDir = runtimeBase + QStringLiteral("/zalos-qt-plugins-%1-%2")
                                                  .arg(uidStr, QString::fromLatin1(qVersion()));
     QDir root(runtimeDir);
     if (!root.exists() && !root.mkpath(QStringLiteral("."))) return;
     if (usingTempFallback) {
-#ifdef __linux__
-        const QFileInfo rtInfo(runtimeDir);
-        if (!rtInfo.isDir() || rtInfo.isSymLink() || quint64(rtInfo.ownerId()) != selfUid) return;
-#endif
+        if (!OsRuntime::verifyDirOwner(runtimeDir, selfUid)) return;
         QFile::setPermissions(runtimeDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     }
 
@@ -341,45 +258,7 @@ void migrateLegacySettings() {
 }
 
 void markColdAnonymousMappings() {
-#ifdef __linux__
-    constexpr int kMadvCold = 20;
-    std::ifstream maps("/proc/self/maps");
-    std::string line;
-    while (std::getline(maps, line)) {
-        const size_t sp1 = line.find(' ');
-        if (sp1 == std::string::npos) continue;
-        const size_t sp2 = line.find(' ', sp1 + 1);
-        if (sp2 == std::string::npos) continue;
-        if (sp2 - sp1 - 1 != 4 || line.compare(sp1 + 1, 4, "rw-p") != 0) continue;
-
-        const size_t dash = line.find('-');
-        if (dash == std::string::npos || dash >= sp1) continue;
-
-        size_t pos = sp2 + 1;
-        for (int field = 0; field < 3 && pos != std::string::npos; ++field) {
-            while (pos < line.size() && line[pos] == ' ') ++pos;
-            if (field == 2) break;
-            pos = line.find(' ', pos);
-        }
-        if (pos == std::string::npos) continue;
-        if (line[pos] != '0' || (pos + 1 < line.size() && line[pos + 1] != ' ')) continue;
-        pos = line.find_first_not_of(' ', pos + 1);
-        const std::string path = (pos != std::string::npos) ? line.substr(pos) : std::string();
-        if (!path.empty() && path != "[heap]") continue;
-
-        unsigned long start = 0;
-        unsigned long end = 0;
-        try {
-            start = std::stoul(line.substr(0, dash), nullptr, 16);
-            end = std::stoul(line.substr(dash + 1, sp1 - dash - 1), nullptr, 16);
-        } catch (...) {
-            continue;
-        }
-        if (end > start && end - start >= 65536UL) {
-            ::madvise(reinterpret_cast<void*>(start), size_t(end - start), kMadvCold);
-        }
-    }
-#endif
+    OsRuntime::markColdAnonymousMappings();
 }
 
 void sendOutputToLogFile() {
@@ -428,20 +307,7 @@ Zalos::Core::Platform::RenderProfile chooseRenderer() {
 }
 
 void installGracefulQuitOnTerm(QCoreApplication& app, const std::function<void()>& quitApp) {
-    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, g_quitSignalFds) != 0) return;
-    auto* notifier = new QSocketNotifier(g_quitSignalFds[1], QSocketNotifier::Read, &app);
-    QObject::connect(notifier, &QSocketNotifier::activated, &app, [notifier, quitApp]() {
-        char byte = 0;
-        [[maybe_unused]] const ssize_t got = ::read(g_quitSignalFds[1], &byte, 1);
-        notifier->setEnabled(false);
-        std::cerr << "[zalos] quit requested by SIGTERM" << std::endl;
-        quitApp();
-    });
-    struct sigaction action {};
-    action.sa_handler = onQuitSignal;
-    sigemptyset(&action.sa_mask);
-    action.sa_flags = SA_RESTART;
-    ::sigaction(SIGTERM, &action, nullptr);
+    OsRuntime::installGracefulQuitOnTerm(&app, quitApp);
 }
 
 std::optional<int> runCommandLineTool(int& argc, char* argv[]) {

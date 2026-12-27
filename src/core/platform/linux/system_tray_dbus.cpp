@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "system_tray_dbus.h"
-#include "system_tray.h"
+#include "../system_tray.h"
 
 #include <QDBusMetaType>
 

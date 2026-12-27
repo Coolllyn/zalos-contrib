@@ -15,11 +15,6 @@
 #include <QTimer>
 #include <QtQml/QQmlExtensionPlugin>
 
-#ifdef __linux__
-#include <sys/prctl.h>
-#include <sys/stat.h>
-#endif
-
 #include "app/app_bootstrap.h"
 #include "core/base/memory_tuning.h"
 #include "core/call/call_bridge.h"
@@ -40,6 +35,7 @@
 #include "core/platform/idle_trim.h"
 #include "core/platform/input_activity.h"
 #include "core/platform/middle_autoscroll.h"
+#include "core/platform/os_runtime.h"
 #include "core/platform/qr_image_provider.h"
 #include "core/platform/render_profile.h"
 #include "core/platform/screenshot_service.h"
@@ -342,11 +338,8 @@ int main(int argc, char* argv[]) {
     QElapsedTimer startupClock;
     startupClock.start();
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
-    ::umask(077);
-#ifdef __linux__
-    constexpr int kPrSetMemoryMerge = 67;
-    ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
-#endif
+    Zalos::Core::Platform::OsRuntime::configureUmask();
+    Zalos::Core::Platform::OsRuntime::initProcessLimits();
 
     configureBundledQtEnv();
     keepPrecompiledQml();
