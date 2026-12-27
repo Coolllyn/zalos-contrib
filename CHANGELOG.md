@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lower Idle & Minimized Memory Use:** the voice message player releases its audio backend shortly after playback finishes, and hiding or minimizing Zalos trims cached boards, polls, translations, GIF results, reactions, business tool lists, and screen-share previews.
 - **Faster Saves, Backups & Lookups:** saving unchanged messages skips extra search indexing, merging Zalo PC backups avoids duplicate lookups, auto-saved media lookups reuse a background database reader, font listing avoids repeated scans, and file uploads no longer hold sent chunks in memory while waiting for confirmation.
 - **Lighter Shared Media, Calls and Popups:** shared media and My Documents no longer copy every row into a general-purpose table, pictures uploaded to the graphics card are released once nothing shows them, and popups are all built the same way, only when opened.
+- **Smaller Bundle & Lazy System Kerberos Loading:** unused QtQuick Shapes files are no longer bundled in the AppImage, and the system Kerberos library is now loaded only when a Kerberos proxy is actually used (reducing startup memory by ~3.6 MiB on Ubuntu and avoiding OpenSSL 4 loading on Fedora).
 
 ### Fixed
 

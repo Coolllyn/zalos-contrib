@@ -63,6 +63,10 @@ else
         cmake "${CMAKE_ARGS[@]}" -DZALOS_PGO_MODE=GENERATE -DZALOS_PGO_DIR="${PGO_DIR}"
         cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
         QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" "${CMAKE_BUILD_DIR}/zalos" --test-gui >/dev/null 2>&1 || true
+        if ! find "${PGO_DIR}" -name '*.gcda' -print -quit | grep -q .; then
+            echo "❌ PGO profile generation produced no .gcda files in ${PGO_DIR}" >&2
+            exit 1
+        fi
         cmake "${CMAKE_ARGS[@]}" -DZALOS_PGO_MODE=USE -DZALOS_PGO_DIR="${PGO_DIR}"
         cmake --build "${CMAKE_BUILD_DIR}" --config Release -j"${BUILD_JOBS}"
     else
