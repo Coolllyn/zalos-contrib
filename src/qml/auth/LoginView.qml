@@ -214,6 +214,7 @@ Rectangle {
                                                     anchors.fill: parent
                                                     visible: !qrServerImage.visible
                                                     source: ZaloClient.qrLogin.renderedUrl
+                                                    asynchronous: true
                                                     smooth: false
                                                     fillMode: Image.PreserveAspectFit
                                                 }

@@ -103,13 +103,13 @@ ColumnLayout {
             variant: "secondary"
             text: I18n.t("Theo hội thoại", "By chat")
             enabled: ZaloClient.mediaArchive.totalBytes > 0
-            onClicked: conversationStorageDialog.open()
+            onClicked: dataTab.openStorageDialog()
         }
         ZButton {
             variant: "danger"
             text: I18n.t("Xóa hết", "Clear all")
             enabled: ZaloClient.mediaArchive.totalBytes > 0
-            onClicked: clearArchiveDialog.open()
+            onClicked: dataTab.openClearArchiveDialog()
         }
     }
 
@@ -126,7 +126,7 @@ ColumnLayout {
             variant: "secondary"
             text: I18n.t("Sao lưu…", "Back up…")
             enabled: !ZaloClient.dataTransfer.busy
-            onClicked: backupDialog.open()
+            onClicked: dataTab.openBackupDialog()
         }
         ZButton {
             objectName: "importBackupButton"
@@ -142,8 +142,31 @@ ColumnLayout {
         visible: ZaloClient.dataTransfer.busy || ZaloClient.dataTransfer.statusText !== ""
     }
 
-    SettingsBackupDialog {
-        id: backupDialog
+    property SettingsBackupDialog backupDialogItem: null
+    property SettingsPcBackupConsent importConsentItem: null
+    property ConversationStorageDialog storageDialogItem: null
+    property ZConfirmDialog clearArchiveDialogItem: null
+
+    function openBackupDialog(): void {
+        if (!dataTab.backupDialogItem) dataTab.backupDialogItem = backupDialogComponent.createObject(dataTab) as SettingsBackupDialog;
+        if (dataTab.backupDialogItem) dataTab.backupDialogItem.open();
+    }
+    function openImportConsent(): void {
+        if (!dataTab.importConsentItem) dataTab.importConsentItem = importConsentComponent.createObject(dataTab) as SettingsPcBackupConsent;
+        if (dataTab.importConsentItem) dataTab.importConsentItem.open();
+    }
+    function openStorageDialog(): void {
+        if (!dataTab.storageDialogItem) dataTab.storageDialogItem = storageDialogComponent.createObject(dataTab) as ConversationStorageDialog;
+        if (dataTab.storageDialogItem) dataTab.storageDialogItem.open();
+    }
+    function openClearArchiveDialog(): void {
+        if (!dataTab.clearArchiveDialogItem) dataTab.clearArchiveDialogItem = clearArchiveDialogComponent.createObject(dataTab) as ZConfirmDialog;
+        if (dataTab.clearArchiveDialogItem) dataTab.clearArchiveDialogItem.open();
+    }
+
+    Component {
+        id: backupDialogComponent
+        SettingsBackupDialog {}
     }
 
     BackupFileCheck { id: backupFileCheck }
@@ -157,28 +180,33 @@ ColumnLayout {
         onAccepted: {
             importBackupPicker.pickedFile = TextUtils.urlText(importBackupPicker.selectedFile);
             if (backupFileCheck.isPcBackupArchive(importBackupPicker.pickedFile))
-                importConsent.open();
+                dataTab.openImportConsent();
             else
                 ZaloClient.dataTransfer.startImport(importBackupPicker.pickedFile);
         }
     }
 
-    SettingsPcBackupConsent {
-        id: importConsent
-        onAccepted: ZaloClient.dataTransfer.startImport(importBackupPicker.pickedFile)
+    Component {
+        id: importConsentComponent
+        SettingsPcBackupConsent {
+            onAccepted: ZaloClient.dataTransfer.startImport(importBackupPicker.pickedFile)
+        }
     }
 
-    ConversationStorageDialog {
-        id: conversationStorageDialog
+    Component {
+        id: storageDialogComponent
+        ConversationStorageDialog {}
     }
 
-    ZConfirmDialog {
-        id: clearArchiveDialog
-        danger: true
-        title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
-        message: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
-                        "Clears auto-saved files only; messages and Downloads are untouched.")
-        okText: I18n.t("Xóa kho", "Clear")
-        onAccepted: ZaloClient.mediaArchive.clearArchive()
+    Component {
+        id: clearArchiveDialogComponent
+        ZConfirmDialog {
+            danger: true
+            title: I18n.t("Xóa kho media đã tự lưu?", "Clear auto-saved media archive?")
+            message: I18n.t("Chỉ xóa tệp trong kho tự lưu; tin nhắn và thư mục Tải xuống không bị ảnh hưởng.",
+                            "Clears auto-saved files only; messages and Downloads are untouched.")
+            okText: I18n.t("Xóa kho", "Clear")
+            onAccepted: ZaloClient.mediaArchive.clearArchive()
+        }
     }
 }

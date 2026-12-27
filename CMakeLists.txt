@@ -612,6 +612,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/poll_option_item.cpp
     src/core/paint/tile_row_item.h
     src/core/paint/tile_row_item.cpp
+    src/core/paint/emoji_row_item.h
+    src/core/paint/emoji_row_item.cpp
     src/core/paint/settings_row_item.h
     src/core/paint/settings_row_item.cpp
     src/core/paint/menu_row_item.h

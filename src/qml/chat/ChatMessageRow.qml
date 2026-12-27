@@ -247,16 +247,8 @@ MessageRowItem {
                                        url: msgRow.href !== "" ? msgRow.href : msgRow.mediaUrl };
     }
 
-    TapHandler {
-        id: textTap
-        enabled: msgRow.drawn && !msgRow.isRecalled
-        acceptedButtons: Qt.LeftButton
-        grabPermissions: PointerHandler.TakeOverForbidden
-        onDoubleTapped: function(point: eventPoint): void {
-            const x = point.position.x;
-            const y = point.position.y;
-            if (msgRow.isSelectableAt(x, y)) msgRow.selectWordAt(x, y);
-        }
+    onTextDoubleClicked: function(x: real, y: real): void {
+        if (msgRow.drawn && !msgRow.isRecalled && msgRow.isSelectableAt(x, y)) msgRow.selectWordAt(x, y);
     }
 
     Loader {

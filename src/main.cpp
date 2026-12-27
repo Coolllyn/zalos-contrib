@@ -403,12 +403,12 @@ int main(int argc, char* argv[]) {
                      &Zalos::Core::Network::ZaloClient::userInputReceived);
     syncUiScale(zaloClient, themeManager);
     auto trayController = new Zalos::Core::Platform::SystemTrayController(&app);
-    trayController->seedAvailabilitySync();
+    const bool wantsHiddenLaunch = options.startHidden
+                                   || (options.autostarted && zaloClient->settings()->startHiddenInTray());
+    if (wantsHiddenLaunch) trayController->seedAvailabilitySync();
     QObject::connect(trayController, &Zalos::Core::Platform::SystemTrayController::availabilityChanged, zaloClient,
                      &Zalos::Core::Network::ZaloClient::trayAvailableChanged);
-    zaloClient->setLaunchHidden(zaloClient->trayAvailable()
-                                && (options.startHidden
-                                    || (options.autostarted && zaloClient->settings()->startHiddenInTray())));
+    zaloClient->setLaunchHidden(wantsHiddenLaunch && zaloClient->trayAvailable());
     zaloClient->storage()->setAvatarMemoryCleaner([]() { Zalos::Core::Platform::AvatarImageProvider::clearMemCache(); });
 
     wireTrayController(trayController, zaloClient, themeManager);

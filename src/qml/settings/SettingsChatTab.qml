@@ -261,49 +261,56 @@ ColumnLayout {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: moreReactionPopup.open()
+                        onClicked: {
+                            const popup = moreReactionPopupComponent.createObject(moreReactionTile) as ZPopup;
+                            if (popup) popup.open();
+                        }
                     }
 
-                    ZPopup {
-                        id: moreReactionPopup
-                        parent: moreReactionTile
-                        x: moreReactionTile.width - moreReactionPopup.width
-                        y: moreReactionTile.height + Theme.dp(6)
-                        margins: Theme.dp(8)
-                        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                    Component {
+                        id: moreReactionPopupComponent
+                        ZPopup {
+                            id: moreReactionPopup
+                            parent: moreReactionTile
+                            x: moreReactionTile.width - moreReactionPopup.width
+                            y: moreReactionTile.height + Theme.dp(6)
+                            margins: Theme.dp(8)
+                            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                            onClosed: moreReactionPopup.destroy()
 
-                        Flow {
-                            objectName: "allReactionsFlow"
-                            width: Math.min(9 * Theme.dp(34) + 8 * Theme.dp(4), chatTab.width - Theme.dp(48))
-                            spacing: Theme.dp(4)
+                            Flow {
+                                objectName: "allReactionsFlow"
+                                width: Math.min(9 * Theme.dp(34) + 8 * Theme.dp(4), chatTab.width - Theme.dp(48))
+                                spacing: Theme.dp(4)
 
-                            Repeater {
-                                model: VariantRowModel { rows: ZaloClient.reactionBoard.options() }
-                                delegate: Rectangle {
-                                    id: allReactionOption
-                                    objectName: "allReactionOption"
-                                    required property string key
-                                    required property string emoji
-                                    width: Theme.dp(34)
-                                    height: Theme.dp(34)
-                                    radius: width / 2
-                                    color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
+                                Repeater {
+                                    model: VariantRowModel { rows: ZaloClient.reactionBoard.options() }
+                                    delegate: Rectangle {
+                                        id: allReactionOption
+                                        objectName: "allReactionOption"
+                                        required property string key
+                                        required property string emoji
+                                        width: Theme.dp(34)
+                                        height: Theme.dp(34)
+                                        radius: width / 2
+                                        color: allReactionMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.cardBackgroundColor
 
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: allReactionOption.emoji
-                                        textFormat: Text.PlainText
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontTitleLarge
-                                        renderType: Text.NativeRendering
-                                    }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: allReactionOption.emoji
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontTitleLarge
+                                            renderType: Text.NativeRendering
+                                        }
 
-                                    MouseArea {
-                                        id: allReactionMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: { ZaloClient.settings.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                        MouseArea {
+                                            id: allReactionMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: { ZaloClient.settings.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
+                                        }
                                     }
                                 }
                             }

@@ -5069,9 +5069,11 @@ private:
                     client.openSettings(QString::fromLatin1(tab));
                     audit(QStringLiteral("settings-%1").arg(QString::fromLatin1(tab)), pct, size, false);
                     if (QLatin1String(tab) == QLatin1String("data")) {
+                        QQuickItem* openBackup = window->findChild<QQuickItem*>(QStringLiteral("openBackupButton"));
+                        QVERIFY(openBackup != nullptr);
+                        QMetaObject::invokeMethod(openBackup, "clicked");
                         QObject* backup = window->findChild<QObject*>(QStringLiteral("backupDialog"));
                         QVERIFY(backup != nullptr);
-                        QMetaObject::invokeMethod(backup, "open");
                         for (const int step : {1, 2, 3}) {
                             backup->setProperty("step", step);
                             audit(QStringLiteral("backup-step-%1").arg(step), pct, size, false);

@@ -238,6 +238,12 @@ void MobileHistorySync::fail(const QString& reason) {
     if (m_v2Active) releaseV2Sessions(2);
     m_v2OpenSyncIds.clear();
     m_v2ConversationSyncId.clear();
+    m_v2Checkpoints.clear();
+    m_v2SessionPartial = false;
+    m_v2StopNote.clear();
+    m_v2SessionStart = 0;
+    m_v2UnresolvedIds.clear();
+    m_ids.clear();
     m_v2Importing = false;
     m_v2Parsing = false;
     m_v2MetaDecoding = false;
@@ -276,6 +282,12 @@ void MobileHistorySync::cancel() {
     if (m_v2Active) releaseV2Sessions(0);
     m_v2OpenSyncIds.clear();
     m_v2ConversationSyncId.clear();
+    m_v2Checkpoints.clear();
+    m_v2SessionPartial = false;
+    m_v2StopNote.clear();
+    m_v2SessionStart = 0;
+    m_v2UnresolvedIds.clear();
+    m_ids.clear();
     m_v2Importing = false;
     m_v2Parsing = false;
     m_v2MetaDecoding = false;

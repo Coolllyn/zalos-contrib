@@ -218,12 +218,26 @@ void PollBoard::refresh(qint64 pollId, bool force) {
 void PollBoard::store(qint64 pollId, const QJsonObject& detail) {
     if (pollId <= 0 || detail.isEmpty()) return;
     m_details.insert(pollId, detail);
-    publish(pollId);
-    if (auto it = m_objects.find(pollId); it != m_objects.end()) it.value()->apply(pollId, view(pollId));
+    const QVariantMap v = view(pollId);
+    emit viewChanged(pollId, v, m_groups.value(pollId));
+    if (auto it = m_objects.find(pollId); it != m_objects.end()) it.value()->apply(pollId, v);
 }
 
 void PollBoard::publish(qint64 pollId) {
     emit viewChanged(pollId, view(pollId), m_groups.value(pollId));
+}
+
+void PollBoard::trimMemory(const QString& keepConvId) {
+    m_fetchedAt.clear();
+    for (const qint64 id : m_objects.keys()) {
+        const bool keep = id == m_dialogId || (!keepConvId.isEmpty() && m_groups.value(id) == keepConvId);
+        if (!keep) {
+            if (auto* obj = m_objects.take(id)) obj->deleteLater();
+        }
+    }
+    for (const qint64 id : m_details.keys()) {
+        if (id != m_dialogId && !m_objects.contains(id)) m_details.remove(id);
+    }
 }
 
 Zalos::Core::Models::PollView* PollBoard::object(qint64 pollId) {

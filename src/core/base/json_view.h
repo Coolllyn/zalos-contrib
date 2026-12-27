@@ -48,6 +48,7 @@ inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {
 }
 
 inline QString idOf(const QJsonValue& v) {
+    if (v.isString()) return v.toString();
     return v.isDouble() ? jsonIdText(v) : v.toVariant().toString();
 }
 

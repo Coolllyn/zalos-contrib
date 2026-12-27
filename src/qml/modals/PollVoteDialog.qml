@@ -324,6 +324,7 @@ Item {
                     visible: root.canViewVoters
                     anchors.fill: parent
                     clip: true
+                    reuseItems: true
                     cacheBuffer: 160
                     boundsBehavior: Flickable.StopAtBounds
                     T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }

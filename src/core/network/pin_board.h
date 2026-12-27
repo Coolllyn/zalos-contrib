@@ -59,6 +59,14 @@ public:
     Q_INVOKABLE QString detailText(const QString& topicId) const;
     QStringList previewUrls(const QString& topicId) const;
 
+    void forget(const QString& convId) { m_boards.remove(convId); }
+    void trimMemory() {
+        for (auto it = m_boards.begin(); it != m_boards.end();) {
+            if (it.key() != m_current) it = m_boards.erase(it);
+            else ++it;
+        }
+    }
+
     static QVariantMap normalizeTopic(const QJsonValue& raw);
     static QStringList mediaCandidates(const QVariantMap& topic, const QJsonObject& rawMessage, bool preferLarge);
     static QVariantList parseList(const QJsonObject& data, bool isGroup, qint64* version, int* limit);

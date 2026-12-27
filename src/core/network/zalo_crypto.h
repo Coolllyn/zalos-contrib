@@ -8,6 +8,8 @@
 
 namespace Zalos::Core::Network::ZaloCrypto {
 
+QByteArray aesCbcEncrypt(QByteArrayView key, const QByteArray& plain);
+QByteArray aesCbcDecrypt(QByteArrayView key, const QByteArray& cipher, bool* ok = nullptr);
 QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain);
 QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipher, bool* ok = nullptr);
 
@@ -23,7 +25,9 @@ QByteArray zlibInflate(const QByteArray& compressed, bool* ok = nullptr);
 QString md5Hex(const QByteArray& data);
 
 QString encodeAES(const QString& secretKeyB64, const QByteArray& plain);
+QString encodeAES(QByteArrayView secretKeyBytes, const QByteArray& plain);
 QByteArray decodeAES(const QString& secretKeyB64, const QString& dataB64, bool* ok = nullptr);
+QByteArray decodeAES(QByteArrayView secretKeyBytes, const QString& dataB64, bool* ok = nullptr);
 
 QByteArray decodeRespAES(const QByteArray& utf8Key, const QString& dataB64, bool* ok = nullptr);
 

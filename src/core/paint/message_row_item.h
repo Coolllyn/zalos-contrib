@@ -298,6 +298,7 @@ signals:
     void linkClicked(const QString& link);
     void menuClicked(qreal x, qreal y);
     void textClicked();
+    void textDoubleClicked(qreal x, qreal y);
     void textDragged(qreal fromX, qreal fromY, qreal toX, qreal toY);
     void drawReactionPillChanged();
     void rowHasUnreadReactionChanged();

@@ -103,6 +103,10 @@ public:
     Q_INVOKABLE int cellCountAt(int row) const;
     Q_INVOKABLE QString glyphAt(int row, int col) const;
     Q_INVOKABLE QString codeAt(int row, int col) const;
+    Q_INVOKABLE QStringList glyphsAt(int row) const;
+    Q_INVOKABLE QStringList codesAt(int row) const;
+    Q_INVOKABLE QStringList iconsAt(int row) const;
+    Q_INVOKABLE QStringList insertsAt(int row) const;
     Q_INVOKABLE QString insertTextAt(int row, int col) const;
     Q_INVOKABLE QString iconAt(int row, int col) const;
     Q_INVOKABLE int nextContentRow(int start, int step) const;

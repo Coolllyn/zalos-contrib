@@ -185,9 +185,12 @@ QVariantList SoundEngine::systemSounds() {
         out.append(QVariantMap{{"key", "system:" + path},
                                {"label", QStringLiteral("%1 · %2").arg(theme, pretty(path))}});
     };
+    const QString yoursLabel = Zalos::Core::AppSettings::readString("settings/language", "en") == QLatin1String("en")
+                                   ? QStringLiteral("Yours")
+                                   : QStringLiteral("Của bạn");
     for (const QString& root : roots) {
         const QDir rootDir(root);
-        for (const QString& f : rootDir.entryList(extensions, QDir::Files, QDir::Name)) add(rootDir.filePath(f), Zalos::Core::AppSettings::readString("settings/language", "en") == QLatin1String("en") ? QStringLiteral("Yours") : QStringLiteral("Của bạn"));
+        for (const QString& f : rootDir.entryList(extensions, QDir::Files, QDir::Name)) add(rootDir.filePath(f), yoursLabel);
         for (const QString& themeName : rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
             const QDir themeDir(rootDir.filePath(themeName));
             if (!themeDir.exists("index.theme")) continue;

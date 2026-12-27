@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "engine_core.h"
+#include "engine_internal.h"
 
 #include "group_invites.h"
 #include "js.h"
@@ -14,30 +15,8 @@
 
 namespace zcall {
 
-namespace {
-
-constexpr double kGroupMediaIdleMs = 10000;
-
-QString str(const QJsonValue& v) { return js::string(v); }
-QString strOr(const QJsonValue& v, const QString& f = QString()) { return js::stringOr(v, f); }
-double num(const QJsonValue& v) { return js::number(v); }
-double jsOr0(double d) { return (std::isnan(d) || d == 0) ? 0 : d; }
-QString fmtNum(double d) { return js::numberString(d); }
-bool isNum(const QJsonValue& v, double n) { return v.isDouble() && v.toDouble() == n; }
-
-int envMs(const char* name, int fallback) {
-    const double d = js::number(QJsonValue(qEnvironmentVariable(name)));
-    if (!qEnvironmentVariableIsSet(name)) return fallback;
-    return std::isfinite(d) && d != 0 ? int(d) : fallback;
-}
-
-bool plainGroupMedia(const NegotiatedParams& p) {
-    return p.group && js::string(p.config.value("srtpKey")).isEmpty();
-}
-
-const int kRingTimeoutMs = envMs("ZCALL_RING_TIMEOUT_MS", 45000);
-
-}
+using namespace internal;
+static const int kRingTimeoutMs = ringTimeoutMs();
 
 void EngineCore::onGroupControl(const QString& act, const QJsonObject& d) {
     const CallPtr c = m_call;

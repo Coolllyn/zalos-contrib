@@ -100,7 +100,17 @@ ColumnLayout {
         }
     }
 
-    PasscodePopup { id: passcodePopup }
+    property PasscodePopup passcodePopupItem: null
+    function openPasscode(mode: string): void {
+        if (!securityTab.passcodePopupItem) {
+            securityTab.passcodePopupItem = passcodePopupComponent.createObject(securityTab) as PasscodePopup;
+        }
+        if (securityTab.passcodePopupItem) securityTab.passcodePopupItem.start(mode);
+    }
+    Component {
+        id: passcodePopupComponent
+        PasscodePopup {}
+    }
 
     Rectangle {
         id: sessionCard
@@ -174,7 +184,7 @@ ColumnLayout {
                     visible: !ZaloClient.appLock.hasPasscode
                     variant: "accent"
                     text: I18n.t("Đặt mã khóa", "Set passcode")
-                    onClicked: passcodePopup.start("set")
+                    onClicked: securityTab.openPasscode("set")
                 }
             }
 
@@ -223,13 +233,13 @@ ColumnLayout {
                 ZButton {
                     variant: "secondary"
                     text: I18n.t("Đổi mã", "Change passcode")
-                    onClicked: passcodePopup.start("change")
+                    onClicked: securityTab.openPasscode("change")
                 }
 
                 ZButton {
                     variant: "danger"
                     text: I18n.t("Xóa mã", "Remove passcode")
-                    onClicked: passcodePopup.start("remove")
+                    onClicked: securityTab.openPasscode("remove")
                 }
             }
 

@@ -11,7 +11,9 @@
 #include <QPainterPath>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -84,7 +86,7 @@ QImage makeCircular(const QImage& source, int diameter) {
     painter.setClipPath(clip);
     painter.drawImage(QRectF(0, 0, d, d), source, srcRect);
     painter.end();
-    return out.copy();
+    return out;
 }
 
 qreal readableTintAlpha(const QImage& source, QRgb tint, qreal contrast) {
@@ -99,19 +101,28 @@ qreal readableTintAlpha(const QImage& source, QRgb tint, qreal contrast) {
     const double lightTextMaxGray = grayOf(1.05 / ratio - 0.05);
     const double darkTextMinGray = grayOf(ratio * 0.06 - 0.05);
     const auto gray = [](QRgb px) { return 0.2126 * qRed(px) + 0.7152 * qGreen(px) + 0.0722 * qBlue(px); };
-    std::vector<double> levels;
-    levels.reserve(size_t(image.width() / 2 + 1) * size_t(image.height() / 2 + 1));
+    std::array<uint32_t, 256> hist{};
+    uint64_t total = 0;
     for (int y = 0; y < image.height(); y += 2) {
         const auto* row = reinterpret_cast<const QRgb*>(image.constScanLine(y));
         for (int x = 0; x < image.width(); x += 2) {
             const QRgb px = row[x];
             if (qAlpha(px) == 0) continue;
-            levels.push_back(gray(qUnpremultiply(px)));
+            const int bin = qBound(0, qRound(gray(qUnpremultiply(px))), 255);
+            ++hist[static_cast<size_t>(bin)];
+            ++total;
         }
     }
-    if (levels.empty()) return 0.0;
-    std::sort(levels.begin(), levels.end());
-    const auto quantile = [&levels](double q) { return levels[size_t(q * double(levels.size() - 1))]; };
+    if (total == 0) return 0.0;
+    const auto quantile = [&hist, total](double q) -> double {
+        const uint64_t target = static_cast<uint64_t>(q * double(total - 1));
+        uint64_t seen = 0;
+        for (size_t i = 0; i < 256; ++i) {
+            seen += hist[i];
+            if (seen > target) return double(i);
+        }
+        return 255.0;
+    };
     const double surface = gray(tint);
     if (surface < 128.0) {
         const double bright = quantile(0.9);
@@ -234,7 +245,7 @@ QImage makeRounded(const QImage& source, const QSize& targetSize, int radius, bo
             painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
             painter.drawImage(QRectF(0, 0, outW, outH), drawSource, srcRect);
             painter.end();
-            return out.copy();
+            return out;
         }
         return drawSource;
     }
@@ -260,7 +271,7 @@ QImage makeRounded(const QImage& source, const QSize& targetSize, int radius, bo
     painter.setClipPath(clip);
     painter.drawImage(QRectF(0.0, 0.0, outW, outH), drawSource, srcRect);
     painter.end();
-    return out.copy();
+    return out;
 }
 
 }

@@ -701,6 +701,7 @@ void StickerStore::reset() {
     m_personal.clear();
     m_personalVersion = 0;
     m_cateDetailInFlight.clear();
+    m_catalog.clear();
     m_catalogOrder.clear();
     m_excludedCates.clear();
     m_byCategory.clear();

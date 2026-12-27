@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "zrtc_media.h"
+#include "zrtc_media_internal.h"
 
 #include "js.h"
 #include "log.h"
@@ -15,37 +16,7 @@
 
 namespace zcall {
 
-namespace {
-
-bool envIs(const char* name, const char* value) { return qEnvironmentVariable(name) == QLatin1String(value); }
-
-constexpr int kInitRetryMs = 1000;
-constexpr int kInitTries = 3;
-constexpr int kVideoBurst = 8;
-constexpr int kShareBurst = 6;
-constexpr std::size_t kMaxVOutQueue = 240;
-constexpr std::size_t kMaxShareQueue = 240;
-constexpr double kVideoTxLogMs = 5000;
-
-int groupPingMs() {
-    const QString v = qEnvironmentVariable("ZCALL_GROUP_PING_MS");
-    const double d = js::number(QJsonValue(v));
-    return v.isEmpty() || !std::isfinite(d) || d <= 0 ? 5000 : int(d);
-}
-
-uint32_t u32mod(double v) { return js::toUint32(v); }
-
-std::optional<std::pair<int, int>> sizeOf(int res) {
-    switch (res) {
-    case 240: return std::make_pair(426, 240);
-    case 360: return std::make_pair(640, 360);
-    case 480: return std::make_pair(848, 480);
-    case 720: return std::make_pair(1280, 720);
-    default: return std::nullopt;
-    }
-}
-
-}
+using namespace media_internal;
 
 void ZrtcMedia::setGroupCamera(bool on) { m_groupCameraOn = on; }
 

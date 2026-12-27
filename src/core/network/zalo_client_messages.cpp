@@ -327,17 +327,14 @@ void ZaloClient::keepMergedBankCard(const QString& threadId, Models::MessageItem
 
 void ZaloClient::keepMergedStyles(const QString& threadId, Models::MessageItem* item, QJsonObject* raw) {
     if (!item->extra.value(QStringLiteral("styles")).toList().isEmpty()) return;
-    const auto& thread = m_messageModel->threadOf(threadId);
-    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
-        if (it->id != item->id) continue;
-        const QVariantList styles = it->extra.value(QStringLiteral("styles")).toList();
-        if (styles.isEmpty()) return;
-        raw->insert(QStringLiteral("textProperties"), QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)},
-                                                                  {QStringLiteral("ver"), 0}});
-        m_rawMessages.insert(item->id, *raw);
-        *item = *it;
-        return;
-    }
+    const Models::MessageItem existing = m_messageModel->message(threadId, item->id);
+    if (existing.id.isEmpty()) return;
+    const QVariantList styles = existing.extra.value(QStringLiteral("styles")).toList();
+    if (styles.isEmpty()) return;
+    raw->insert(QStringLiteral("textProperties"), QJsonObject{{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)},
+                                                              {QStringLiteral("ver"), 0}});
+    m_rawMessages.insert(item->id, *raw);
+    *item = existing;
 }
 
 void ZaloClient::applyRecalls(const IncomingBatch& batch) {

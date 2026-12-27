@@ -47,14 +47,14 @@ QByteArray fromBase64Lenient(const QString& data) {
 
 }
 
-QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
+QByteArray aesCbcEncrypt(QByteArrayView key, const QByteArray& plain) {
     const EVP_CIPHER* cipher = cbcCipherForKey(key.size());
     if (!cipher) return {};
 
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     const unsigned char iv[16] = {0};
     if (!ctx || EVP_EncryptInit_ex(ctx.get(), cipher, nullptr,
-                                   reinterpret_cast<const unsigned char*>(key.constData()), iv) != 1) {
+                                   reinterpret_cast<const unsigned char*>(key.data()), iv) != 1) {
         return {};
     }
 
@@ -70,7 +70,11 @@ QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
     return out;
 }
 
-QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bool* ok) {
+QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
+    return aesCbcEncrypt(QByteArrayView(key), plain);
+}
+
+QByteArray aesCbcDecrypt(QByteArrayView key, const QByteArray& cipherText, bool* ok) {
     setOk(ok, false);
     const EVP_CIPHER* cipher = cbcCipherForKey(key.size());
     if (!cipher || cipherText.isEmpty()) return {};
@@ -78,7 +82,7 @@ QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bo
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     const unsigned char iv[16] = {0};
     if (!ctx || EVP_DecryptInit_ex(ctx.get(), cipher, nullptr,
-                                   reinterpret_cast<const unsigned char*>(key.constData()), iv) != 1) {
+                                   reinterpret_cast<const unsigned char*>(key.data()), iv) != 1) {
         return {};
     }
 
@@ -94,6 +98,10 @@ QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bo
     out.resize(len1 + len2);
     setOk(ok, true);
     return out;
+}
+
+QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bool* ok) {
+    return aesCbcDecrypt(QByteArrayView(key), cipherText, ok);
 }
 
 QByteArray aesGcmEncrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
@@ -240,12 +248,20 @@ QString md5Hex(const QByteArray& data) {
 
 QString encodeAES(const QString& secretKeyB64, const QByteArray& plain) {
     const QByteArray key = QByteArray::fromBase64(secretKeyB64.toLatin1());
-    return QString::fromLatin1(aesCbcEncrypt(key, plain).toBase64());
+    return encodeAES(QByteArrayView(key), plain);
+}
+
+QString encodeAES(QByteArrayView secretKeyBytes, const QByteArray& plain) {
+    return QString::fromLatin1(aesCbcEncrypt(secretKeyBytes, plain).toBase64());
 }
 
 QByteArray decodeAES(const QString& secretKeyB64, const QString& dataB64, bool* ok) {
     const QByteArray key = QByteArray::fromBase64(secretKeyB64.toLatin1());
-    return aesCbcDecrypt(key, fromBase64Lenient(dataB64), ok);
+    return decodeAES(QByteArrayView(key), dataB64, ok);
+}
+
+QByteArray decodeAES(QByteArrayView secretKeyBytes, const QString& dataB64, bool* ok) {
+    return aesCbcDecrypt(secretKeyBytes, fromBase64Lenient(dataB64), ok);
 }
 
 QByteArray decodeRespAES(const QByteArray& utf8Key, const QString& dataB64, bool* ok) {

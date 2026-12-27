@@ -103,11 +103,6 @@ void finalizeItem(ConversationSharedItem& item, const QString& preFoldedName = Q
         if (!extracted.isEmpty()) item.ensureExtra().ext = extracted;
     }
 
-    if (!item.hasExplicitTime() && item.category != SharedCategory::Reminders && item.timeTextValue().isEmpty()) {
-        const QString formatted = ConversationSharedModel::formatTimestampText(item.timestamp);
-        if (!formatted.isEmpty()) item.ensureExtra().timeText = formatted;
-    }
-
     if (item.foldedSearch.isEmpty()) {
         QStringList parts;
         if (item.category == SharedCategory::Reminders) {
@@ -369,10 +364,12 @@ QVariant ConversationSharedModel::data(const QModelIndex& index, int role) const
         return item.creatorUidText();
     case ExtRole:
         return item.extText();
-    case TimeTextRole:
+    case TimeTextRole: {
         if (item.hasExplicitTime()) return item.timeTextValue();
         if (item.category == SharedCategory::Reminders) return formatDueText(item.timestamp, m_english);
-        return item.timeTextValue();
+        const QString custom = item.timeTextValue();
+        return !custom.isEmpty() ? custom : formatTimestampText(item.timestamp);
+    }
     case FileSizeRole:
         return item.fileSize;
     case FileSizeTextRole: {
@@ -562,7 +559,6 @@ void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVe
                 beginInsertRows(QModelIndex(), start, start + int(value.size()) - 1);
                 m_items.insert(start, value.size(), ConversationSharedItem{});
                 for (qsizetype k = 0; k < value.size(); ++k) m_items[start + k] = std::move(value[k].item);
-                updateCategoryCounts();
                 endInsertRows();
             }
         };
@@ -570,7 +566,6 @@ void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVe
             beginRemoveRows(QModelIndex(), start + first, start + last);
             mutate();
             m_items.remove(start + first, last - first + 1);
-            updateCategoryCounts();
             endRemoveRows();
         };
         ops.moveRow = [this, start](int from, int to, const std::function<void()>& mutate) {
@@ -585,7 +580,6 @@ void ConversationSharedModel::setCategoryTypedItems(const QString& category, QVe
             const int count = last - first + 1;
             m_items.insert(start + first, count, ConversationSharedItem{});
             for (int k = 0; k < count; ++k) m_items[start + first + k] = curSlice.at(first + k).item;
-            updateCategoryCounts();
             endInsertRows();
         };
         ops.changed = [this, start, &curSlice](int row, const QVector<int>& roles) {
@@ -754,7 +748,6 @@ void ConversationSharedModel::publishAll(QVector<ConversationSharedItem> next) {
             const int count = last - first + 1;
             m_items.insert(first, count, ConversationSharedItem{});
             for (int k = 0; k < count; ++k) m_items[first + k] = curEntries.at(first + k).item;
-            updateCategoryCounts();
             endInsertRows();
         };
         ops.changed = [this, &curEntries](int row, const QVector<int>& roles) {

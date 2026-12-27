@@ -395,13 +395,19 @@ Rectangle {
             }
         }
 
-        BackgroundTaskBanner {
+        Loader {
+            id: backgroundTaskLoader
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? implicitHeight : 0
+            Layout.preferredHeight: backgroundTaskLoader.item ? (backgroundTaskLoader.item as Item).implicitHeight : 0
             Layout.leftMargin: Theme.dp(10)
             Layout.rightMargin: Theme.dp(10)
-            Layout.topMargin: visible ? Theme.dp(4) : 0
-            Layout.bottomMargin: visible ? Theme.dp(4) : 0
+            Layout.topMargin: active ? Theme.dp(4) : 0
+            Layout.bottomMargin: active ? Theme.dp(4) : 0
+            active: (ZaloClient.mobileSyncState >= 1 && ZaloClient.mobileSyncState <= 3) || ZaloClient.dataTransfer.busy
+            visible: active
+            sourceComponent: Component {
+                BackgroundTaskBanner {}
+            }
         }
 
         Loader {

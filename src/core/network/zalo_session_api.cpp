@@ -220,7 +220,7 @@ void ZaloSession::logOutServer(Callback cb) {
         {"computer_name", QStringLiteral("Web")},
         {"language", m_language},
     };
-    const QString encrypted = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
+    const QString encrypted = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
     const QByteArray body = "params=" + QUrl::toPercentEncoding(encrypted);
     QNetworkRequest req(makeUrl(base + QStringLiteral("/api/v2/login/logOut"), {}));
     applyHeaders(req, true);

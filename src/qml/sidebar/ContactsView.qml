@@ -54,14 +54,19 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        ContactsCategoryPane {
-            visible: !root.compact
-            compact: false
-            activeCategory: root.activeCategory
+        Loader {
+            active: !root.compact
+            visible: active
             Layout.preferredWidth: root.listWidth
             Layout.minimumWidth: Theme.dp(260)
             Layout.maximumWidth: Theme.dp(390)
             Layout.fillHeight: true
+            sourceComponent: Component {
+                ContactsCategoryPane {
+                    compact: false
+                    activeCategory: root.activeCategory
+                }
+            }
         }
 
         Rectangle {
@@ -108,11 +113,16 @@ Rectangle {
                             font.weight: Font.DemiBold
                         }
 
-                        ContactsCategoryPane {
-                            visible: root.compact
-                            compact: true
-                            activeCategory: root.activeCategory
+                        Loader {
+                            active: root.compact
+                            visible: active
                             Layout.fillWidth: true
+                            sourceComponent: Component {
+                                ContactsCategoryPane {
+                                    compact: true
+                                    activeCategory: root.activeCategory
+                                }
+                            }
                         }
                     }
                 }

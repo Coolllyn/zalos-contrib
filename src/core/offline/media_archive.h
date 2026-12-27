@@ -125,7 +125,8 @@ public:
     bool snapshotIndexTo(const QString& destPath);
     QVector<MediaEntry> listEntries(const QSet<QString>& kinds) const;
     int mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath,
-                           const std::atomic<bool>* cancel = nullptr, const std::function<void(qreal)>& progress = {});
+                           const std::atomic<bool>* cancel = nullptr, const std::function<void(qreal)>& progress = {},
+                           bool refreshStats = true);
     static std::unique_ptr<MediaArchive> openWorker(const QString& accountDir);
     void reloadAfterImport();
 
@@ -174,7 +175,7 @@ private:
     void resetLookupCache();
     void rememberLookup(const QString& url, const QString& rel);
     void forgetLookups(const QStringList& urls);
-    QString readLookupRow(const QByteArray& key, const QString& dbPath) const;
+    QString readLookupRow(const QByteArray& key, const QString& dbPath, quint64 lookupGen) const;
     void queueUrl(const QString& convId, const QString& msgId, const QString& cliMsgId, const QString& kind,
                   const QString& url, const QString& fileName, qint64 expectedBytes, qint64 msgTs, bool allowRescue = true);
     void startRescue(const QString& urlHash, const QString& src, const QString& url, const QString& msgId,

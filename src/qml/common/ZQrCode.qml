@@ -19,6 +19,8 @@ Rectangle {
     Image {
         anchors.fill: parent
         anchors.margins: Theme.dp(4)
+        sourceSize.width: width > 0 ? width : Theme.dp(96)
+        sourceSize.height: height > 0 ? height : Theme.dp(96)
         source: root.imageUrl
         asynchronous: true
         smooth: false
@@ -64,6 +66,8 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.preferredWidth: Theme.dp(300)
                         Layout.preferredHeight: Theme.dp(300)
+                        sourceSize.width: Theme.dp(300)
+                        sourceSize.height: Theme.dp(300)
                         source: root.imageUrl
                         asynchronous: true
                         smooth: false

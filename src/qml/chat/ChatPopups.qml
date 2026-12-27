@@ -42,8 +42,8 @@ Item {
     property string menuMessageSelection: ""
 
     property string reactionMsgId: ""
-    readonly property ReactionDetailView reactionView: ZaloClient.reactionBoard.detailView(popups.reactionMsgId)
-    Binding { target: popups.reactionView; property: "tab"; value: popups.reactionTab }
+    readonly property ReactionDetailView reactionView: popups.reactionMsgId !== "" ? ZaloClient.reactionBoard.detailView(popups.reactionMsgId) : null
+    Binding { target: popups.reactionView; when: popups.reactionView !== null; property: "tab"; value: popups.reactionTab }
     property string reactionTab: ""
     property list<string> seenDetailsUids: []
 
@@ -308,6 +308,7 @@ Item {
     Component {
         id: headerMoreMenuComponent
         ChatHeaderMoreMenu {
+            id: headerMoreMenu
             searchOverflow: popups.headerSearchOverflow
             canAddMembers: popups.canAddMembers
             onSearchRequested: popups.searchRequested()
@@ -318,6 +319,7 @@ Item {
     Component {
         id: composerMoreMenuComponent
         ComposerMoreMenu {
+            id: composerMoreMenu
             toolsOnTop: popups.toolsOnTop
             composerTop: PopupPlacement.mapY(popups.composerBox, popups, 0, 0)
             composerBox: popups.composerBox
@@ -337,6 +339,7 @@ Item {
     Component {
         id: pinDetailComponent
         PinDetailPopup {
+            id: pinDetailPopup
             topicId: popups.pinDetailTopicId
             hostWidth: popups.width
             hostHeight: popups.height
@@ -403,6 +406,7 @@ Item {
     Component {
         id: reactionPopupComponent
         ReactionDetailsPopup {
+            id: reactionPopup
             messageId: popups.reactionMsgId
             view: popups.reactionView
             tab: popups.reactionTab
@@ -415,6 +419,7 @@ Item {
     Component {
         id: seenPopupComponent
         SeenByPopup {
+            id: seenPopup
             uids: popups.seenDetailsUids
             areaWidth: popups.width
             areaHeight: popups.height
@@ -424,6 +429,7 @@ Item {
     Component {
         id: mapPickerMenuComponent
         ChatMapPickerMenu {
+            id: mapPickerMenu
             onProviderChosen: function(provider: string): void {
                 ZaloClient.links.openLocationInMap(provider, popups.mapPickerLat, popups.mapPickerLng,
                                              popups.mapPickerLabel, popups.mapPickerFallbackHref);
@@ -434,6 +440,7 @@ Item {
     Component {
         id: messageMenuComponent
         ChatMessageMenu {
+            id: messageMenu
             input: popups.input
             messageId: popups.menuMessageId
             messageText: popups.menuMessageText
@@ -457,6 +464,7 @@ Item {
     Component {
         id: fontSizePopupComponent
         ComposerFontSizePopup {
+            id: fontSizePopup
             onStyleChosen: function(st: string): void { popups.styleChosen(st); }
         }
     }
@@ -464,6 +472,7 @@ Item {
     Component {
         id: textColorPopupComponent
         ComposerTextColorPopup {
+            id: textColorPopup
             onStyleChosen: function(st: string): void { popups.styleChosen(st); }
         }
     }
@@ -471,6 +480,7 @@ Item {
     Component {
         id: quickMsgPopupComponent
         ChatQuickMessagePopup {
+            id: quickMsgPopup
             host: popups
             input: popups.input
         }
@@ -479,6 +489,7 @@ Item {
     Component {
         id: reminderPopupComponent
         ChatReminderPopup {
+            id: reminderPopup
             host: popups
             input: popups.input
         }
@@ -487,6 +498,7 @@ Item {
     Component {
         id: deleteEveryoneDialogComponent
         ZConfirmDialog {
+            id: deleteEveryoneDialog
             objectName: "deleteEveryoneDialog"
             danger: true
             title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
@@ -499,6 +511,7 @@ Item {
     Component {
         id: translateConsentDialogComponent
         ZConfirmDialog {
+            id: translateConsentDialog
             objectName: "translateConsentDialog"
             title: I18n.t("Dịch tin nhắn bằng Google?", "Translate messages with Google?")
             message: I18n.t("Nội dung tin bạn chọn dịch sẽ được gửi tới Google. Zalos không gửi tin nào khác. Bạn có thể tắt trong Cài đặt → Trò chuyện.",
@@ -514,6 +527,7 @@ Item {
     Component {
         id: createNoteDialogComponent
         ZConfirmDialog {
+            id: createNoteDialog
             objectName: "createNoteDialog"
             maxWidth: 360
             title: I18n.t("Tạo ghi chú", "Create note")
@@ -534,6 +548,7 @@ Item {
     Component {
         id: deleteSelectedDialogComponent
         ZConfirmDialog {
+            id: deleteSelectedDialog
             objectName: "deleteSelectedDialog"
             danger: true
             title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(popups.selectedCount)

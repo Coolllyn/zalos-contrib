@@ -408,6 +408,14 @@ void CallBridge::shutdown() {
     m_uiSkipBytes = 0;
     m_uiDiscardBytes = 0;
     if (m_peerSink) m_peerSink->setVideoFrame(QVideoFrame());
+    for (auto it = m_memberSinks.begin(); it != m_memberSinks.end();) {
+        if (it.value()) {
+            it.value()->setVideoFrame(QVideoFrame());
+            ++it;
+        } else {
+            it = m_memberSinks.erase(it);
+        }
+    }
     m_pendingVideoFrames.store(0, std::memory_order_relaxed);
     if (m_peerVideoActive) {
         m_peerVideoActive = false;
@@ -950,6 +958,14 @@ void CallBridge::resetUi() {
     if (m_hangupWatchdog) m_hangupWatchdog->stop();
     emit peerVideoResetRequested();
     if (m_peerSink) m_peerSink->setVideoFrame(QVideoFrame());
+    for (auto it = m_memberSinks.begin(); it != m_memberSinks.end();) {
+        if (it.value()) {
+            it.value()->setVideoFrame(QVideoFrame());
+            ++it;
+        } else {
+            it = m_memberSinks.erase(it);
+        }
+    }
     m_pendingVideoFrames.store(0, std::memory_order_relaxed);
     if (m_peerVideoIdle) m_peerVideoIdle->stop();
     if (m_peerVideoActive) {

@@ -325,13 +325,23 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
             result.error = rows.lastErrorText().isEmpty() ? insert.lastErrorText() : rows.lastErrorText();
             return false;
         }
+        const bool isMessages = (table == QLatin1String("messages"));
+        struct ExistingRow {
+            QString id;
+            QString messageType;
+            bool isRecalled{false};
+            QString mediaUrl;
+            QString href;
+        };
         QHash<QString, QString> keptIds;
-        if (table == "messages") {
+        QHash<QString, ExistingRow> existingByStagedId;
+        if (isMessages) {
             Db::Query staged(source);
             Db::Query lookup(m_db);
             if (!staged.exec(QStringLiteral("SELECT id, conv_id, cli_msg_id, sender_id FROM messages "
                                             "WHERE cli_msg_id NOT IN ('', '0')"))
-                || !lookup.prepare(QStringLiteral("SELECT id FROM messages WHERE conv_id = ? AND cli_msg_id = ? "
+                || !lookup.prepare(QStringLiteral("SELECT id, message_type, is_recalled, media_url, href FROM messages "
+                                                  "WHERE conv_id = ? AND cli_msg_id = ? "
                                                   "AND cli_msg_id <> '' AND sender_id = ? LIMIT 1"))) {
                 result.error = !staged.lastErrorText().isEmpty() ? staged.lastErrorText() : lookup.lastErrorText();
                 return false;
@@ -344,52 +354,44 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergePcSnapshot(const QString& s
                     result.error = lookup.lastErrorText();
                     return false;
                 }
-                if (lookup.next() && lookup.textAt(0) != staged.textAt(0))
-                    keptIds.insert(staged.textAt(0), lookup.textAt(0));
+                if (lookup.next()) {
+                    const QString stagedId = staged.textAt(0);
+                    const QString existingId = lookup.textAt(0);
+                    if (existingId != stagedId) keptIds.insert(stagedId, existingId);
+                    existingByStagedId.insert(stagedId, ExistingRow{
+                        existingId, lookup.textAt(1), lookup.int64At(2) != 0, lookup.textAt(3), lookup.textAt(4)
+                    });
+                }
                 lookup.finish();
             }
-        }
-        Db::Query known(m_db);
-        if (table == "messages"
-            && !known.prepare(QStringLiteral("SELECT id, message_type, is_recalled, media_url, href FROM messages "
-                                             "WHERE conv_id = ? AND cli_msg_id = ? AND cli_msg_id <> '' AND sender_id = ? LIMIT 1"))) {
-            result.error = known.lastErrorText();
-            return false;
         }
         if (!run.begin()) return false;
         while (rows.next()) {
             if (!run.nextSlice()) return false;
-            if (table == "messages") run.advance(1);
+            if (isMessages) run.advance(1);
             Tombstone tomb;
-            if (table == "messages") {
+            if (isMessages) {
                 tomb = tombstoneFor(rows.textAt(1), rows.textAt(0), rows.textAt(11));
                 if (tomb.kind == QLatin1String("remove")) continue;
                 const QString cli = rows.textAt(15);
                 if (!cli.isEmpty() && cli != QLatin1String("0")) {
-                    bindVariantAt(known, 0, rows.value(1));
-                    bindVariantAt(known, 1, cli);
-                    bindVariantAt(known, 2, rows.value(11));
-                    if (!known.exec()) {
-                        result.error = known.lastErrorText();
-                        return false;
-                    }
-                    if (known.next()) {
+                    const auto knownIt = existingByStagedId.constFind(rows.textAt(0));
+                    if (knownIt != existingByStagedId.cend()) {
+                        const ExistingRow& known = knownIt.value();
                         static const QSet<QString> attachmentTypes{QStringLiteral("image"), QStringLiteral("video"),
                                                                    QStringLiteral("file"), QStringLiteral("voice")};
                         const QString type = rows.textAt(8);
-                        if (known.textAt(0) != rows.textAt(0) && known.textAt(1) == type
-                            && attachmentTypes.contains(type) && !(known.int64At(2) != 0) && !(rows.int64At(14) != 0)) {
-                            result.attachments.append({rows.textAt(1), type, known.textAt(0),
+                        if (known.id != rows.textAt(0) && known.messageType == type
+                            && attachmentTypes.contains(type) && !known.isRecalled && !(rows.int64At(14) != 0)) {
+                            result.attachments.append({rows.textAt(1), type, known.id,
                                                        rows.textAt(0),
-                                                       known.textAt(3), known.textAt(4),
+                                                       known.mediaUrl, known.href,
                                                        UrlPolicy::sanitizeRemoteReference(rows.textAt(9)),
                                                        UrlPolicy::sanitizeRemoteReference(rows.textAt(21)),
                                                        rows.int64At(22)});
                         }
-                        known.finish();
                         continue;
                     }
-                    known.finish();
                 }
             }
             for (qsizetype column = 0; column < names.size(); ++column) bindVariantAt(insert, int(column), rows.value(int(column)));

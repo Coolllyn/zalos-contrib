@@ -2,6 +2,13 @@
 #include "base/image_failures.h"
 #include "base/epoch_time.h"
 #include "network/label_manager.h"
+#include "media/voice_playback.h"
+#include "gif_library.h"
+#include "message_translator.h"
+#include "pin_board.h"
+#include "poll_board.h"
+#include "business_tools.h"
+#include "file_transfers.h"
 #include "base/url_policy.h"
 #include "offline/data_transfer.h"
 #include "offline/media_archive.h"
@@ -607,6 +614,7 @@ void ZaloClient::evictColdThreads(int maxResident) {
     for (const QString& t : evicted) {
         m_messageModel->clearThread(t);
         m_sharedMedia->forget(t);
+        if (m_pinBoard) m_pinBoard->forget(t);
         m_cacheMerged.remove(t);
         m_cacheFloor.remove(t);
         m_residentThreads.removeAll(t);
@@ -638,6 +646,14 @@ void ZaloClient::trimMemoryForBackground() {
     m_bankCardFetching.clear();
     if (m_social) m_social->shrinkPools();
     if (m_bankAccounts && m_bankAccounts->list()) m_bankAccounts->list()->shrinkPools();
+    if (m_business) m_business->shrinkPools();
+    if (m_files) m_files->dropUnusedStates();
+    if (m_pinBoard) m_pinBoard->trimMemory();
+    if (m_polls) m_polls->trimMemory(m_currentConvId);
+    if (m_translator) m_translator->trimMemory();
+    if (m_gifs) m_gifs->trimMemory();
+    if (m_reactionBoard) m_reactionBoard->prune();
+    if (m_voicePlayback) m_voicePlayback->trimMemory();
     if (m_conversationModel) m_conversationModel->trimMemory();
     if (m_messageModel) m_messageModel->clearRichTextCache();
     if (m_stickerStore) m_stickerStore->releaseInfo();
@@ -653,6 +669,8 @@ void ZaloClient::trimMemoryForBackground() {
     }
     m_typingUser.clear();
     m_typingUntil.clear();
+    m_preloadPendingIds.clear();
+    m_messageThread.squeeze();
     m_readState->trimSeen();
     releaseFreedMemory();
 }
@@ -713,8 +731,8 @@ void ZaloClient::releaseFreedMemory() {
         m_trimTimer = new QTimer(this);
         m_trimTimer->setSingleShot(true);
         m_trimTimer->setInterval(2000);
-        connect(m_trimTimer, &QTimer::timeout, this, [this]() {
-            if (!m_windowVisible) returnFreedHeap();
+        connect(m_trimTimer, &QTimer::timeout, this, []() {
+            returnFreedHeap();
         });
     }
     m_trimTimer->start();

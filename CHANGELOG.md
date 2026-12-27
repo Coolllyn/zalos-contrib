@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Built Only When Needed:** the undo bars, the friend request notice, and the search tabs and phone lookup card in the sidebar are now created when they appear instead of when Zalos starts.
 - **Tidier Inside:** opening links and suggesting stickers or contact cards while you type now live in their own parts of the code, and all keyboard shortcuts share one definition.
 - **Lighter and Faster Under Load:** large message histories, shared media lists, emojis, system tray handling, and call screens now use less memory, do less work when messages arrive, and load popups and panels only when opened.
+- **Drawn Emoji Grid & On-Demand Dialogs:** the emoji picker rows are now drawn directly instead of building dozens of small items per row, and dialogs in Data settings, Security settings, My Documents, the profile QR view, and the add-friend menu are created only when opened.
+- **Lower Idle & Minimized Memory Use:** the voice message player releases its audio backend shortly after playback finishes, and hiding or minimizing Zalos trims cached boards, polls, translations, GIF results, reactions, business tool lists, and screen-share previews.
+- **Faster Saves, Backups & Lookups:** saving unchanged messages skips extra search indexing, merging Zalo PC backups avoids duplicate lookups, auto-saved media lookups reuse a background database reader, font listing avoids repeated scans, and file uploads no longer hold sent chunks in memory while waiting for confirmation.
 - **Cleaner Internal Layout:** oversized source files across messages, themes, tray, pictures, backups, and calling were split into smaller, focused files without changing how Zalos looks or works.
 
 ### Fixed
@@ -39,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ringing Stops When a Group Call Fails:** the ringing tone now stops as soon as Zalos says the group call could not start, instead of going on for three more seconds.
 - **No Late Results After Signing Out:** a profile opened from a QR link, or a contact card looked up while you typed, no longer shows up if the answer arrives after you signed out.
 - **Open Chat Stays Loaded in the Background:** trimming memory in the background no longer clears the messages of the chat you currently have open, and sticker categories keep their links intact.
+- **Call Recording & Background Safety Fixes:** ending a call while recording now closes the audio file properly, recalled messages always stay scrubbed from search when replayed, and late group-action or member-lookup replies after signing out are ignored.
 
 ## [1.7.4] - 2026-12-25
 

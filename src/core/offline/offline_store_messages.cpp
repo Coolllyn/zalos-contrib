@@ -303,13 +303,15 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         }
     }
 
-    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids FROM messages WHERE id = ?1;"));
+    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids, rowid, text FROM messages WHERE id = ?1;"));
     bindNullableText(*m_messageExistsQuery, 1, item.id);
     const bool found = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
     Models::MessageItem stored;
     bool storedRecalled = false;
     QString storedSender;
     QString storedSeenUids;
+    qint64 storedRowid = -1;
+    QString storedText;
     if (found) {
         stored.mediaUrl = m_messageExistsQuery->textAt(0);
         stored.href = m_messageExistsQuery->textAt(1);
@@ -317,6 +319,8 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         storedRecalled = m_messageExistsQuery->int64At(3) != 0;
         storedSender = m_messageExistsQuery->textAt(4);
         storedSeenUids = m_messageExistsQuery->textAt(5);
+        storedRowid = m_messageExistsQuery->int64At(6);
+        storedText = m_messageExistsQuery->textAt(7);
     }
     m_messageExistsQuery->finish();
     const bool replacePlaceholder = storedRecalled && !item.isRecalled && !storedSender.isEmpty()
@@ -409,9 +413,15 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     }
     if (existed) ++m_saveStats.updated;
     else ++m_saveStats.inserted;
-    const qint64 rowid = existed ? -1 : q.lastInsertId().toLongLong();
+    const qint64 rowid = existed ? storedRowid : q.lastInsertId().toLongLong();
     if (recalled && (kept || (existed && encoded.isEmpty()))) scrubRecalled(item.id);
-    indexMessage(item.id, item, rowid);
+    if (recalled && !item.isRecalled) {
+        Models::MessageItem scrubbed = item;
+        scrubbed.isRecalled = true;
+        indexMessage(item.id, scrubbed, rowid);
+    } else if (!existed || storedRecalled != recalled || storedText != item.text) {
+        indexMessage(item.id, item, rowid);
+    }
     return true;
 }
 

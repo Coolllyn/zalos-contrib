@@ -160,7 +160,7 @@ QJsonObject toPc(const QJsonObject& wire, const QString& uid, bool group) {
     pc["isGroup"] = group;
     for (const auto* field : {"st", "at", "cmd", "subState", "e2eeStatus"}) if (!pc.contains(field)) pc[field] = -1;
     if (!pc.contains("msgType")) {
-        const QHash<QString, int> types{{"webchat", 1}, {"chat.photo", 2}, {"chat.voice", 3},
+        static const QHash<QString, int> types{{"webchat", 1}, {"chat.photo", 2}, {"chat.voice", 3},
             {"chat.sticker", 4}, {"chat.doodle", 5}, {"chat.gif", 7}, {"chat.location.new", 17},
             {"chat.video.msg", 18}, {"share.file", 19}, {"chat.recommended", 6}, {"chat.undo", 20},
             {"chat.list.action", 21}, {"chat.ecard", 25}, {"group.poll", 26}, {"chat.todo", 2506},

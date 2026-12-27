@@ -119,7 +119,11 @@ void ZaloSession::reset() {
     m_wsReconnectTimer.stop();
     disconnectRealtime();
     m_pendingWsFrames.clear();
+    auto waiters = std::move(m_uploadWaiters);
     m_uploadWaiters.clear();
+    for (auto it = waiters.cbegin(); it != waiters.cend(); ++it) {
+        if (it.value()) it.value()(QJsonObject{});
+    }
     m_inAppLinkWaiters.clear();
     m_earlyFileDone.clear();
     m_pullPages.clear();
@@ -643,7 +647,7 @@ void ZaloSession::sendApi(const QString& service, const QString& path, bool post
 
     const bool rawParams = extraQuery.contains("__raw_params");
     const QString encrypted = ZaloCrypto::encodeAES(
-        m_secretKey, rawParams ? extraQuery.value("__raw_params").toUtf8() : compactJson(params).toUtf8());
+        QByteArrayView(m_secretKeyBytes), rawParams ? extraQuery.value("__raw_params").toUtf8() : compactJson(params).toUtf8());
     const bool paramsInQuery = !post || extraQuery.value("__params_in_query") == "1";
     QList<QPair<QString, QString>> query;
     for (auto it = extraQuery.cbegin(); it != extraQuery.cend(); ++it) {
@@ -895,7 +899,7 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
     const qint64 clientId = sendClientId.isEmpty() ? QDateTime::currentMSecsSinceEpoch() : sendClientId.toLongLong();
     const quint64 gen = m_sessionGen;
     const QString thumbEnc = ZaloCrypto::encodeAES(
-        m_secretKey, compactJson(QJsonObject{{"clientId", clientId}, {"imei", m_imei}}).toUtf8());
+        QByteArrayView(m_secretKeyBytes), compactJson(QJsonObject{{"clientId", clientId}, {"imei", m_imei}}).toUtf8());
     QNetworkRequest thumbReq(makeUrl(base + QStringLiteral("/api/message/upthumb?"),
                                      {qMakePair(QStringLiteral("params"), thumbEnc)}));
     applyHeaders(thumbReq, false);
@@ -912,13 +916,17 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
     const QString checksum = prepared.checksum;
     const int gifW = width > 0 ? width : (prepared.frameSize.width() > 0 ? prepared.frameSize.width() : 320);
     const int gifH = height > 0 ? height : (prepared.frameSize.height() > 0 ? prepared.frameSize.height() : 240);
-    connect(thumbReply, &QNetworkReply::finished, this, [=, this]() {
+    connect(thumbReply, &QNetworkReply::finished, this,
+            [this, thumbReply, gen, cb, clientId, fileName, totalSize, gifW, gifH, caption, ttl, checksum, isGroup,
+             threadId, base, gifBytes]() {
         if (gen != m_sessionGen) {
             thumbReply->deleteLater();
             cb(false, {}, QStringLiteral("not_logged_in"), -1);
             return;
         }
-        handleApiReply(thumbReply, [=, this](bool ok, const QJsonValue& data, const QString& err, int code) {
+        handleApiReply(thumbReply,
+                       [this, gen, cb, clientId, fileName, totalSize, gifW, gifH, caption, ttl, checksum, isGroup,
+                        threadId, base, gifBytes](bool ok, const QJsonValue& data, const QString& err, int code) {
             if (gen != m_sessionGen) {
                 cb(false, {}, QStringLiteral("not_logged_in"), -1);
                 return;
@@ -948,7 +956,7 @@ void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const Q
             } else {
                 params["toid"] = threadId;
             }
-            const QString enc = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
+            const QString enc = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
             const QString path = isGroup ? QStringLiteral("/api/group/gif?") : QStringLiteral("/api/message/gif?");
             QNetworkRequest req(makeUrl(base + path,
                                         {qMakePair(QStringLiteral("nretry"), QStringLiteral("0")),
@@ -1071,7 +1079,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                     }
                     QJsonObject params = baseParams;
                     params["chunkId"] = index + 1;
-                    const QString encrypted = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
+                    const QString encrypted = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
                     QList<QPair<QString, QString>> query;
                     if (!isProduct) query.append(qMakePair(QStringLiteral("type"), QString(isGroup ? "11" : "2")));
                     query.append(qMakePair(QStringLiteral("params"), encrypted));
@@ -1090,13 +1098,20 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
 
                     QNetworkReply* reply = m_nam->post(req, multi);
                     multi->setParent(reply);
-                    connect(reply, &QNetworkReply::finished, this, [=, this]() {
+                    connect(reply, &QNetworkReply::finished, this,
+                            [this, reply, gen, cb, index, totalChunk, keep, source, md5, isProduct, isImage, kind,
+                             clientId, sendClientId, caption, width, height, totalSize, ttl, photoExtras, isGroup,
+                             threadId, fileName]() {
                         if (gen != m_sessionGen) {
                             reply->deleteLater();
                             cb(false, {}, QStringLiteral("not_logged_in"), -1);
                             return;
                         }
-                        handleApiReply(reply, [=, this](bool ok, const QJsonValue& data, const QString& error, int code) {
+                        handleApiReply(reply,
+                                       [this, gen, cb, index, totalChunk, keep, source, md5, isProduct, isImage, kind,
+                                        clientId, sendClientId, caption, width, height, totalSize, ttl, photoExtras,
+                                        isGroup, threadId, fileName](bool ok, const QJsonValue& data,
+                                                                     const QString& error, int code) {
                             if (gen != m_sessionGen) {
                                 cb(false, {}, QStringLiteral("not_logged_in"), -1);
                                 return;
@@ -1181,7 +1196,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                     });
                 };
                 if (kind == UploadKind::Voice) {
-                    awaitFileDone(fileId, [=, this](const QJsonObject& fileData) {
+                    awaitFileDone(fileId, [this, gen, cb, totalSize, ttl, sendClientId, isGroup, threadId](const QJsonObject& fileData) {
                         if (gen != m_sessionGen) {
                             cb(false, {}, QStringLiteral("not_logged_in"), -1);
                             return;
@@ -1217,7 +1232,11 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                     });
                     return;
                 }
-                awaitFileDone(fileId, [=, this](const QJsonObject& fileData) {
+                awaitFileDone(fileId, [this, gen, cb, fileId, checksum, fileName, totalSize, res, ttl, isGroup, threadId](const QJsonObject& fileData) {
+                    if (gen != m_sessionGen) {
+                        cb(false, {}, QStringLiteral("not_logged_in"), -1);
+                        return;
+                    }
                     const QString fileUrl = fileData.value("url").toString();
                     QJsonObject send{
                         {"fileId", fileId},
@@ -1340,7 +1359,7 @@ void ZaloSession::uploadGroupAvatar(const QString& groupId, const QString& image
 
 void ZaloSession::postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content,
                                    Callback cb) {
-    const QString encrypted = ZaloCrypto::encodeAES(m_secretKey, compactJson(params).toUtf8());
+    const QString encrypted = ZaloCrypto::encodeAES(QByteArrayView(m_secretKeyBytes), compactJson(params).toUtf8());
     QNetworkRequest req(makeUrl(url, {qMakePair(QStringLiteral("params"), encrypted)}));
     applyHeaders(req, false);
     req.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
@@ -1350,9 +1369,16 @@ void ZaloSession::postMultipartFile(const QString& url, const QJsonObject& param
     part.setHeader(QNetworkRequest::ContentDispositionHeader, QStringLiteral("form-data; name=\"fileContent\"; filename=\"blob\""));
     part.setBody(content);
     multi->append(part);
+    const quint64 gen = m_sessionGen;
     QNetworkReply* reply = m_nam->post(req, multi);
     multi->setParent(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, cb]() { handleApiReply(reply, cb); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gen, cb]() {
+        if (gen != m_sessionGen) {
+            reply->deleteLater();
+            return;
+        }
+        handleApiReply(reply, cb);
+    });
 }
 
 }

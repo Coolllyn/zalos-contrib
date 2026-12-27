@@ -485,6 +485,7 @@ void MessageRowItem::mouseDoubleClickEvent(QMouseEvent* event) {
         return;
     }
     m_textPressedTwice = true;
+    emit textDoubleClicked(event->position().x(), event->position().y());
 }
 
 void MessageRowItem::endTextPress() {

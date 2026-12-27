@@ -53,6 +53,7 @@ public:
     void seekVoice(qint64 positionMs);
     Q_INVOKABLE void seekVoiceTo(qreal progress);
     Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
+    void trimMemory();
 
 signals:
     void changed();
@@ -62,6 +63,7 @@ signals:
 private:
     QString localized(const QString& vi, const QString& en) const;
     void ensurePlayer();
+    void teardownPlayer();
     void releaseFinishedSource();
     void initMediaControls();
     void syncMediaControls();
@@ -72,6 +74,7 @@ private:
     LocalPathLookup m_localPath;
     Localizer m_localize;
     QMediaPlayer* m_player{nullptr};
+    QTimer m_teardownTimer;
     Platform::MediaControls* m_mediaControls{nullptr};
     QString m_playingVoiceId;
     QString m_startedId;

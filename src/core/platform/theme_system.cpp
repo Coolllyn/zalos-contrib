@@ -90,7 +90,8 @@ QString kdeGlobalsPath() {
     return QDir::homePath() + QStringLiteral("/.config/kdeglobals");
 }
 
-QString kdeValue(const QByteArray& content, const QString& group, const QString& key) {
+QHash<QString, QString> parseKdeGlobals(const QByteArray& content) {
+    QHash<QString, QString> values;
     QString current;
     const QStringList lines = QString::fromUtf8(content).split(QLatin1Char('\n'));
     for (QString line : lines) {
@@ -100,12 +101,20 @@ QString kdeValue(const QByteArray& content, const QString& group, const QString&
             current = line.mid(1, line.size() - 2);
             continue;
         }
-        if (current != group) continue;
         const int eq = line.indexOf(QLatin1Char('='));
-        if (eq <= 0) continue;
-        if (line.left(eq).trimmed() == key) return line.mid(eq + 1).trimmed();
+        if (eq <= 0 || current.isEmpty()) continue;
+        const QString key = current + QLatin1Char('\0') + line.left(eq).trimmed();
+        if (!values.contains(key)) values.insert(key, line.mid(eq + 1).trimmed());
     }
-    return QString();
+    return values;
+}
+
+QString kdeLookup(const QHash<QString, QString>& map, const QString& group, const QString& key) {
+    return map.value(group + QLatin1Char('\0') + key);
+}
+
+QString kdeValue(const QByteArray& content, const QString& group, const QString& key) {
+    return kdeLookup(parseKdeGlobals(content), group, key);
 }
 
 QColor kdeRgb(const QString& value) {
@@ -368,16 +377,17 @@ void ThemeManager::detectSystemAccentColor() {
 void ThemeManager::detectKdeTheme() {
     const QByteArray raw = kdeGlobals();
     if (raw.isEmpty()) return;
+    const QHash<QString, QString> parsed = parseKdeGlobals(raw);
     bool known = false;
     const bool dark = kdeDarkFromGlobals(raw, &known);
-    const QColor winBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Window"), QStringLiteral("BackgroundNormal")));
-    const QColor winFg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Window"), QStringLiteral("ForegroundNormal")));
-    const QColor viewBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("BackgroundNormal")));
-    const QColor viewAlt = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("BackgroundAlternate")));
-    const QColor viewMuted = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("ForegroundInactive")));
-    const QColor btnBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Button"), QStringLiteral("BackgroundNormal")));
-    const QColor btnFg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Button"), QStringLiteral("ForegroundNormal")));
-    const QColor btnMuted = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Button"), QStringLiteral("ForegroundInactive")));
+    const QColor winBg = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:Window"), QStringLiteral("BackgroundNormal")));
+    const QColor winFg = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:Window"), QStringLiteral("ForegroundNormal")));
+    const QColor viewBg = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:View"), QStringLiteral("BackgroundNormal")));
+    const QColor viewAlt = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:View"), QStringLiteral("BackgroundAlternate")));
+    const QColor viewMuted = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:View"), QStringLiteral("ForegroundInactive")));
+    const QColor btnBg = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:Button"), QStringLiteral("BackgroundNormal")));
+    const QColor btnFg = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:Button"), QStringLiteral("ForegroundNormal")));
+    const QColor btnMuted = kdeRgb(kdeLookup(parsed, QStringLiteral("Colors:Button"), QStringLiteral("ForegroundInactive")));
     if (winBg.isValid()) m_systemPalette.setColor(QPalette::Window, winBg);
     if (winFg.isValid()) m_systemPalette.setColor(QPalette::WindowText, winFg);
     if (viewBg.isValid()) m_systemPalette.setColor(QPalette::Base, viewBg);

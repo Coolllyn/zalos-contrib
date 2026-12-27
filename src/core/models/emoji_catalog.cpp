@@ -363,6 +363,38 @@ QString EmojiRowModel::iconAt(int row, int col) const {
     return code.isEmpty() ? QString() : iconForZaloCode(code);
 }
 
+QStringList EmojiRowModel::glyphsAt(int row) const {
+    const int n = cellCountAt(row);
+    QStringList out;
+    out.reserve(n);
+    for (int col = 0; col < n; ++col) out.append(glyphAt(row, col));
+    return out;
+}
+
+QStringList EmojiRowModel::codesAt(int row) const {
+    const int n = cellCountAt(row);
+    QStringList out;
+    out.reserve(n);
+    for (int col = 0; col < n; ++col) out.append(codeAt(row, col));
+    return out;
+}
+
+QStringList EmojiRowModel::iconsAt(int row) const {
+    const int n = cellCountAt(row);
+    QStringList out;
+    out.reserve(n);
+    for (int col = 0; col < n; ++col) out.append(iconAt(row, col));
+    return out;
+}
+
+QStringList EmojiRowModel::insertsAt(int row) const {
+    const int n = cellCountAt(row);
+    QStringList out;
+    out.reserve(n);
+    for (int col = 0; col < n; ++col) out.append(insertTextAt(row, col));
+    return out;
+}
+
 int EmojiRowModel::nextContentRow(int start, int step) const {
     if (step == 0) return -1;
     for (int row = start; row >= 0 && row < m_rows.size(); row += step) {

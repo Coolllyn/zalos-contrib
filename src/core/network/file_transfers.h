@@ -44,6 +44,7 @@ public:
                        std::function<void(qint64, qint64)> progress = {});
     void openRemote(const QString& url, const QString& fileName, const QString& goneText, bool openAfter);
     void reset();
+    void dropUnusedStates();
 
     Q_INVOKABLE void open(const QString& url, const QString& fileName);
     Q_INVOKABLE void save(const QString& url, const QString& fileName);
@@ -72,7 +73,6 @@ private:
     void applyState(Views::FileStateView* view, bool recheckPath);
     void refreshState(const QString& url, bool recheckPath);
     void resetStates();
-    void dropUnusedStates();
     void ensureDownloadIndex() const;
     QString knownDownloadPath(const QString& key) const;
     void rememberDownload(const QString& key, const QString& path);

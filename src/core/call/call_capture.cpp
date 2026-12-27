@@ -294,8 +294,11 @@ void CallCapture::startScreenShareTarget(const QString& targetId) {
 }
 
 void CallCapture::closeScreenPicker() {
-    if (!m_screenPickerOpen) return;
+    const bool hadData = !m_screenSources.isEmpty() || !m_screenViews.isEmpty();
+    if (!m_screenPickerOpen && !hadData) return;
     m_screenPickerOpen = false;
+    m_screenSources.clear();
+    m_screenViews.clear();
     emit screenPickerChanged();
 }
 

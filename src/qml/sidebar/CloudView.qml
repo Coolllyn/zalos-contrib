@@ -61,8 +61,9 @@ Rectangle {
 
     function showItemMenu(msgId: string, card: Item, mx: real, my: real): void {
         ZaloClient.cloudItems.prepareMenu(msgId);
-        PopupPlacement.placeMenuAtItem(itemMenu, card, root, mx, my);
-        itemMenu.open();
+        const menu = root.ensureItemMenu();
+        PopupPlacement.placeMenuAtItem(menu, card, root, mx, my);
+        menu.open();
     }
 
     function forwardMenuTargets(): void {
@@ -78,7 +79,7 @@ Rectangle {
     function requestDelete(ids: list<string>): void {
         if (ids.length === 0 || ZaloClient.myCloudId === "") return;
         root.pendingDeleteIds = ids;
-        deleteDialog.open();
+        root.ensureDeleteDialog().open();
     }
 
     function confirmDelete(): void {
@@ -343,64 +344,81 @@ Rectangle {
         }
     }
 
-    ZPopupMenu {
-        id: itemMenu
-        objectName: "cloudItemMenu"
-        contentItem: ColumnLayout {
-            spacing: 0
+    property ZPopupMenu itemMenuItem: null
+    property ZConfirmDialog deleteDialogItem: null
+    function ensureItemMenu(): ZPopupMenu {
+        if (!root.itemMenuItem) root.itemMenuItem = itemMenuComponent.createObject(root) as ZPopupMenu;
+        return root.itemMenuItem;
+    }
+    function ensureDeleteDialog(): ZConfirmDialog {
+        if (!root.deleteDialogItem) root.deleteDialogItem = deleteDialogComponent.createObject(root) as ZConfirmDialog;
+        return root.deleteDialogItem;
+    }
 
-            ZMenuRow {
-                objectName: "cloudMenuForward"
-                Layout.fillWidth: true
-                enabled: root.liveDocs && ZaloClient.cloudItems.menuCount > 0
-                icon: "forward"
-                label: ZaloClient.cloudItems.menuCount > 1
-                       ? I18n.t("Chuyển tiếp " + ZaloClient.cloudItems.menuCount + " tin nhắn", "Forward " + ZaloClient.cloudItems.menuCount + " messages")
-                       : I18n.t("Chuyển tiếp", "Forward")
-                onTriggered: { root.forwardMenuTargets(); itemMenu.close(); }
-            }
+    Component {
+        id: itemMenuComponent
+        ZPopupMenu {
+            id: itemMenu
+            objectName: "cloudItemMenu"
+            contentItem: ColumnLayout {
+                spacing: 0
 
-            ZMenuRow {
-                objectName: "cloudMenuOpenMessage"
-                Layout.fillWidth: true
-                visible: ZaloClient.cloudItems.menuCount === 1
-                icon: "chat"
-                label: I18n.t("Mở tin nhắn", "Open message")
-                onTriggered: { root.openMenuMessage(); itemMenu.close(); }
-            }
+                ZMenuRow {
+                    objectName: "cloudMenuForward"
+                    Layout.fillWidth: true
+                    enabled: root.liveDocs && ZaloClient.cloudItems.menuCount > 0
+                    icon: "forward"
+                    label: ZaloClient.cloudItems.menuCount > 1
+                           ? I18n.t("Chuyển tiếp " + ZaloClient.cloudItems.menuCount + " tin nhắn", "Forward " + ZaloClient.cloudItems.menuCount + " messages")
+                           : I18n.t("Chuyển tiếp", "Forward")
+                    onTriggered: { root.forwardMenuTargets(); itemMenu.close(); }
+                }
 
-            ZMenuRow {
-                objectName: "cloudMenuSelect"
-                Layout.fillWidth: true
-                visible: ZaloClient.cloudItems.menuCount === 1 && ZaloClient.cloudItems.selectedCount === 0
-                icon: "check"
-                label: I18n.t("Chọn nhiều", "Select multiple")
-                onTriggered: { root.selectMenuTarget(); itemMenu.close(); }
-            }
+                ZMenuRow {
+                    objectName: "cloudMenuOpenMessage"
+                    Layout.fillWidth: true
+                    visible: ZaloClient.cloudItems.menuCount === 1
+                    icon: "chat"
+                    label: I18n.t("Mở tin nhắn", "Open message")
+                    onTriggered: { root.openMenuMessage(); itemMenu.close(); }
+                }
 
-            ZMenuRow {
-                objectName: "cloudMenuDelete"
-                Layout.fillWidth: true
-                enabled: ZaloClient.myCloudId !== "" && ZaloClient.cloudItems.menuCount > 0
-                icon: "trash"
-                danger: true
-                label: ZaloClient.cloudItems.menuCount > 1
-                       ? I18n.t("Xóa %1 mục", "Delete %1 items").arg(ZaloClient.cloudItems.menuCount)
-                       : I18n.t("Xóa", "Delete")
-                onTriggered: { itemMenu.close(); root.requestDelete(ZaloClient.cloudItems.menuTargets); }
+                ZMenuRow {
+                    objectName: "cloudMenuSelect"
+                    Layout.fillWidth: true
+                    visible: ZaloClient.cloudItems.menuCount === 1 && ZaloClient.cloudItems.selectedCount === 0
+                    icon: "check"
+                    label: I18n.t("Chọn nhiều", "Select multiple")
+                    onTriggered: { root.selectMenuTarget(); itemMenu.close(); }
+                }
+
+                ZMenuRow {
+                    objectName: "cloudMenuDelete"
+                    Layout.fillWidth: true
+                    enabled: ZaloClient.myCloudId !== "" && ZaloClient.cloudItems.menuCount > 0
+                    icon: "trash"
+                    danger: true
+                    label: ZaloClient.cloudItems.menuCount > 1
+                           ? I18n.t("Xóa %1 mục", "Delete %1 items").arg(ZaloClient.cloudItems.menuCount)
+                           : I18n.t("Xóa", "Delete")
+                    onTriggered: { itemMenu.close(); root.requestDelete(ZaloClient.cloudItems.menuTargets); }
+                }
             }
         }
     }
 
-    ZConfirmDialog {
-        id: deleteDialog
-        objectName: "cloudDeleteDialog"
-        danger: true
-        title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
-        message: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
-        okText: I18n.t("Xóa", "Delete")
+    Component {
+        id: deleteDialogComponent
+        ZConfirmDialog {
+            id: deleteDialog
+            objectName: "cloudDeleteDialog"
+            danger: true
+            title: I18n.t("Xóa %1 mục khỏi Tài liệu của tôi?", "Delete %1 items from My Documents?").arg(root.pendingDeleteIds.length)
+            message: I18n.t("Thao tác này chỉ xóa ở phía bạn.", "This only deletes them on your side.")
+            okText: I18n.t("Xóa", "Delete")
 
-        onAccepted: root.confirmDelete()
-        onRejected: root.pendingDeleteIds = []
+            onAccepted: root.confirmDelete()
+            onRejected: root.pendingDeleteIds = []
+        }
     }
 }

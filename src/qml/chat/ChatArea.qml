@@ -566,7 +566,13 @@ Rectangle {
                 }
             }
 
-            ChatBackgroundLayers {
+            Loader {
+                anchors.fill: parent
+                active: ZaloClient.settings.chatBackgroundMode !== "none" && ZaloClient.currentConversationBackground !== ""
+                visible: active
+                sourceComponent: Component {
+                    ChatBackgroundLayers {}
+                }
             }
 
             ChatJumpButtons {

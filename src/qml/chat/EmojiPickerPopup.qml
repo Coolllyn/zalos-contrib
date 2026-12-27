@@ -220,65 +220,22 @@ ZSurface {
                         width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
                         height: rowDelegate.isHeader ? 24 : 40
 
-                        ZText {
-                            visible: rowDelegate.isHeader
-                            anchors { left: rowDelegate.left; right: rowDelegate.right; bottom: rowDelegate.bottom; bottomMargin: 2 }
-                            text: I18n.t(rowDelegate.nameVi, rowDelegate.nameEn)
-                            font.pixelSize: Theme.fontCaption
-                            font.weight: Font.DemiBold
-                            color: ThemeManager.secondaryTextColor
-                            elide: Text.ElideRight
-                        }
-
-                        Row {
-                            visible: !rowDelegate.isHeader
+                        EmojiRowItem {
+                            id: emojiRow
                             anchors.fill: parent
-
-                            Repeater {
-                                model: rowDelegate.cellCount
-                                delegate: Rectangle {
-                                    id: emojiCell
-                                    required property int index
-                                    readonly property string glyph: emojiRows.glyphAt(rowDelegate.index, emojiCell.index)
-                                    readonly property string code: emojiRows.codeAt(rowDelegate.index, emojiCell.index)
-                                    readonly property string insertText: emojiRows.insertTextAt(rowDelegate.index, emojiCell.index)
-                                    readonly property string icon: emojiRows.iconAt(rowDelegate.index, emojiCell.index)
-                                    width: emojiListContainer.cellSize
-                                    height: Theme.dp(40)
-                                    radius: Theme.dp(8)
-                                    color: (emojiMouse.containsMouse || (rowDelegate.index === emojiSectionList.keyRow && emojiCell.index === emojiSectionList.keyCol && emojiSectionList.activeFocus)) ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        visible: emojiCell.icon === ""
-                                        anchors.centerIn: parent
-                                        text: emojiCell.glyph
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontEmojiPicker
-                                    }
-                                    Image {
-                                        readonly property int iconPx: Math.round(Theme.fontEmojiPicker)
-                                        visible: emojiCell.icon !== ""
-                                        anchors.centerIn: parent
-                                        width: iconPx
-                                        height: iconPx
-                                        asynchronous: true
-                                        source: visible ? "image://icon/" + emojiCell.icon + "/" + iconPx : ""
-                                        sourceSize: Qt.size(iconPx, iconPx)
-                                    }
-                                    MouseArea {
-                                        id: emojiMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onEntered: emojiSectionList.hoveredCode = emojiCell.code
-                                        onExited: if (emojiSectionList.hoveredCode === emojiCell.code) emojiSectionList.hoveredCode = ""
-                                        onClicked: {
-                                            ZaloClient.emojis.recordRecent(emojiCell.insertText);
-                                            root.emojiSelected(emojiCell.insertText);
-                                        }
-                                    }
-                                }
+                            isHeader: rowDelegate.isHeader
+                            headerText: rowDelegate.isHeader ? I18n.t(rowDelegate.nameVi, rowDelegate.nameEn) : ""
+                            glyphs: rowDelegate.isHeader ? [] : emojiRows.glyphsAt(rowDelegate.index)
+                            codes: rowDelegate.isHeader ? [] : emojiRows.codesAt(rowDelegate.index)
+                            icons: rowDelegate.isHeader ? [] : emojiRows.iconsAt(rowDelegate.index)
+                            inserts: rowDelegate.isHeader ? [] : emojiRows.insertsAt(rowDelegate.index)
+                            cellSize: emojiListContainer.cellSize
+                            emojiPixelSize: Math.round(Theme.fontEmojiPicker)
+                            focusCol: (!rowDelegate.isHeader && rowDelegate.index === emojiSectionList.keyRow && emojiSectionList.activeFocus) ? emojiSectionList.keyCol : -1
+                            onHoveredColChanged: emojiSectionList.hoveredCode = emojiRow.hoveredCode
+                            onPicked: function(insertText: string): void {
+                                ZaloClient.emojis.recordRecent(insertText);
+                                root.emojiSelected(insertText);
                             }
                         }
                     }

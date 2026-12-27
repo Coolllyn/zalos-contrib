@@ -28,7 +28,7 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
         m.text = placeholder;
         m.extra.remove(QStringLiteral("styles"));
         m.extra.insert(QStringLiteral("recall"), kind);
-        m.messageType = "text";
+        m.messageType = internMessageType(u"text");
         m.mediaUrl.clear();
         m.href.clear();
         m.reaction.clear();
@@ -283,6 +283,13 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
     if (m_currentConvId != convId) {
         auto it = m_store.find(convId);
         if (it != m_store.end()) {
+            for (const MessageItem& m : std::as_const(*it)) {
+                if (older(m)) {
+                    m_richTextLru.remove(m.id);
+                    m_derivedLru.remove(m.id);
+                    m_sharedOrigins.remove(m.id);
+                }
+            }
             it->erase(std::remove_if(it->begin(), it->end(), older), it->end());
         }
         return;
@@ -296,6 +303,12 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
                        [&](const MessageItem& m) { return m.id == m_unreadMarkerId && older(m); });
     if (!restOlder) {
         beginRemoveRows(QModelIndex(), 0, prefix - 1);
+        for (int i = 0; i < prefix; ++i) {
+            const QString& id = m_items.at(i).id;
+            m_richTextLru.remove(id);
+            m_derivedLru.remove(id);
+            m_sharedOrigins.remove(id);
+        }
         m_items.erase(m_items.begin(), m_items.begin() + prefix);
         resetRunStarts(0);
         recomputeLastMineRow();
@@ -308,6 +321,13 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
     } else {
         beginResetModel();
         resetRunStarts(0);
+        for (const MessageItem& m : std::as_const(m_items)) {
+            if (older(m)) {
+                m_richTextLru.remove(m.id);
+                m_derivedLru.remove(m.id);
+                m_sharedOrigins.remove(m.id);
+            }
+        }
         m_items.erase(std::remove_if(m_items.begin(), m_items.end(), older), m_items.end());
         recomputeLastMineRow();
         rebuildActiveIndex();

@@ -364,6 +364,7 @@ void ZaloClient::logout(bool clearMedia) {
     m_voicePlayback->reset();
     m_translator->reset();
     m_restoreRetryTimer->stop();
+    m_seenBatchOpen = false;
     if (m_offlineStore) m_offlineStore->clearCache();
     if (m_apiClient && m_apiClient->session()) m_apiClient->session()->forgetQueueCursors();
     m_readState->reset();
@@ -849,27 +850,30 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     }
     if (unknown.isEmpty()) return;
     m_memberLookupInFlight.insert(groupId);
-    m_apiClient->session()->fetchGroupMembersInfo(unknown, [this, groupId, unknown](bool ok, const QJsonValue& data,
-                                                                                    const QString&, int) {
-        m_memberLookupInFlight.remove(groupId);
+    const quint64 gen = m_logoutGen;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchGroupMembersInfo(unknown, [self, gen, groupId, unknown](bool ok, const QJsonValue& data,
+                                                                                         const QString&, int) {
+        if (!self || gen != self->m_logoutGen) return;
+        self->m_memberLookupInFlight.remove(groupId);
         if (!ok) return;
-        if (m_offlineStore) m_offlineStore->beginBatch();
-        m_conversationModel->beginBatch();
+        if (self->m_offlineStore) self->m_offlineStore->beginBatch();
+        self->m_conversationModel->beginBatch();
         ProfileIngestOptions options;
         options.conversations = ProfileIngestOptions::Conversations::IfPresent;
-        const QSet<QString> resolved = ingestProfiles(data.toObject().value("profiles").toObject(), options);
-        m_conversationModel->endBatch();
-        if (m_offlineStore) m_offlineStore->endBatch();
-        m_groupMembersCache.clear();
-        refreshGroupSenderPrefixes(resolved);
+        const QSet<QString> resolved = self->ingestProfiles(data.toObject().value("profiles").toObject(), options);
+        self->m_conversationModel->endBatch();
+        if (self->m_offlineStore) self->m_offlineStore->endBatch();
+        self->m_groupMembersCache.clear();
+        self->refreshGroupSenderPrefixes(resolved);
         for (const QString& id : unknown) {
-            if (m_users.value(id).name.isEmpty()) {
-                m_unresolvedMembers.insert(id);
+            if (self->m_users.value(id).name.isEmpty()) {
+                self->m_unresolvedMembers.insert(id);
             }
         }
-        updateGroupComposite(groupId);
-        m_messageModel->refreshSenders();
-        emit groupMembersChanged(groupId);
+        self->updateGroupComposite(groupId);
+        self->m_messageModel->refreshSenders();
+        emit self->groupMembersChanged(groupId);
     });
 }
 

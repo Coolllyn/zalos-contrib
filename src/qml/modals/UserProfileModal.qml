@@ -438,28 +438,8 @@ Item {
 
                             Item {
                                 id: nameHalo
-                                readonly property real haloStep: Math.PI / 6
                                 anchors.fill: profileNameField
                                 z: -1
-
-                                Repeater {
-                                    model: 12
-                                    delegate: Text {
-                                        id: haloCopy
-                                        required property int index
-                                        readonly property real angle: nameHalo.haloStep * haloCopy.index
-                                        x: Math.cos(haloCopy.angle) * 1.4
-                                        y: Math.sin(haloCopy.angle) * 1.4
-                                        width: nameHalo.width
-                                        height: nameHalo.height
-                                        textFormat: Text.PlainText
-                                        renderType: Text.QtRendering
-                                        text: profileNameField.text
-                                        font: profileNameField.font
-                                        wrapMode: Text.Wrap
-                                        color: root.profileNameHalo
-                                    }
-                                }
 
                                 Text {
                                     anchors.fill: nameHalo
@@ -468,6 +448,8 @@ Item {
                                     text: profileNameField.text
                                     font: profileNameField.font
                                     wrapMode: Text.Wrap
+                                    style: Text.Outline
+                                    styleColor: root.profileNameHalo
                                     color: root.profileNameInk
                                 }
                             }
@@ -597,7 +579,7 @@ Item {
                         objectName: "myQrButton"
                         iconName: "qr_code"
                         tooltip: I18n.t("Xem mã QR của tôi", "View my QR code")
-                        onClicked: myQrPopup.open()
+                        onClicked: root.openMyQr()
                     }
 
                     ProfileIconButton {
@@ -778,73 +760,85 @@ Item {
         }
     }
 
-    ZDialog {
-        id: myQrPopup
-        objectName: "myQrPopup"
-        parent: root
-        anchors.centerIn: parent
-        width: Math.min(root.width - 32, Theme.dp(360))
-        padding: Theme.dp(20)
-        contentSpacing: Theme.dp(12)
-        title: I18n.t("Mã QR của tôi", "My QR code")
-        titlePixelSize: Theme.fontSubtitle
-        onOpened: ZaloClient.profile.loadMyQr()
-
-        Image {
-            objectName: "myQrImage"
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Theme.dp(300)
-            Layout.preferredHeight: Theme.dp(300)
-            source: ZaloClient.profile.myQr.imageUrl
-            asynchronous: true
-            smooth: true
-            mipmap: true
-            fillMode: Image.PreserveAspectFit
+    property ZDialog myQrPopupItem: null
+    function openMyQr(): void {
+        if (!root.myQrPopupItem) {
+            root.myQrPopupItem = myQrPopupComponent.createObject(root) as ZDialog;
         }
+        if (root.myQrPopupItem) root.myQrPopupItem.open();
+    }
+    Component {
+        id: myQrPopupComponent
+        ZDialog {
+            id: myQrPopup
+            objectName: "myQrPopup"
+            parent: root
+            anchors.centerIn: parent
+            width: Math.min(root.width - 32, Theme.dp(360))
+            padding: Theme.dp(20)
+            contentSpacing: Theme.dp(12)
+            title: I18n.t("Mã QR của tôi", "My QR code")
+            titlePixelSize: Theme.fontSubtitle
+            onOpened: ZaloClient.profile.loadMyQr()
 
-        ZText {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            text: I18n.t("Bạn bè có thể tìm và kết nối với bạn khi quét mã QR này. Chia sẻ để có nhiều bạn hơn.",
-                         "Friends can find and connect with you by scanning this QR code. Share it to get more friends.")
-            font.pixelSize: Theme.fontCaption
-            color: ThemeManager.secondaryTextColor
-        }
+            Image {
+                objectName: "myQrImage"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Theme.dp(300)
+                Layout.preferredHeight: Theme.dp(300)
+                sourceSize.width: Theme.dp(300)
+                sourceSize.height: Theme.dp(300)
+                source: ZaloClient.profile.myQr.imageUrl
+                asynchronous: true
+                smooth: true
+                mipmap: true
+                fillMode: Image.PreserveAspectFit
+            }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.dp(8)
-
-            ZButton {
-                objectName: "shareMyQrButton"
+            ZText {
                 Layout.fillWidth: true
-                variant: "tonal"
-                iconName: "share"
-                text: I18n.t("Chia sẻ", "Share")
-                onClicked: {
-                    if (!ZaloClient.profile.shareMyQr()) return;
-                    myQrPopup.close();
-                    ZaloClient.ui.showUserProfileModal = false;
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: I18n.t("Bạn bè có thể tìm và kết nối với bạn khi quét mã QR này. Chia sẻ để có nhiều bạn hơn.",
+                             "Friends can find and connect with you by scanning this QR code. Share it to get more friends.")
+                font.pixelSize: Theme.fontCaption
+                color: ThemeManager.secondaryTextColor
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.dp(8)
+
+                ZButton {
+                    objectName: "shareMyQrButton"
+                    Layout.fillWidth: true
+                    variant: "tonal"
+                    iconName: "share"
+                    text: I18n.t("Chia sẻ", "Share")
+                    onClicked: {
+                        if (!ZaloClient.profile.shareMyQr()) return;
+                        myQrPopup.close();
+                        ZaloClient.ui.showUserProfileModal = false;
+                    }
                 }
-            }
 
-            ZButton {
-                objectName: "copyMyQrButton"
-                Layout.fillWidth: true
-                variant: "tonal"
-                iconName: "copy"
-                text: I18n.t("Copy ảnh", "Copy image")
-                onClicked: ZaloClient.profile.copyMyQrImage()
-            }
+                ZButton {
+                    objectName: "copyMyQrButton"
+                    Layout.fillWidth: true
+                    variant: "tonal"
+                    iconName: "copy"
+                    text: I18n.t("Copy ảnh", "Copy image")
+                    onClicked: ZaloClient.profile.copyMyQrImage()
+                }
 
-            ZButton {
-                objectName: "saveMyQrButton"
-                Layout.fillWidth: true
-                variant: "primary"
-                iconName: "download"
-                text: I18n.t("Tải QR", "Save QR")
-                onClicked: ZaloClient.profile.saveMyQrPng()
+                ZButton {
+                    objectName: "saveMyQrButton"
+                    Layout.fillWidth: true
+                    variant: "primary"
+                    iconName: "download"
+                    text: I18n.t("Tải QR", "Save QR")
+                    onClicked: ZaloClient.profile.saveMyQrPng()
+                }
             }
         }
     }

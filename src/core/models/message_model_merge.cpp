@@ -463,6 +463,13 @@ void MessageModel::confirmMessage(const QString& convId, const QString& localId,
         resetRunStarts(row);
         m_activeRowById.erase(localId);
         m_activeRowById.insert_or_assign(serverId, row);
+        m_richTextLru.remove(localId);
+        m_derivedLru.remove(localId);
+        if (auto it = m_sharedOrigins.find(localId); it != m_sharedOrigins.end()) {
+            const QVariantMap origin = std::move(it.value());
+            m_sharedOrigins.erase(it);
+            m_sharedOrigins.insert(serverId, origin);
+        }
         emit dataChanged(index(row), index(row), {IdRole, IsLocalRole, CanReactRole, CanReplyRole, CanForwardRole});
         refreshRunsAround(row);
     }
@@ -475,6 +482,9 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
             it->erase(std::remove_if(it->begin(), it->end(), [&](const MessageItem& m) { return m.id == msgId; }),
                       it->end());
         }
+        m_richTextLru.remove(msgId);
+        m_derivedLru.remove(msgId);
+        m_sharedOrigins.remove(msgId);
         return;
     }
     const int row = denseValue(m_activeRowById, msgId, -1);
@@ -491,6 +501,7 @@ void MessageModel::removeMessage(const QString& convId, const QString& msgId) {
         if (!removedCli.isEmpty() && denseValue(m_activeRowByCliId, removedCli, -1) == row) m_activeRowByCliId.erase(removedCli);
         m_richTextLru.remove(removedId);
         m_derivedLru.remove(removedId);
+        m_sharedOrigins.remove(removedId);
         reindexActiveRows(row, int(m_items.size()) - 1);
         endRemoveRows();
         if (wasUnreadMarker) {

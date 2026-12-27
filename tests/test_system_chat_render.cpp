@@ -546,10 +546,10 @@ private slots:
         client.setMobileSyncStateForTesting(0, QString(), 0);
         QCOMPARE(syncButton->property("text").toString(), idleText);
 
-        auto* dialog = window->findChild<QObject*>(QStringLiteral("backupDialog"));
-        QVERIFY(dialog != nullptr);
         const auto click = [&find](const char* name) { QMetaObject::invokeMethod(find(name), "clicked"); };
         click("openBackupButton");
+        auto* dialog = window->findChild<QObject*>(QStringLiteral("backupDialog"));
+        QVERIFY(dialog != nullptr);
         QTRY_VERIFY(dialog->property("opened").toBool());
         QCOMPARE(dialog->property("step").toInt(), 1);
         QVERIFY(!find("backupBackButton")->isVisible());

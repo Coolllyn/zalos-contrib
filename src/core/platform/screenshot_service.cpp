@@ -119,6 +119,7 @@ ScreenshotService::ScreenshotService(QObject* parent)
 }
 
 ScreenshotService::~ScreenshotService() {
+    ScreenshotPreviewProvider::clear();
     disconnectPortal();
     if (m_activeProcess) {
         m_activeProcess->kill();
@@ -551,8 +552,13 @@ void ScreenshotService::applyCrop(qreal nx, qreal ny, qreal nw, qreal nh) {
     if (!m_previewOpen || m_baseImage.isNull()) return;
     const QRectF mapped = mapFromRenderedToContent(nx, ny, nw, nh);
     if (mapped.width() < 0.02 || mapped.height() < 0.02) return;
-    const QImage current = buildEditedImage();
-    const QRect r = normalizedToPixelRect(mapped, current.size());
+    QSize curSize = m_baseImage.size();
+    for (const EditOp& op : std::as_const(m_edits)) {
+        if (op.type != EditOp::Type::Crop) continue;
+        const QRect cr = normalizedToPixelRect(op.rect, curSize);
+        if (cr.width() >= 8 && cr.height() >= 8) curSize = cr.size();
+    }
+    const QRect r = normalizedToPixelRect(mapped, curSize);
     if (r.width() < 8 || r.height() < 8) return;
     m_edits.append(EditOp{EditOp::Type::Crop, mapped, ScreenshotAnnotationModel::nextStamp()});
     renderPreview();

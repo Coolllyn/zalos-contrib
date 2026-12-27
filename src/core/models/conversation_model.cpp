@@ -442,11 +442,9 @@ void ConversationModel::setConversations(const QVector<ConversationItem>& items)
         stampFolded(item);
     }
     reindex();
-    if (m_batchDepth > 0 && !m_filteredIndices.isEmpty()) {
-        beginResetModel();
-        m_filteredIndices.clear();
-        m_filteredRow.clear();
-        endResetModel();
+    if (m_batchDepth > 0) {
+        m_resetPending = true;
+        return;
     }
     m_resetPending = true;
     applyFilter();
@@ -969,6 +967,8 @@ void ConversationModel::removeConversation(const QString& convId) {
     }
     m_pendingFilterIds.erase(convId);
     m_typing.erase(convId);
+    m_drafts.erase(convId);
+    m_memberAvatars.erase(convId);
     emitUnreadChanged();
 }
 

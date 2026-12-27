@@ -1128,7 +1128,7 @@ DataTransfer::ImportOutcome DataTransfer::applyImport(const Source& target, cons
     }
     const QString snapIdx = extracted.filePath(QStringLiteral("media_index.db"));
     if (archive && QFileInfo::exists(snapIdx))
-        out.mediaAdded = archive->mergeImportedMedia(extractedDir, snapIdx, &cancel, scaled(0.7, 0.25));
+        out.mediaAdded = archive->mergeImportedMedia(extractedDir, snapIdx, &cancel, scaled(0.7, 0.25), false);
     out.restored = restoreAttachments(store.get(), archive.get(), attachments, &cancel);
     out.ok = !cancelled();
     return out;

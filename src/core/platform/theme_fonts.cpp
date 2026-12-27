@@ -153,6 +153,17 @@ bool ThemeManager::isUsableUiFamily(const QString& family) {
     return true;
 }
 
+static bool supportsVietnameseLatin(const QString& name) {
+    QFont probe(name);
+    probe.setStyleStrategy(QFont::NoFontMerging);
+    const QRawFont raw = QRawFont::fromFont(probe);
+    if (!raw.isValid()) return false;
+    for (const char16_t c : {u'a', u'\u1EA1', u'\u01B0', u'\u01A1', u'\u0111', u'\u1EC5'}) {
+        if (!raw.supportsCharacter(QChar(c))) return false;
+    }
+    return true;
+}
+
 QString ThemeManager::chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
                                    const QString& fallback) {
     for (const QString& spec : specs) {
@@ -313,7 +324,7 @@ QStringList ThemeManager::availableFontFamilies() {
             const bool cjk = systems.contains(QFontDatabase::SimplifiedChinese)
                              || systems.contains(QFontDatabase::TraditionalChinese)
                              || systems.contains(QFontDatabase::Japanese) || systems.contains(QFontDatabase::Korean);
-            if (cjk || !isUsableUiFamily(name)) continue;
+            if (cjk || !supportsVietnameseLatin(name)) continue;
         }
         out << name;
     }

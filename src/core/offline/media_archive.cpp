@@ -387,26 +387,41 @@ void MediaArchive::forgetLookups(const QStringList& urls) {
     for (const QString& u : urls) m_lookupCache.remove(lookupKey(u));
 }
 
-QString MediaArchive::readLookupRow(const QByteArray& key, const QString& dbPath) const {
+QString MediaArchive::readLookupRow(const QByteArray& key, const QString& dbPath, quint64 lookupGen) const {
     m_lookupDbReads.fetch_add(1);
     const QString hash = QString::fromLatin1(key.toHex());
-    const auto readFrom = [&hash](const Db::Database& db) -> QString {
-        Db::Query q(db);
+    if (QThread::currentThread() == thread()) {
+        if (!m_db.isOpen()) return {};
+        Db::Query q(m_db);
         q.prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
         q.bindValue(QStringLiteral(":h"), hash);
         return q.exec() && q.next() ? q.textAt(0) : QString();
-    };
-    if (QThread::currentThread() == thread()) return m_db.isOpen() ? readFrom(m_db) : QString();
+    }
     if (dbPath.isEmpty()) return {};
-    QString rel;
-    {
-        Db::Database db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly, 5000);
-        if (db.isOpen()) {
-            db.applyOptions({});
-            rel = readFrom(db);
-            db.close();
+    struct ThreadReader {
+        QString path;
+        quint64 gen{0};
+        Db::Database db;
+        std::optional<Db::Query> query;
+    };
+    thread_local ThreadReader reader;
+    if (reader.path != dbPath || reader.gen != lookupGen || !reader.db.isOpen() || !reader.query) {
+        if (reader.query) reader.query->finish();
+        reader.query.reset();
+        reader.db.close();
+        reader.path = dbPath;
+        reader.gen = lookupGen;
+        reader.db = Db::Database::open(dbPath, Db::OpenMode::ReadOnly, 5000);
+        if (reader.db.isOpen()) {
+            reader.db.applyOptions({});
+            reader.query.emplace(reader.db);
+            reader.query->prepare(QStringLiteral("SELECT local_path FROM media_items WHERE url_hash = :h LIMIT 1;"));
         }
     }
+    if (!reader.db.isOpen() || !reader.query) return {};
+    reader.query->bindValue(QStringLiteral(":h"), hash);
+    const QString rel = reader.query->exec() && reader.query->next() ? reader.query->textAt(0) : QString();
+    reader.query->finish();
     return rel;
 }
 
@@ -426,7 +441,7 @@ QString MediaArchive::localPathForUrl(const QString& url) const {
         const quint64 missEpoch = m_lookupMissEpoch;
         const QString dbPath = m_lookupDbPath;
         locker.unlock();
-        rel = readLookupRow(key, dbPath);
+        rel = readLookupRow(key, dbPath, gen);
         locker.relock();
         if (m_lookupGen == gen && m_lookupRoot == root) {
             m_lookupCache.insert(key, new LookupEntry{rel, missEpoch});
@@ -467,10 +482,12 @@ void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, 
 
 void MediaArchive::enqueueMessage(const QString& convId, const Models::MessageItem& item) {
     if (!isBound() || convId.isEmpty() || item.id.isEmpty() || item.isRecalled) return;
+    const QString t = item.messageType;
+    const bool isMedia = t == QLatin1String("image") || t == QLatin1String("video")
+        || t == QLatin1String("voice") || t == QLatin1String("file");
+    if (!isMedia) return;
     if (!item.cliMsgId.isEmpty()) rekeyMessage(convId, item.cliMsgId, item.id);
     if (item.expireOn > 0) return;
-
-    const QString t = item.messageType;
     if (t == QLatin1String("image")) {
         const QString thumb = item.mediaUrl;
         const QString full = item.href.isEmpty() ? thumb : item.href;
@@ -1165,7 +1182,8 @@ void MediaArchive::reloadAfterImport() {
 }
 
 int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath,
-                                     const std::atomic<bool>* cancel, const std::function<void(qreal)>& progress) {
+                                     const std::atomic<bool>* cancel, const std::function<void(qreal)>& progress,
+                                     bool refreshStats) {
     if (!isBound() || !QFileInfo::exists(importedIndexPath)) return 0;
     int merged = 0;
     {
@@ -1253,7 +1271,7 @@ int MediaArchive::mergeImportedMedia(const QString& extractedDir, const QString&
             impDb.close();
         }
     }
-    refreshStatsNow();
+    if (refreshStats) refreshStatsNow();
     return merged;
 }
 

@@ -126,6 +126,7 @@ void VoicePlayback::setVoicePlaybackRate(qreal rate) {
 }
 
 void VoicePlayback::ensurePlayer() {
+    m_teardownTimer.stop();
     if (m_player) return;
     m_player = new QMediaPlayer(this);
     m_player->setAudioOutput(new QAudioOutput(m_player));
@@ -177,14 +178,42 @@ void VoicePlayback::ensurePlayer() {
     });
 }
 
+void VoicePlayback::teardownPlayer() {
+    m_teardownTimer.stop();
+    if (!m_player) return;
+    QMediaPlayer* old = m_player;
+    m_player = nullptr;
+    old->disconnect(this);
+    old->stop();
+    old->setSource(QUrl());
+    old->deleteLater();
+}
+
+void VoicePlayback::trimMemory() {
+    if (m_playingVoiceId.isEmpty()) teardownPlayer();
+}
+
 void VoicePlayback::releaseFinishedSource() {
     QMetaObject::invokeMethod(this, [this]() {
-        if (m_player && m_playingVoiceId.isEmpty()) m_player->setSource(QUrl());
+        if (m_player && m_playingVoiceId.isEmpty()) {
+            m_player->setSource(QUrl());
+            if (!m_teardownTimer.isSingleShot()) {
+                m_teardownTimer.setSingleShot(true);
+                m_teardownTimer.setInterval(10000);
+                connect(&m_teardownTimer, &QTimer::timeout, this, [this]() {
+                    if (m_player && m_playingVoiceId.isEmpty() && m_player->playbackState() == QMediaPlayer::StoppedState) {
+                        teardownPlayer();
+                    }
+                });
+            }
+            m_teardownTimer.start();
+        }
     }, Qt::QueuedConnection);
 }
 
 void VoicePlayback::toggleVoice(const QString& msgId, const QString& url) {
     if (msgId.isEmpty() || url.isEmpty()) return;
+    m_teardownTimer.stop();
     if (m_player && m_playingVoiceId == msgId) {
         if (voicePaused()) {
             resumeVoice();
