@@ -250,7 +250,7 @@ Rectangle {
                         iconName: root.isMuted ? "bell_off" : "bell"
                         active: root.isMuted
                         caption: root.isMuted ? I18n.t("Bật thông báo", "Unmute") : I18n.t("Tắt thông báo", "Mute")
-                        onTriggered: ZaloClient.muteConversation(ZaloClient.currentConversationId)
+                        onTriggered: ZaloClient.conversationActions.muteConversation(ZaloClient.currentConversationId)
                     }
 
                     QuickAction {
@@ -259,7 +259,7 @@ Rectangle {
                         iconName: "pin"
                         active: root.isPinned
                         caption: root.isPinned ? I18n.t("Bỏ ghim", "Unpin") : I18n.t("Ghim hội thoại", "Pin chat")
-                        onTriggered: ZaloClient.pinConversation(ZaloClient.currentConversationId)
+                        onTriggered: ZaloClient.conversationActions.pinConversation(ZaloClient.currentConversationId)
                     }
 
                     QuickAction {

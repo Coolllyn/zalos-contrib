@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "models/message_model.h"
+#include "network/conversation_actions.h"
 #include "network/group_admin.h"
 #include "network/reminder_board.h"
 #include "network/shared_media.h"
@@ -114,7 +115,7 @@ int ConversationInfoView::ttlIndex() const {
 
 void ConversationInfoView::setTtlIndex(int index) {
     if (!m_client || index < 0 || index >= int(kTtlOptions.size())) return;
-    m_client->setConversationAutoDelete(m_client->currentConversationId(), kTtlOptions[size_t(index)]);
+    m_client->conversationActions()->setConversationAutoDelete(m_client->currentConversationId(), kTtlOptions[size_t(index)]);
     refreshTtl();
 }
 
@@ -231,7 +232,7 @@ void ConversationInfoView::requestServerShared() {
 
 void ConversationInfoView::refreshTtl() {
     if (!m_client) return;
-    const qint64 ttl = m_client->conversationAutoDelete(m_client->currentConversationId());
+    const qint64 ttl = m_client->conversationActions()->conversationAutoDelete(m_client->currentConversationId());
     if (m_ttl == ttl) return;
     m_ttl = ttl;
     emit ttlChanged();

@@ -240,7 +240,7 @@ Rectangle {
             visible: !root.searching
             Layout.fillWidth: true
             readonly property list<string> tabTitles: [
-                ZaloClient.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All"),
+                ZaloClient.serverSettings.splitPriorityInbox ? I18n.t("Ưu tiên", "Priority") : I18n.t("Tất cả", "All"),
                 I18n.t("Chưa đọc", "Unread"),
                 I18n.t("Khác", "Other"),
                 I18n.t("Nhắn tôi", "Direct")
@@ -275,14 +275,14 @@ Rectangle {
                     TabDivider {}
 
                     ViewTab {
-                        visible: ZaloClient.splitPriorityInbox
+                        visible: ZaloClient.serverSettings.splitPriorityInbox
                         viewKey: "archived"
                         title: tabBar.tabTitles[2]
                         badgeCount: ZaloClient.conversationModel.archivedUnreadCount
                         onClicked: ZaloClient.conversationModel.setViewMode("archived")
                     }
 
-                    TabDivider { visible: ZaloClient.splitPriorityInbox }
+                    TabDivider { visible: ZaloClient.serverSettings.splitPriorityInbox }
 
                     ViewCategoryTab {
                         categoryKey: "unread"
@@ -723,7 +723,7 @@ Rectangle {
             message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
                             "All messages in the conversations shown will be marked as read.")
             okText: I18n.t("Đánh dấu", "Mark")
-            onAccepted: ZaloClient.markAllConversationsRead()
+            onAccepted: ZaloClient.conversationActions.markAllConversationsRead()
         }
     }
 

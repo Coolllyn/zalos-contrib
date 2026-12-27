@@ -4,6 +4,7 @@
 #include "core/platform/desktop_notifications.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/network/label_manager.h"
+#include "core/network/conversation_actions.h"
 #include "test_support_loopback.h"
 #include <QTextDocument>
 #include "core/network/reaction_board.h"
@@ -185,7 +186,7 @@ private slots:
         restarted.setMyUidForTesting(QStringLiteral("u-me"));
         QVERIFY(restarted.openOfflineCacheForTesting(owner));
         QTRY_COMPARE(restarted.conversationModel()->conversation("u-markall-a").unreadCount, 2);
-        QCOMPARE(restarted.markAllConversationsRead(), 1);
+        QCOMPARE(restarted.conversationActions()->markAllConversationsRead(), 1);
         QTRY_COMPARE(restarted.readState()->pointOf("u-markall-a"), 6102ULL);
     }
 
@@ -225,7 +226,7 @@ private slots:
                 }
             });
         QTRY_COMPARE(restarted.conversationModel()->conversation("u-seenread-a").unreadCount, 2);
-        QCOMPARE(restarted.markAllConversationsRead(), 2);
+        QCOMPARE(restarted.conversationActions()->markAllConversationsRead(), 2);
         QCOMPARE(restarted.conversationModel()->totalUnreadCount(), 0);
         QTRY_COMPARE(requests, 2);
         QStringList first = receipts.value("u-seenread-a");
@@ -263,7 +264,7 @@ private slots:
             QJsonObject{{"id", 1}, {"text", "Fixture label"}, {"color", "#D91B1B"}, {"offset", 0},
                         {"conversations", QJsonArray{"710001", "710002"}}}}}});
         QSignalSpy unreadSpy(model, &ConversationModel::unreadCountChanged);
-        restarted.markLabelConversationsRead(1);
+        restarted.conversationActions()->markLabelConversationsRead(1);
         QCOMPARE(unreadSpy.count(), 1);
         QCOMPARE(model->conversation("710001").unreadCount, 0);
         QCOMPARE(model->conversation("710002").unreadCount, 0);

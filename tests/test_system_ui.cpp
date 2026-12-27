@@ -20,6 +20,8 @@
 #include "core/network/business_tools.h"
 #include "core/platform/system_tray_dbus.h"
 #include "core/network/message_parser.h"
+#include "core/network/presence.h"
+#include "core/network/server_settings.h"
 #include "core/network/people_finder.h"
 #include "core/network/group_admin.h"
 #include "core/platform/icon_image_provider.h"
@@ -1188,7 +1190,7 @@ Window {
         emit session->messagesReceived(msgs, false, true);
         client.selectConversation("u-gallery", "Fixture Gallery", "");
         client.setMyUidForTesting("u-me");
-        client.setOnlineIdsForTesting({"u-gallery"});
+        client.presence()->setOnlineIds({"u-gallery"});
         client.labels()->applyServer(QJsonObject{{"version", 1}, {"labelData", QJsonArray{
             QJsonObject{{"id", 1}, {"text", "Fixture A"}, {"color", "#D91B1B"}, {"offset", 0}, {"conversations", QJsonArray{"u-gallery"}}},
             QJsonObject{{"id", 2}, {"text", "Fixture B"}, {"color", "#4BC377"}, {"offset", 1}, {"conversations", QJsonArray{}}}}}});
@@ -4382,7 +4384,7 @@ Window {
 
     void testServerSettingsParsing() {
         ZaloClient client;
-        QSignalSpy spy(&client, &ZaloClient::serverSettingsChanged);
+        QSignalSpy spy(client.serverSettings(), &ServerSettings::serverSettingsChanged);
 
         const QJsonObject nested{
             {"setting", QJsonObject{
@@ -4400,33 +4402,33 @@ Window {
                 {"add_friend_via_qr", 1},
             }},
         };
-        client.applyServerSettingsForTesting(nested);
+        client.serverSettings()->applyServerSettings(nested);
         QCOMPARE(spy.count(), 1);
-        QCOMPARE(client.showOnlineStatus(), false);
-        QCOMPARE(client.displaySeenStatus(), false);
-        QCOMPARE(client.receiveStrangerMessage(), false);
-        QCOMPARE(client.acceptStrangerCall(), false);
-        QCOMPARE(client.displayOnRecommendFriend(), false);
-        QCOMPARE(client.addFriendViaPhone(), false);
-        QCOMPARE(client.addFriendViaQr(), false);
-        QCOMPARE(client.addFriendViaGroup(), true);
-        QCOMPARE(client.viewBirthday(), 2);
+        QCOMPARE(client.serverSettings()->showOnlineStatus(), false);
+        QCOMPARE(client.serverSettings()->displaySeenStatus(), false);
+        QCOMPARE(client.serverSettings()->receiveStrangerMessage(), false);
+        QCOMPARE(client.serverSettings()->acceptStrangerCall(), false);
+        QCOMPARE(client.serverSettings()->displayOnRecommendFriend(), false);
+        QCOMPARE(client.serverSettings()->addFriendViaPhone(), false);
+        QCOMPARE(client.serverSettings()->addFriendViaQr(), false);
+        QCOMPARE(client.serverSettings()->addFriendViaGroup(), true);
+        QCOMPARE(client.serverSettings()->viewBirthday(), 2);
 
-        client.applyServerSettingsForTesting(QJsonObject{{"setting", QJsonObject{{"accept_stranger_call", 4}}}});
-        QCOMPARE(client.acceptStrangerCall(), true);
-        client.applyServerSettingsForTesting(QJsonObject{{"setting", QJsonObject{{"accept_stranger_call", 3}}}});
-        QCOMPARE(client.acceptStrangerCall(), true);
-        client.applyServerSettingsForTesting(QJsonObject{{"setting", QJsonObject{{"accept_stranger_call", 0}}}});
-        QCOMPARE(client.acceptStrangerCall(), false);
+        client.serverSettings()->applyServerSettings(QJsonObject{{"setting", QJsonObject{{"accept_stranger_call", 4}}}});
+        QCOMPARE(client.serverSettings()->acceptStrangerCall(), true);
+        client.serverSettings()->applyServerSettings(QJsonObject{{"setting", QJsonObject{{"accept_stranger_call", 3}}}});
+        QCOMPARE(client.serverSettings()->acceptStrangerCall(), true);
+        client.serverSettings()->applyServerSettings(QJsonObject{{"setting", QJsonObject{{"accept_stranger_call", 0}}}});
+        QCOMPARE(client.serverSettings()->acceptStrangerCall(), false);
 
-        client.applyServerSettingsForTesting(QJsonObject{
+        client.serverSettings()->applyServerSettings(QJsonObject{
             {"setting", QStringLiteral("{\"show_online_status\":1,\"receive_message\":\"1\"}")}
         });
-        QCOMPARE(client.showOnlineStatus(), true);
-        QCOMPARE(client.receiveStrangerMessage(), true);
+        QCOMPARE(client.serverSettings()->showOnlineStatus(), true);
+        QCOMPARE(client.serverSettings()->receiveStrangerMessage(), true);
 
-        client.applyServerSettingsForTesting(QJsonObject{{"display_seen_status", true}});
-        QCOMPARE(client.displaySeenStatus(), true);
+        client.serverSettings()->applyServerSettings(QJsonObject{{"display_seen_status", true}});
+        QCOMPARE(client.serverSettings()->displaySeenStatus(), true);
 
         QNetworkAccessManager nam;
         SessionCookieJar jar;

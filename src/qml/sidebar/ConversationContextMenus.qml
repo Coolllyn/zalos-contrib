@@ -46,7 +46,7 @@ Item {
         menus.showConvMenu(px, py);
     }
     function openConvMenuForId(id: string, revealed: bool, px: real, py: real): void {
-        const state = ZaloClient.menuStateOf(id) as ConversationMenuState;
+        const state = ZaloClient.conversationActions.menuStateOf(id) as ConversationMenuState;
         menus.menuConvId = id;
         menus.menuConvPinned = state.pinned;
         menus.menuConvMuted = state.muted;
@@ -59,10 +59,10 @@ Item {
         menus.showConvMenu(px, py);
     }
     function openBulkMenu(ids: list<string>, px: real, py: real): void {
-        menus.showBulkMenu(ZaloClient.bulkStateOf(ids) as ConversationBulkState, px, py);
+        menus.showBulkMenu(ZaloClient.conversationActions.bulkStateOf(ids) as ConversationBulkState, px, py);
     }
     function openBulkMenuAt(ids: list<string>, anchor: Item): void {
-        const state = ZaloClient.bulkStateOf(ids) as ConversationBulkState;
+        const state = ZaloClient.conversationActions.bulkStateOf(ids) as ConversationBulkState;
         PopupPlacement.mapItemToOverlay(anchor, menus, 0, anchor.height + Theme.menuGap);
         menus.showBulkMenu(state, PopupPlacement.mappedX, PopupPlacement.mappedY);
     }
@@ -169,11 +169,11 @@ Item {
                     label: I18n.t(muteChoice.vi, muteChoice.en)
                     onTriggered: {
                         if (muteRow.bulk) {
-                            ZaloClient.muteConversationsFor(menus.bulkIds, muteChoice.seconds);
+                            ZaloClient.conversationActions.muteConversationsFor(menus.bulkIds, muteChoice.seconds);
                             menus.finishBulk();
                             return;
                         }
-                        ZaloClient.muteConversationFor(menus.menuConvId, muteChoice.seconds);
+                        ZaloClient.conversationActions.muteConversationFor(menus.menuConvId, muteChoice.seconds);
                         muteRow.owner.close();
                     }
                 }
@@ -202,7 +202,7 @@ Item {
                     checked: (labelRow.bulk ? menus.bulkLabelId : menus.menuConvLabelId) === labelChoice.modelData.id
                     onTriggered: {
                         if (labelRow.bulk) {
-                            ZaloClient.labelConversations(menus.bulkIds, labelChoice.modelData.id);
+                            ZaloClient.conversationActions.labelConversations(menus.bulkIds, labelChoice.modelData.id);
                             menus.finishBulk();
                             return;
                         }
@@ -250,14 +250,14 @@ Item {
                         icon: "pin"
                         label: menus.menuConvPinned ? I18n.t("Bỏ ghim hội thoại", "Unpin conversation")
                                                     : I18n.t("Ghim hội thoại", "Pin conversation")
-                        onTriggered: { ZaloClient.pinConversation(menus.menuConvId); convMenu.close(); }
+                        onTriggered: { ZaloClient.conversationActions.pinConversation(menus.menuConvId); convMenu.close(); }
                     }
                     ZMenuRow {
                         icon: "check"
                         objectName: "markReadRow"
                         visible: menus.menuConvUnread === true && menus.menuConvMarked !== true
                         label: I18n.t("Đánh dấu đã đọc", "Mark as read")
-                        onTriggered: { ZaloClient.markConversationRead(menus.menuConvId); convMenu.close(); }
+                        onTriggered: { ZaloClient.conversationActions.markConversationRead(menus.menuConvId); convMenu.close(); }
                     }
                     ZMenuRow {
                         icon: "mark_unread"
@@ -271,7 +271,7 @@ Item {
                         icon: "bell"
                         visible: menus.menuConvMuted === true
                         label: I18n.t("Bật thông báo", "Unmute")
-                        onTriggered: { ZaloClient.muteConversationFor(menus.menuConvId, 0); convMenu.close(); }
+                        onTriggered: { ZaloClient.conversationActions.muteConversationFor(menus.menuConvId, 0); convMenu.close(); }
                     }
                     MuteRow {
                         objectName: "muteParentRow"
@@ -284,12 +284,12 @@ Item {
                         icon: "label"
                     }
                     ZMenuRow {
-                        visible: ZaloClient.splitPriorityInbox
+                        visible: ZaloClient.serverSettings.splitPriorityInbox
                         icon: "archive"
-                        readonly property bool archived: (menus.menuRevision >= 0 && ZaloClient.isConversationArchived(menus.menuConvId))
+                        readonly property bool archived: (menus.menuRevision >= 0 && ZaloClient.conversationActions.isConversationArchived(menus.menuConvId))
                         label: archived ? I18n.t("Đưa về hội thoại chính", "Move back to main chats")
                                         : I18n.t("Chuyển sang mục Khác", "Move to Other chats")
-                        onTriggered: { ZaloClient.archiveConversation(menus.menuConvId, !archived); convMenu.close(); }
+                        onTriggered: { ZaloClient.conversationActions.archiveConversation(menus.menuConvId, !archived); convMenu.close(); }
                     }
                     ZMenuRow {
                         icon: hidden ? "eye" : "eye_off"
@@ -358,15 +358,15 @@ Item {
                         objectName: "bulkPinRow"
                         label: menus.bulkAllPinned ? I18n.t("Bỏ ghim hội thoại", "Unpin conversations")
                                                    : I18n.t("Ghim hội thoại", "Pin conversations")
-                        onTriggered: { ZaloClient.pinConversations(menus.bulkIds, !menus.bulkAllPinned); menus.finishBulk(); }
+                        onTriggered: { ZaloClient.conversationActions.pinConversations(menus.bulkIds, !menus.bulkAllPinned); menus.finishBulk(); }
                     }
                     ZMenuRow {
                         objectName: "bulkReadRow"
                         label: menus.bulkAnyUnread ? I18n.t("Đánh dấu đã đọc", "Mark as read")
                                                    : I18n.t("Đánh dấu chưa đọc", "Mark as unread")
                         onTriggered: {
-                            if (menus.bulkAnyUnread) ZaloClient.markConversationsRead(menus.bulkIds);
-                            else ZaloClient.markConversationsUnread(menus.bulkIds);
+                            if (menus.bulkAnyUnread) ZaloClient.conversationActions.markConversationsRead(menus.bulkIds);
+                            else ZaloClient.conversationActions.markConversationsUnread(menus.bulkIds);
                             menus.finishBulk();
                         }
                     }
@@ -374,7 +374,7 @@ Item {
                         objectName: "bulkUnmuteRow"
                         visible: menus.bulkAllMuted
                         label: I18n.t("Bật thông báo", "Unmute")
-                        onTriggered: { ZaloClient.muteConversationsFor(menus.bulkIds, 0); menus.finishBulk(); }
+                        onTriggered: { ZaloClient.conversationActions.muteConversationsFor(menus.bulkIds, 0); menus.finishBulk(); }
                     }
                     MuteRow {
                         objectName: "bulkMuteParentRow"
@@ -389,13 +389,13 @@ Item {
                         owner: bulkMenu
                         bulk: true
                     }
-                    ZMenuDivider { visible: ZaloClient.splitPriorityInbox }
+                    ZMenuDivider { visible: ZaloClient.serverSettings.splitPriorityInbox }
                     ZMenuRow {
                         objectName: "bulkArchiveRow"
-                        visible: ZaloClient.splitPriorityInbox
+                        visible: ZaloClient.serverSettings.splitPriorityInbox
                         label: menus.bulkAllArchived ? I18n.t("Đưa về hội thoại chính", "Move back to main chats")
                                                      : I18n.t("Chuyển sang mục Khác", "Move to Other chats")
-                        onTriggered: { ZaloClient.archiveConversations(menus.bulkIds, !menus.bulkAllArchived); menus.finishBulk(); }
+                        onTriggered: { ZaloClient.conversationActions.archiveConversations(menus.bulkIds, !menus.bulkAllArchived); menus.finishBulk(); }
                     }
                     ZMenuRow {
                         objectName: "bulkDeleteRow"
@@ -426,7 +426,7 @@ Item {
             message: I18n.t("Toàn bộ tin nhắn của các hội thoại đã chọn sẽ bị xóa ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
                             "All messages of the selected conversations will be deleted for you on every device. The other side keeps them.")
             okText: I18n.t("Xóa", "Delete")
-            onAccepted: { ZaloClient.deleteConversationsWithUndo(menus.bulkIds); menus.bulkFinished(); }
+            onAccepted: { ZaloClient.conversationActions.deleteConversationsWithUndo(menus.bulkIds); menus.bulkFinished(); }
         }
     }
 }

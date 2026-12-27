@@ -259,7 +259,7 @@ Rectangle {
                 accountNumber: composer.bankHintNumber
                 canSend: composer.bankHintBin > 0 && ZaloClient.currentConversationId !== ""
                 onSendRequested: {
-                    ZaloClient.sendBankCard(composer.bankHintBin, composer.bankHintNumber, composer.bankHintHolder);
+                    ZaloClient.bankCards.sendBankCard(composer.bankHintBin, composer.bankHintNumber, composer.bankHintHolder);
                     msgInput.clear();
                 }
                 onSaveRequested: ZaloClient.ui.openBankAccounts(msgInput.text)
@@ -421,14 +421,14 @@ Rectangle {
                             if (!composer.loadingDraft) {
                                 draftSaveTimer.restart();
                                 if (msgInput.activeFocus && (msgInput.text !== "" || msgInput.preeditText !== "")) {
-                                    ZaloClient.notifyTyping();
+                                    ZaloClient.presence.notifyTyping();
                                 }
                             }
                         }
                         onPreeditTextChanged: {
                             composer.updateSuggestions();
                             if (!composer.loadingDraft && msgInput.activeFocus && msgInput.preeditText !== "") {
-                                ZaloClient.notifyTyping();
+                                ZaloClient.presence.notifyTyping();
                             }
                         }
                         onCursorPositionChanged: {

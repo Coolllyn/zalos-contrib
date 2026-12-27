@@ -95,7 +95,7 @@ Rectangle {
                 size: root.compact ? 36 : 44
                 avatarUrl: ZaloClient.currentUserAvatar
                 name: ZaloClient.currentUserName
-                isOnline: ZaloClient.isConnected && ZaloClient.showOnlineStatus
+                isOnline: ZaloClient.isConnected && ZaloClient.serverSettings.showOnlineStatus
                 showStatusDot: true
                 showOfflineDot: true
             }
@@ -309,7 +309,7 @@ Rectangle {
                     label: I18n.t("Đánh dấu đã đọc", "Mark as read")
                     onTriggered: {
                         labelMenu.close();
-                        ZaloClient.markLabelConversationsRead(root.labelMenuLabelId);
+                        ZaloClient.conversationActions.markLabelConversationsRead(root.labelMenuLabelId);
                     }
                 }
 

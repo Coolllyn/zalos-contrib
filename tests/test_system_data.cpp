@@ -10,6 +10,8 @@
 #include "core/crypto/db_cross.h"
 #include "core/network/deep_link.h"
 #include "core/network/message_parser.h"
+#include "core/network/conversation_actions.h"
+#include "core/network/mute_snapshot.h"
 #include <openssl/evp.h>
 #include "core/network/file_transfers.h"
 #include "core/network/friend_requests.h"
@@ -331,7 +333,7 @@ private slots:
         client.handleGroupControlForTesting("update_ttl", QJsonObject{{"groupId", "g-lock"}, {"sourceId", "u-ro-me"},
                                                                        {"ttl", 86400000}});
         QVERIFY(noticeIn("g-lock", QString::fromUtf8("Bạn đã đặt thời gian tự xóa cho tin nhắn là 1 ngày")));
-        QCOMPARE(client.conversationAutoDelete("g-lock"), qint64(86400000));
+        QCOMPARE(client.conversationActions()->conversationAutoDelete("g-lock"), qint64(86400000));
         client.handleGroupControlForTesting("update_ttl", QJsonObject{{"groupId", "g-lock"}, {"sourceId", "u-ro-me"}, {"ttl", 0}});
         QVERIFY(noticeIn("g-lock", QString::fromUtf8("Bạn đã tắt tin nhắn tự xóa")));
 

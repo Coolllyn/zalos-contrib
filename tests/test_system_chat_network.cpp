@@ -5,6 +5,7 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/call/camera_sender.h"
 #include "core/network/message_scheduler.h"
+#include "core/network/presence.h"
 #include "core/call/h264_codec.h"
 #include <QVideoFrame>
 #include <QVideoSink>
@@ -576,9 +577,9 @@ private slots:
         client.setLoggedInForTesting(true);
         client.selectConversation(QStringLiteral("u-current"), QStringLiteral("Fixture Current"), QString());
         QSignalSpy statusSpy(&client, &ZaloClient::conversationStatusChanged);
-        client.handlePresencePushForTesting(QStringLiteral("u-other"), 0, 1);
+        client.presence()->handlePush(QStringLiteral("u-other"), 0, 1);
         QCOMPARE(statusSpy.count(), 0);
-        client.handlePresencePushForTesting(QStringLiteral("u-current"), 0, 1);
+        client.presence()->handlePush(QStringLiteral("u-current"), 0, 1);
         QCOMPARE(statusSpy.count(), 1);
     }
 };

@@ -13,6 +13,9 @@
 #include "network/label_manager.h"
 #include "network/message_scheduler.h"
 #include "bank_accounts.h"
+#include "conversation_actions.h"
+#include "presence.h"
+#include "server_settings.h"
 #include "file_transfers.h"
 #include "friend_requests.h"
 #include "gif_library.h"
@@ -216,16 +219,15 @@ void ZaloClient::onSessionLoggedIn() {
     m_readState->loadMarks();
     m_quickMessages->load();
     restoreSharedOrigins();
-    loadServerSettings();
+    m_serverSettings->loadServerSettings();
     m_hiddenChats->load();
     loadReadOnlyThreads();
-    loadArchivedChats();
-    loadAutoDeleteSettings();
+    m_conversationActions->loadArchivedChats();
+    m_conversationActions->loadAutoDeleteSettings();
     m_profileRefreshTimer->start();
     preloadRecentThreads();
-    refreshPresence();
+    m_presence->resume();
     m_friendRequests->refresh();
-    if (m_windowVisible) m_presenceTimer->start();
     session->connectRealtime();
     if (!m_currentConvId.isEmpty() && !m_historyLoaded.contains(m_currentConvId)) {
         fetchInitialConversationHistory(m_currentConvId);
@@ -385,8 +387,8 @@ void ZaloClient::logout(bool clearMedia) {
     m_suggestions->reset();
     m_hiddenChats->reset();
     for (QTimer* timer : {m_compositeLookupTimer, m_profileRefreshTimer, m_userLookupTimer, m_groupLookupTimer,
-                          m_controlRefreshTimer, m_typingTimer, m_labelDebounce, m_expiryTimer, m_reconnectProbeTimer,
-                          m_presenceTimer, m_friendEventDebounce, m_rebuildContactsTimer, m_cloudPushDebounce,
+                          m_controlRefreshTimer, m_labelDebounce, m_expiryTimer, m_reconnectProbeTimer,
+                          m_friendEventDebounce, m_rebuildContactsTimer, m_cloudPushDebounce,
                           m_trimTimer, m_idleTrimTimer, m_memoryTrimTimer}) {
         if (timer) timer->stop();
     }
@@ -573,61 +575,13 @@ void ZaloClient::loadAccountData(bool silent) {
 
     session->fetchPinnedConversations([this, finishJob, gen](bool ok, const QJsonValue& data, const QString&, int) {
         if (gen != m_accountLoadGen) return;
-        if (ok) {
-            QSet<QString> serverPinned;
-            m_conversationModel->beginBatch();
-            for (const QJsonValue& v : data.toObject().value("conversations").toArray()) {
-                QString raw = v.toString();
-                const bool isGroup = raw.startsWith('g');
-                if (raw.startsWith('g') || raw.startsWith('u')) raw.remove(0, 1);
-                if (raw.isEmpty()) continue;
-                serverPinned.insert(raw);
-                ensureConversation(raw, isGroup);
-                m_conversationModel->setPinned(raw, true);
-            }
-            QStringList unpinned;
-            for (const auto& c : m_conversationModel->conversations()) {
-                if (c.isPinned && !serverPinned.contains(c.id)) unpinned << c.id;
-            }
-            for (const QString& id : std::as_const(unpinned)) m_conversationModel->setPinned(id, false);
-            m_conversationModel->endBatch();
-        }
+        if (ok) m_conversationActions->applyPinnedList(data.toObject().value("conversations").toArray());
         finishJob();
     });
 
-    requestMuteSnapshot();
+    m_conversationActions->requestMuteSnapshot();
     m_blockList->refresh();
     if (!m_bankAccounts->loading()) m_bankAccounts->refresh();
-}
-
-void ZaloClient::requestMuteSnapshot(int attempt) {
-    constexpr int kMaxMuteSnapshotAttempts = 3;
-    if (!m_isLoggedIn || !m_apiClient) return;
-    const quint64 gen = m_logoutGen;
-    const quint64 epoch = m_muteSyncEpoch;
-    m_apiClient->session()->apiGet("profile", "/api/social/profile/getmute",
-                                   {{"imei", m_apiClient->session()->imei()}},
-                                   [this, gen, epoch, attempt](bool ok, const QJsonValue& data, const QString&, int) {
-        if (gen != m_logoutGen) return;
-        const MuteSnapshot snap = ok ? parseMuteSnapshot(data, QDateTime::currentSecsSinceEpoch()) : MuteSnapshot{};
-        if (!snap.valid || epoch != m_muteSyncEpoch) {
-            if (attempt + 1 < kMaxMuteSnapshotAttempts) {
-                QTimer::singleShot(attempt == 0 ? 2000 : 4000, this, [this, gen, attempt]() {
-                    if (gen == m_logoutGen) requestMuteSnapshot(attempt + 1);
-                });
-            }
-            return;
-        }
-        m_conversationModel->beginBatch();
-        for (const QString& id : snap.muted) m_conversationModel->setMuted(id, true);
-        for (const QString& oldId : std::as_const(m_mutedIds)) {
-            if (!snap.muted.contains(oldId)) m_conversationModel->setMuted(oldId, false);
-        }
-        m_conversationModel->endBatch();
-        m_mutedIds = snap.muted;
-        m_muteUntil = snap.until;
-        emit currentConversationFlagsChanged();
-    });
 }
 
 void ZaloClient::loadGroupInfo(const QStringList& groupIds) {
@@ -932,135 +886,6 @@ QString ZaloClient::scrollAnchor(const QString& convId) const {
     return m_settings->rememberScrollPosition() ? m_scrollAnchors.value(convId) : QString();
 }
 
-namespace {
-
-bool parseSettingScalar(const QJsonValue& v, int& out) {
-    if (v.isBool()) {
-        out = v.toBool() ? 1 : 0;
-        return true;
-    }
-    if (v.isDouble()) {
-        out = v.toInt();
-        return true;
-    }
-    if (v.isString()) {
-        const QString s = v.toString().trimmed();
-        if (s.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0) {
-            out = 1;
-            return true;
-        }
-        if (s.compare(QLatin1String("false"), Qt::CaseInsensitive) == 0) {
-            out = 0;
-            return true;
-        }
-        bool intOk = false;
-        const int n = s.toInt(&intOk);
-        if (intOk) {
-            out = n;
-            return true;
-        }
-    }
-    return false;
-}
-
-QJsonObject toSettingsObject(const QJsonValue& value) {
-    if (value.isObject()) return value.toObject();
-    if (value.isString()) {
-        const QJsonDocument doc = QJsonDocument::fromJson(value.toString().toUtf8());
-        if (doc.isObject()) return doc.object();
-    }
-    return {};
-}
-
-void collectServerSettings(const QJsonObject& obj, QHash<QString, int>& out, int depth) {
-    if (obj.isEmpty() || depth > 2) return;
-    if (obj.contains(QLatin1String("data"))) {
-        const QJsonObject inner = toSettingsObject(obj.value(QLatin1String("data")));
-        if (!inner.isEmpty()) {
-            collectServerSettings(inner, out, depth + 1);
-        }
-    }
-    for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
-        const QString& key = it.key();
-        if (key == QLatin1String("data") || key == QLatin1String("setting")
-            || key == QLatin1String("settings") || key == QLatin1String("setting2")) {
-            continue;
-        }
-        if (it.value().isObject()) {
-            collectServerSettings(it.value().toObject(), out, depth + 1);
-        }
-    }
-    for (const char* nestedKey : {"setting2", "settings", "setting"}) {
-        const QLatin1String key(nestedKey);
-        if (!obj.contains(key)) continue;
-        const QJsonObject nested = toSettingsObject(obj.value(key));
-        if (!nested.isEmpty()) {
-            collectServerSettings(nested, out, depth + 1);
-        }
-    }
-    for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
-        int val = 0;
-        if (parseSettingScalar(it.value(), val)) {
-            out[it.key()] = val;
-        }
-    }
-}
-
-}
-
-void ZaloClient::applyServerSettings(const QJsonValue& data) {
-    const QJsonObject root = toSettingsObject(data);
-    if (root.isEmpty()) return;
-    QHash<QString, int> parsed;
-    collectServerSettings(root, parsed, 0);
-    if (parsed.isEmpty()) return;
-    for (auto it = parsed.constBegin(); it != parsed.constEnd(); ++it) {
-        m_serverSettings[it.key()] = it.value();
-    }
-    if (m_conversationModel) m_conversationModel->setSplitPriorityInbox(splitPriorityInbox());
-    emit serverSettingsChanged();
-}
-
-void ZaloClient::setSplitPriorityInbox(bool enabled) {
-    setServerSetting(QStringLiteral("archivedChatStatus"), enabled ? 1 : 0);
-}
-
-void ZaloClient::loadServerSettings() {
-    if (!m_isLoggedIn || !m_apiClient || !m_apiClient->session()) return;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->getSettings([self](bool ok, const QJsonValue& data, const QString& error, int code) {
-        if (!self || !self->m_isLoggedIn) return;
-        if (!ok) {
-            qWarning() << "[ZaloClient] loadServerSettings failed:" << code << error;
-            return;
-        }
-        self->applyServerSettings(data);
-    });
-}
-
-void ZaloClient::setServerSetting(const QString& type, int value) {
-    if (!m_isLoggedIn || type.isEmpty() || !m_apiClient || !m_apiClient->session()) return;
-    const bool hadPrevious = m_serverSettings.contains(type);
-    const int previous = m_serverSettings.value(type);
-    m_serverSettings[type] = value;
-    if (m_conversationModel && type == QLatin1String("archivedChatStatus")) {
-        m_conversationModel->setSplitPriorityInbox(value != 0);
-    }
-    emit serverSettingsChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->updateSetting(type, value, [self, type, hadPrevious, previous](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!self) return;
-        if (ok) return;
-        if (hadPrevious) self->m_serverSettings[type] = previous;
-        else self->m_serverSettings.remove(type);
-        if (self->m_conversationModel && type == QLatin1String("archivedChatStatus")) {
-            self->m_conversationModel->setSplitPriorityInbox(self->splitPriorityInbox());
-        }
-        emit self->serverSettingsChanged();
-        self->failNotice("Không thể cập nhật cài đặt: ", "Couldn't update setting: ", error, code);
-    });
-}
-
 bool ZaloClient::kikiAvailable() const {
     return (m_apiClient && m_apiClient->session())
         ? m_apiClient->session()->kikiAssistantConfig().value(QStringLiteral("enable")).toVariant().toBool()
@@ -1265,7 +1090,7 @@ void ZaloClient::rebuildContactsNow() {
         c.id = uid;
         c.name = displayNameOf(uid);
         c.avatarUrl = p.avatar;
-        c.isOnline = m_onlineIds.contains(uid);
+        c.isOnline = m_presence->isOnline(uid);
         c.category = "friends";
         items.append(c);
     }
@@ -1276,7 +1101,7 @@ void ZaloClient::rebuildContactsNow() {
         c.avatarUrl = it->avatar;
         c.isGroup = true;
         c.memberCount = it->memberCount;
-        c.isOnline = m_onlineIds.contains(c.id);
+        c.isOnline = m_presence->isOnline(c.id);
         c.category = "groups";
         items.append(c);
     }
@@ -1288,7 +1113,7 @@ void ZaloClient::rebuildContactsNow() {
             c.id = conv.id;
             c.name = !conv.name.trimmed().isEmpty() ? conv.name : displayNameOf(conv.id);
             c.avatarUrl = conv.avatarUrl;
-            c.isOnline = m_onlineIds.contains(conv.id);
+            c.isOnline = m_presence->isOnline(conv.id);
             if (c.name.trimmed().isEmpty() && !conv.isGroup) {
                 c.name = L("Người dùng Zalo", "Zalo user");
                 c.category = "deleted";
@@ -1303,7 +1128,7 @@ void ZaloClient::rebuildContactsNow() {
         }
     }
     for (Models::ContactItem c : m_friendRequests->incoming()) {
-        c.isOnline = m_onlineIds.contains(c.id);
+        c.isOnline = m_presence->isOnline(c.id);
         items.append(c);
     }
     m_contactModel->setContacts(items);
@@ -1320,8 +1145,8 @@ void ZaloClient::ensureConversation(const QString& threadId, bool isGroup) {
     Models::ConversationItem item;
     item.id = threadId;
     item.isGroup = isGroup;
-    item.isMuted = m_mutedIds.contains(threadId);
-    item.isOnline = !isGroup && m_onlineIds.contains(threadId);
+    item.isMuted = m_conversationActions->isMuted(threadId);
+    item.isOnline = !isGroup && m_presence->isOnline(threadId);
     item.category = "priority";
     if (isGroup) {
         const Profile g = m_groups.value(threadId);

@@ -7,6 +7,7 @@
 #include "core/network/app_preferences.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/network/bank_accounts.h"
+#include "core/network/bank_catalog.h"
 #include "core/call/call_bridge.h"
 #include "core/call/call_capture.h"
 #include "core/call/camera_sender.h"
@@ -1183,7 +1184,7 @@ private slots:
     }
 
     void testBankCardAndScreenShare() {
-        QCOMPARE(ZaloClient::bankShortNameForBin(970436), QStringLiteral("Vietcombank"));
+        QCOMPARE(BankCatalog::shortNameForBin(970436), QStringLiteral("Vietcombank"));
 
         ZaloClient client;
         client.setLoggedInForTesting(true);

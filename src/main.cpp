@@ -26,6 +26,7 @@
 #include "core/fs/file_utils.h"
 #include "core/models/rich_composer.h"
 #include "core/network/app_preferences.h"
+#include "core/network/conversation_actions.h"
 #include "core/network/deep_link.h"
 #include "core/network/guarded_network_access_manager.h"
 #include "core/network/link_opener.h"
@@ -95,7 +96,7 @@ void wireTrayController(Zalos::Core::Platform::SystemTrayController* trayControl
                      zaloClient, [zaloClient]() {
         if (!zaloClient->isLoggedIn()) return;
         if (zaloClient->appLock() && zaloClient->appLock()->locked()) return;
-        zaloClient->markAllConversationsRead();
+        zaloClient->conversationActions()->markAllConversationsRead();
     });
     if (zaloClient->appLock()) {
         QObject::connect(zaloClient->appLock(), &Zalos::Core::Platform::AppLock::lockedChanged, trayController,

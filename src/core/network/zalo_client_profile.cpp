@@ -4,6 +4,7 @@
 #include "file_transfers.h"
 #include "media_saver.h"
 #include "reaction_board.h"
+#include "server_settings.h"
 #include "user_profile.h"
 #include "app_preferences.h"
 #include "call/call_bridge.h"
@@ -53,7 +54,7 @@ namespace Zalos::Core::Network {
 using namespace Detail;
 
 void ZaloClient::openSettings(const QString& initialTab) {
-    loadServerSettings();
+    m_serverSettings->loadServerSettings();
     m_ui->showSettings(initialTab);
 }
 

@@ -1,4 +1,5 @@
 #include "base/epoch_time.h"
+#include "network/conversation_actions.h"
 #include "network/group_admin.h"
 #include "network/hidden_chats.h"
 #include "network/pin_board.h"
@@ -256,9 +257,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         if (raw.isUndefined()) raw = data.value("data").toObject().value("ttl");
         qint64 ttl = raw.toVariant().toLongLong();
         if (ttl > 0 && ttl < 10000000) ttl *= 1000;
-        if (ttl > 0) m_autoDeleteTtl.insert(gid, ttl);
-        else m_autoDeleteTtl.remove(gid);
-        emit conversationFlagsChanged();
+        m_conversationActions->noteAutoDelete(gid, ttl);
         addSystemNotice(gid, true, ttl > 0
                                        ? L("%1 đã đặt thời gian tự xóa cho tin nhắn là %2", "%1 set disappearing messages to %2")
                                              .arg(actorName, ttlText(ttl))
@@ -410,47 +409,10 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         if (act == "update") scheduleControlRefresh(RefreshAccount);
         else if (act == "online_status") scheduleControlRefresh(RefreshPresence);
     } else if (actType == "mute") {
-        if (replayed) {
-            scheduleControlRefresh(RefreshMute);
-            return;
-        }
-        QString id = normalizeMuteId(idOf(obj.value("toId")));
-        if (id.isEmpty()) id = muteEntryId(obj);
-        if (id.isEmpty()) return;
-        const qint64 muteMode = jsonInt(obj.value("muteMode"));
-        const qint64 duration = jsonInt(obj.value("duration"));
-        ++m_muteSyncEpoch;
-        const bool clears = act != "set" || (duration == 0 && muteMode != 2 && muteMode != 3);
-        if (clears) {
-            m_mutedIds.remove(id);
-            m_muteUntil.remove(id);
-        } else {
-            const MuteWindow window = muteWindowFor(duration, muteMode, jsonInt(obj.value("startTime")),
-                                                    jsonInt(obj.value("systemTime")), jsonInt(obj.value("currentTime")),
-                                                    QDateTime::currentSecsSinceEpoch());
-            if (!window.muted) return;
-            m_mutedIds.insert(id);
-            m_muteUntil.insert(id, window.untilMs);
-        }
-        m_conversationModel->setMuted(id, !clears);
-        if (m_offlineStore && m_conversationModel->contains(id)) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
-        if (id == m_currentConvId) emit currentConversationFlagsChanged();
+        if (replayed) scheduleControlRefresh(RefreshMute);
+        else m_conversationActions->applyRemoteMute(act, obj);
     } else if (actType == "pinned_convers") {
-        const bool pin = obj.value("action").toInt() == 1;
-        if (m_offlineStore) m_offlineStore->beginBatch();
-        const auto pinBatch = qScopeGuard([this]() {
-            if (m_offlineStore) m_offlineStore->endBatch();
-        });
-        for (const QJsonValue& v : obj.value("pinIds").toArray()) {
-            QString raw = idOf(v);
-            const bool isGroup = raw.startsWith('g');
-            if (raw.startsWith('g') || raw.startsWith('u')) raw.remove(0, 1);
-            if (raw.isEmpty()) continue;
-            if (pin) ensureConversation(raw, isGroup);
-            m_conversationModel->setPinned(raw, pin);
-            if (m_offlineStore && m_conversationModel->contains(raw)) m_offlineStore->saveConversation(m_conversationModel->conversation(raw));
-        }
-        emit currentConversationFlagsChanged();
+        m_conversationActions->applyRemotePins(obj.value("pinIds").toArray(), obj.value("action").toInt() == 1);
     } else if (actType == "label_convers") {
         m_labelDebounce->start();
     } else if (actType == "mark_unread") {

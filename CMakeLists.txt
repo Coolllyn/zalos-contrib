@@ -448,6 +448,15 @@ set(ZALOS_APP_SOURCES
     src/core/platform/autostart.cpp
     src/core/network/bank_accounts.h
     src/core/network/bank_accounts.cpp
+    src/core/network/bank_cards.h
+    src/core/network/bank_cards.cpp
+    src/core/network/conversation_actions.h
+    src/core/network/conversation_actions.cpp
+    src/core/network/mute_snapshot.h
+    src/core/network/presence.h
+    src/core/network/presence.cpp
+    src/core/network/server_settings.h
+    src/core/network/server_settings.cpp
     src/core/network/friend_requests.h
     src/core/network/friend_requests.cpp
     src/core/network/poll_board.h

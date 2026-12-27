@@ -42,14 +42,14 @@ struct ConversationMenuStateForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ConversationMenuState)
     QML_NAMED_ELEMENT(ConversationMenuState)
-    QML_UNCREATABLE("Read it from ZaloClient.menuStateOf")
+    QML_UNCREATABLE("Read it from ZaloClient.conversationActions.menuStateOf")
 };
 
 struct ConversationBulkStateForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::ConversationBulkState)
     QML_NAMED_ELEMENT(ConversationBulkState)
-    QML_UNCREATABLE("Read it from ZaloClient.bulkStateOf")
+    QML_UNCREATABLE("Read it from ZaloClient.conversationActions.bulkStateOf")
 };
 
 struct ShortcutKeysViewForeign {

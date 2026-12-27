@@ -249,7 +249,7 @@ Item {
                                 variant: "primary"
                                 text: I18n.t("Gửi", "Send")
                                 onClicked: {
-                                    ZaloClient.sendBankCard(accountRow.account.bin, accountRow.account.numAccBank,
+                                    ZaloClient.bankCards.sendBankCard(accountRow.account.bin, accountRow.account.numAccBank,
                                                             accountRow.account.nameAccBank);
                                     root.closeModal();
                                 }

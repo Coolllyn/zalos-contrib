@@ -35,10 +35,12 @@ Q_MOC_INCLUDE("models/message_search_model.h")
 Q_MOC_INCLUDE("models/rich_composer.h")
 Q_MOC_INCLUDE("network/app_preferences.h")
 Q_MOC_INCLUDE("network/bank_accounts.h")
+Q_MOC_INCLUDE("network/bank_cards.h")
 Q_MOC_INCLUDE("network/bank_directory.h")
 Q_MOC_INCLUDE("network/blocked_users.h")
 Q_MOC_INCLUDE("network/business_tools.h")
 Q_MOC_INCLUDE("network/composer_suggestions.h")
+Q_MOC_INCLUDE("network/conversation_actions.h")
 Q_MOC_INCLUDE("network/file_transfers.h")
 Q_MOC_INCLUDE("network/friend_requests.h")
 Q_MOC_INCLUDE("network/gif_library.h")
@@ -53,11 +55,13 @@ Q_MOC_INCLUDE("network/message_translator.h")
 Q_MOC_INCLUDE("network/people_finder.h")
 Q_MOC_INCLUDE("network/pin_board.h")
 Q_MOC_INCLUDE("network/poll_board.h")
+Q_MOC_INCLUDE("network/presence.h")
 Q_MOC_INCLUDE("network/qr_login.h")
 Q_MOC_INCLUDE("network/quick_messages.h")
 Q_MOC_INCLUDE("network/reaction_board.h")
 Q_MOC_INCLUDE("network/read_state.h")
 Q_MOC_INCLUDE("network/reminder_board.h")
+Q_MOC_INCLUDE("network/server_settings.h")
 Q_MOC_INCLUDE("network/shared_media.h")
 Q_MOC_INCLUDE("network/sticker_store.h")
 Q_MOC_INCLUDE("network/update_controller.h")
@@ -88,7 +92,7 @@ class DesktopNotifications; class SystemTrayController; class BackgroundPortal; 
 class AppLock; class Autostart; class RenderSettings; class SoundPreview; class ShortcutMap; class StorageManager; class ScreenshotService; class UiState;
 }
 namespace Zalos::Core::Views {
-class LabelRowsView; class ShortcutKeysView; class ConversationMenuState; class ConversationBulkState; class BankAccountListView; class QrCodeView;
+class LabelRowsView; class ShortcutKeysView; class BankAccountListView; class QrCodeView;
 class SocialViews; class SocialUserView; class PinDetailView; class ReminderDetailView;
 class FileStateView; class ChatController; class NotificationCenterModel;
 }
@@ -99,6 +103,7 @@ struct IncomingBatch;
 class AppPreferences; class BankAccounts; class FileTransfers; class FriendRequests; class MediaSaver; class PollBoard; class GifLibrary; class LinkedDevices; class QuickMessages; class ReminderBoard; class ZaloApiClient;
 class SessionService; class GroupAdmin; class LabelManager; class StickerStore; class PinBoard; class HiddenChats;
 class BusinessTools; class BankDirectory; class MessageTranslator; class UpdateController;
+class BankCards; class ConversationActions; class Presence; class ServerSettings;
 class PeopleFinder; class BlockedUsers; class ReadState; class ReactionBoard; class MessageRemoval;
 class SharedMedia; class UserProfile; class QrLogin; class LinkOpener; class ComposerSuggestions;
 class ZaloSession;
@@ -152,6 +157,10 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(Zalos::Core::Network::ReminderBoard* reminderBoard READ reminderBoard CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::FriendRequests* friendRequests READ friendRequests CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::BankAccounts* bankAccounts READ bankAccounts CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::BankCards* bankCards READ bankCards CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::ConversationActions* conversationActions READ conversationActions CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::Presence* presence READ presence CONSTANT FINAL)
+    Q_PROPERTY(Zalos::Core::Network::ServerSettings* serverSettings READ serverSettings CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::PollBoard* polls READ polls CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::ReadState* readState READ readState CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Network::FileTransfers* files READ files CONSTANT FINAL)
@@ -240,18 +249,9 @@ class ZaloClient : public QObject, private AccountState {
     Q_PROPERTY(Zalos::Core::Network::QuickMessages* quickMessages READ quickMessages CONSTANT FINAL)
     Q_PROPERTY(Zalos::Core::Media::VoicePlayback* voicePlayback READ voicePlayback CONSTANT FINAL)
 
-    Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool kikiAvailable READ kikiAvailable NOTIFY kikiStateChanged FINAL)
     Q_PROPERTY(QString kikiState READ kikiState NOTIFY kikiStateChanged FINAL)
-    Q_PROPERTY(bool displayOnRecommendFriend READ displayOnRecommendFriend NOTIFY serverSettingsChanged FINAL)
 
-    Q_PROPERTY(bool addFriendViaPhone READ addFriendViaPhone NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(bool addFriendViaQr READ addFriendViaQr NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(bool addFriendViaGroup READ addFriendViaGroup NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(bool receiveStrangerMessage READ receiveStrangerMessage NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(bool acceptStrangerCall READ acceptStrangerCall NOTIFY serverSettingsChanged FINAL)
-    Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(Zalos::Core::Views::ReminderDetailView* reminderDetail READ reminderDetail CONSTANT FINAL)
 
 public:
@@ -313,9 +313,6 @@ public:
     Zalos::Core::Views::ShortcutKeysView* screenshotShortcut() const { return m_screenshotShortcut; }
     Zalos::Core::Views::ShortcutKeysView* chatSearchShortcut() const { return m_chatSearchShortcut; }
     Zalos::Core::Views::SocialViews* social() const { return m_social; }
-    Q_INVOKABLE Zalos::Core::Views::ConversationMenuState* menuStateOf(const QString& convId);
-    Q_INVOKABLE Zalos::Core::Views::ConversationBulkState* bulkStateOf(const QStringList& ids);
-    QStringList selectableConversationIds(const QStringList& ids) const;
     Platform::UiState* ui() const { return m_ui; }
     Platform::ScreenshotService* screenshot() const { return m_screenshot; }
     BusinessTools* business() const { return m_business; }
@@ -342,6 +339,10 @@ public:
     ReminderBoard* reminderBoard() const { return m_reminderBoard; }
     FriendRequests* friendRequests() const { return m_friendRequests; }
     BankAccounts* bankAccounts() const { return m_bankAccounts; }
+    BankCards* bankCards() const { return m_bankCards; }
+    ConversationActions* conversationActions() const { return m_conversationActions; }
+    Presence* presence() const { return m_presence; }
+    ServerSettings* serverSettings() const { return m_serverSettings; }
     PollBoard* polls() const { return m_polls; }
     FileTransfers* files() const { return m_files; }
     MediaSaver* mediaSaver() const { return m_mediaSaver; }
@@ -392,9 +393,6 @@ public:
         m_rawMessages.insert(msgId, raw);
     }
     void trimMessageCachesForTesting() { trimMessageCaches(); }
-    void handlePresencePushForTesting(const QString& userId, qint64 lastOnline, int online) {
-        handlePresencePush(userId, lastOnline, online);
-    }
     void trimMemoryForBackground();
     Q_INVOKABLE void requestMemoryTrim();
     void setWindowVisible(bool visible);
@@ -442,8 +440,6 @@ public:
     ReactionBoard* reactionBoard() const { return m_reactionBoard; }
 
     static constexpr int kMaxScrollAnchors = 30;
-    bool splitPriorityInbox() const { return m_serverSettings.value(QStringLiteral("archivedChatStatus"), 1) != 0; }
-    void setSplitPriorityInbox(bool enabled);
     QVariantMap replyTarget() const { return m_replyTarget; }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
@@ -513,8 +509,6 @@ public:
     void handleSyncControlForTesting(const QString& actType, const QString& act, const QJsonValue& data, bool replayed = false) {
         handleSyncControl(actType, act, data, replayed);
     }
-    quint64 muteSyncEpochForTesting() const { return m_muteSyncEpoch; }
-    bool isThreadMutedForTesting(const QString& threadId) { return isThreadMuted(threadId); }
     Platform::DesktopNotifications* notificationsForTesting() const { return m_notifications; }
     void reloadDraftsForTesting() { loadDrafts(); }
     void resolveUnknownUsersForTesting() { resolveUnknownUsers(); }
@@ -531,13 +525,6 @@ public:
         emit restoringSessionChanged();
         emit loginStateChanged();
     }
-    void setOnlineIdsForTesting(const QSet<QString>& ids) {
-        m_onlineIds = ids;
-        m_conversationModel->setOnlineIds(ids);
-        m_contactModel->setOnlineIds(ids);
-        emit conversationStatusChanged();
-    }
-    void applyServerSettingsForTesting(const QJsonValue& data) { applyServerSettings(data); }
 
     Q_INVOKABLE QVariantList groupMembers(const QString& groupId);
     QString myGroupRole(const QString& groupId) const;
@@ -546,24 +533,10 @@ public:
     bool textFitsOneMessage(const QString& text, const QVariantList& styles) const;
     QuickMessages* quickMessages() const { return m_quickMessages; }
 
-    bool showOnlineStatus() const { return m_serverSettings.value("show_online_status", 1) != 0; }
-    bool displaySeenStatus() const { return m_serverSettings.value("display_seen_status", 1) != 0; }
-    bool displayOnRecommendFriend() const { return m_serverSettings.value("display_on_recommend_friend", 1) != 0; }
-    bool addFriendViaPhone() const { return m_serverSettings.value("add_friend_via_phone", 1) != 0; }
-    bool addFriendViaQr() const { return m_serverSettings.value("add_friend_via_qr", 1) != 0; }
-    bool addFriendViaGroup() const { return m_serverSettings.value("add_friend_via_group", 1) != 0; }
-    bool receiveStrangerMessage() const { return m_serverSettings.value("receive_message", 1) == 1; }
-    bool acceptStrangerCall() const {
-        const int v = m_serverSettings.value("accept_stranger_call", 3);
-        return v != 0 && v != 2;
-    }
-    int viewBirthday() const { return m_serverSettings.value("view_birthday", 1); }
     bool kikiAvailable() const;
     QString kikiUrl() const;
     QString kikiState() const { return m_kikiState; }
     Q_INVOKABLE void openKiki();
-    void loadServerSettings();
-    Q_INVOKABLE void setServerSetting(const QString& type, int value);
 
     Zalos::Core::Views::ReminderDetailView* reminderDetail() const { return m_reminderDetailView; }
     Media::VoicePlayback* voicePlayback() const { return m_voicePlayback; }
@@ -660,39 +633,21 @@ public:
     Q_INVOKABLE void setScrollAnchor(const QString& convId, const QString& msgId);
     QString scrollAnchor(const QString& convId) const;
     QVariantMap nextVoiceAfter(const QString& msgId) const;
-    Q_INVOKABLE void notifyTyping();
 
-    Q_INVOKABLE void pinConversation(const QString& id);
-    Q_INVOKABLE void muteConversation(const QString& id);
-    Q_INVOKABLE void muteConversationFor(const QString& id, int seconds);
     ReadState* readState() const { return m_readState; }
-    Q_INVOKABLE void markConversationRead(const QString& convId);
     Q_INVOKABLE QVariantList labelMemberCandidates() const;
     Q_INVOKABLE QVariantList conversationStorageRows() const;
     Q_INVOKABLE void clearConversationMedia(const QStringList& ids);
-    Q_INVOKABLE void markLabelConversationsRead(int labelId);
-    Q_INVOKABLE int markAllConversationsRead();
     Q_INVOKABLE void consumeMention(const QString& msgId);
     QStringList currentMentionIds() const { return m_currentMentionIds; }
     void deleteConversation(const QString& id);
-    Q_INVOKABLE void pinConversations(const QStringList& ids, bool pin);
-    Q_INVOKABLE void markConversationsRead(const QStringList& ids);
-    Q_INVOKABLE void markConversationsUnread(const QStringList& ids);
-    Q_INVOKABLE void muteConversationsFor(const QStringList& ids, int seconds);
-    Q_INVOKABLE void archiveConversations(const QStringList& ids, bool archive);
-    Q_INVOKABLE void labelConversations(const QStringList& ids, int labelId);
-    Q_INVOKABLE void deleteConversationsWithUndo(const QStringList& ids);
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
     Q_INVOKABLE bool isConversationHidden(const QString& id) const;
-    Q_INVOKABLE void archiveConversation(const QString& id, bool archive);
     Q_INVOKABLE void setHiddenPin(const QString& pin, const QString& thenHideId = QString());
     Q_INVOKABLE bool canHideConversation(const QString& id) const;
     Q_INVOKABLE bool needsHiddenPin(const QString& id) const;
     Q_INVOKABLE void openHiddenConversation(const QString& id, const QString& msgId = QString());
     Q_INVOKABLE void requestHiddenFlow(const QString& flow, const QString& id = QString(), bool bypass = false);
-    Q_INVOKABLE bool isConversationArchived(const QString& id) const { return m_archivedThreads.contains(id); }
-    void setConversationAutoDelete(const QString& id, qint64 ttl);
-    qint64 conversationAutoDelete(const QString& id) const { return m_autoDeleteTtl.value(id, 0); }
 
     Q_INVOKABLE void setReplyTarget(const QString& msgId);
     Q_INVOKABLE void clearReplyTarget();
@@ -715,11 +670,9 @@ public:
 
     BlockedUsers* blockList() const { return m_blockList; }
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
-    Q_INVOKABLE void sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank);
     BankDirectory* bankDirectory() const { return m_bankDirectory; }
     MessageTranslator* translator() const { return m_translator; }
     SharedMedia* sharedMedia() const { return m_sharedMedia; }
-    static QString bankShortNameForBin(int bin);
 
 signals:
     void currentMentionsChanged();
@@ -731,7 +684,6 @@ signals:
     void hideWindowRequested();
     void syncPromptChanged();
     void groupMembersChanged(const QString& groupId);
-    void serverSettingsChanged();
     void kikiStateChanged();
     void conversationFlagsChanged();
     void hiddenFlowRequested(const QString& flow, const QString& convId, const QString& convName, bool bypass);
@@ -826,6 +778,9 @@ private:
     void wireGroupViews();
     void wireLabels();
     void wireBankAccounts();
+    void wireBankCards();
+    void wireConversationActions();
+    void wirePresence();
     void wireBusinessTools();
     void wireStickers();
     void wirePinBoard();
@@ -862,7 +817,6 @@ private:
     void loadAccountData(bool silent = false);
     void preloadRecentThreads();
     void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data, bool replayed);
-    void requestMuteSnapshot(int attempt = 0);
     void handleGroupControl(const QString& act, const QJsonObject& data);
     void markThreadReadOnly(const QString& id, const QString& reason, qint64 ts);
     bool isGroupChatDeleted(const QString& id) const { return m_readOnlyThreads.value(id) == QLatin1String("deleted"); }
@@ -930,14 +884,9 @@ private:
     void applyUnreadHints(const QHash<QString, UnreadHint>& hints);
     void settleOwnReplies(const QHash<QString, qulonglong>& newest);
     void applyReadPoints(const QJsonArray& clearUnreads);
-    bool isThreadMuted(const QString& threadId);
     void showMessageNotification(const QString& threadId, const QString& title, const QString& body);
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
     void openConversationById(const QString& id);
-    void markThreadRead(const QString& convId);
-    void markThreadsRead(const QStringList& ids);
-    void markReadAndDismiss(const QStringList& ids);
-    void readColdThreadTails(const QVector<QPair<QString, qint64>>& queries);
     void collectCurrentMentions(const QString& convId, int unreadCount);
     void loadDrafts();
     bool sendToCurrentChat(const QString& text, const QVariantList& mentionList, const QVariantList& styleList);
@@ -986,7 +935,6 @@ private:
     void announceIncoming(const IncomingBatch& batch);
     void saveColdThreads(const IncomingBatch& batch);
     void mergeResidentThread(const IncomingBatch& batch, const QString& threadId, const QVector<Models::MessageItem>& items);
-    void keepMergedBankCard(const QString& threadId, Models::MessageItem* item, QJsonObject* raw);
     void keepMergedStyles(const QString& threadId, Models::MessageItem* item, QJsonObject* raw);
     void applyRecalls(const IncomingBatch& batch);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
@@ -1002,29 +950,16 @@ private:
 
     QString messageSnippet(const QString& convId, const QString& msgId) const;
     void showReactionNotification(const QString& convId, const QString& msgId, const QString& uid, const QString& icon);
-    void handleTyping(const QString& threadId, const QString& userId, bool isGroup);
     void handleSeen(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
     void handleDeliveredReceipt(const QString& threadId, const QString& msgId, bool isGroup);
     void handleDeliveredTsReceipt(const QString& threadId, qint64 ts, bool isGroup);
     void sendSeenForCurrent();
-    void refreshPresence();
-    void handlePresencePush(const QString& userId, qint64 lastOnline, int online);
     void loadLabels();
     void dropHiddenConversationsLocally(const QSet<QString>& ids);
-    void loadArchivedChats();
-    void loadAutoDeleteSettings();
     void resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId);
-    void resolveZInstantBankCard(const QString& convId, const QString& msgId, const QString& dataUrl);
-    void backfillBankCardHolders();
     void resolveDeferredContent(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw);
     QString threadOfMessage(const QString& msgId) const;
     bool isGroupThread(const QString& threadId) const;
-    using BulkStepDone = std::function<void(bool ok, const QString& error, int code)>;
-    BulkStepDone bulkTally(int total, const QString& vi, const QString& en);
-    bool requireOnlineForBulk();
-    void setMuteWithResult(const QString& id, int seconds, BulkStepDone done);
-    void showUnreadMark(const QString& id, bool unread);
-    void archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done);
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
     void trimMessageCaches();
@@ -1037,10 +972,8 @@ private:
     ComposerSuggestions* m_suggestions{nullptr};
     void wireSuggestions();
     quint64 m_localSeq{0};
-    QTimer* m_presenceTimer{nullptr};
     bool m_windowVisible{true};
     bool m_windowViewing{true};
-    QTimer* m_typingTimer{nullptr};
     Platform::SoundEngine* m_sound{nullptr};
     AppPreferences* m_settings{nullptr};
     Platform::RenderSettings* m_render{nullptr};
@@ -1063,18 +996,14 @@ private:
     quint64 m_selectionSeq{0};
     QTimer* m_trimTimer{nullptr};
     QTimer* m_idleTrimTimer{nullptr};
-    quint64 m_muteSyncEpoch{0};
     static constexpr int kGroupMembersCacheGroups = 4;
     mutable QCache<QString, QVariantList> m_groupMembersCache{kGroupMembersCacheGroups};
     QTimer* m_compositeLookupTimer{nullptr};
     Zalos::Core::Views::LabelRowsView* m_labelRows{nullptr};
     Zalos::Core::Views::ShortcutKeysView* m_screenshotShortcut{nullptr};
     Zalos::Core::Views::ShortcutKeysView* m_chatSearchShortcut{nullptr};
-    Zalos::Core::Views::ConversationMenuState* m_menuState{nullptr};
-    Zalos::Core::Views::ConversationBulkState* m_bulkState{nullptr};
     Zalos::Core::Views::SocialViews* m_social{nullptr};
     Zalos::Core::Views::PinDetailView* m_pinDetailView{nullptr};
-    void applyServerSettings(const QJsonValue& data);
     Zalos::Core::Views::ReminderDetailView* m_reminderDetailView{nullptr};
     Zalos::Core::Views::NotificationCenterModel* m_notificationCenter{nullptr};
     QTimer* m_labelDebounce{nullptr};
@@ -1119,6 +1048,10 @@ private:
     PinBoard* m_pinBoard{nullptr};
     FriendRequests* m_friendRequests{nullptr};
     BankAccounts* m_bankAccounts{nullptr};
+    BankCards* m_bankCards{nullptr};
+    ConversationActions* m_conversationActions{nullptr};
+    Presence* m_presence{nullptr};
+    ServerSettings* m_serverSettings{nullptr};
     PollBoard* m_polls{nullptr};
     FileTransfers* m_files{nullptr};
     MediaSaver* m_mediaSaver{nullptr};

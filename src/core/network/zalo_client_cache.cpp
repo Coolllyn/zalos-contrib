@@ -23,6 +23,9 @@
 #include "composer_suggestions.h"
 #include "message_parser.h"
 #include "bank_accounts.h"
+#include "bank_cards.h"
+#include "conversation_actions.h"
+#include "presence.h"
 #include "reaction_board.h"
 #include "bank_catalog.h"
 #include "read_state.h"
@@ -108,7 +111,7 @@ bool ZaloClient::hydrateConversations() {
         }
         item.isOnline = false;
         item.hasUnreadMention = item.unreadCount > 0 && mentioned.contains(item.id);
-        if (item.isMuted) m_mutedIds.insert(item.id);
+        if (item.isMuted) m_conversationActions->rememberMuted(item.id);
         if (item.isGroup) m_groupIds.insert(item.id);
         if (item.isGroup && item.senderPrefix.isEmpty() && !item.lastMessage.isEmpty()) {
             const auto latest = latestByConv.constFind(item.id);
@@ -508,23 +511,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
             }
         }
         if (!row.seenUids.isEmpty() && row.isMine && row.status.isEmpty()) row.status = QStringLiteral("seen");
-        if (row.messageType == QLatin1String("bankcard")
-            && row.extra.value(QStringLiteral("accountHolder")).toString().isEmpty()) {
-            const int bin = row.extra.value(QStringLiteral("binBank")).toInt();
-            const QString accNum = row.extra.value(QStringLiteral("accountNumber")).toString();
-            const QString savedHolder = m_bankAccounts->holderOf(bin, accNum);
-            if (!savedHolder.isEmpty()) {
-                row.extra.insert(QStringLiteral("accountHolder"), savedHolder);
-                row.extra.insert(QStringLiteral("desc"), savedHolder);
-                if (cacheUsable()) {
-                    const QJsonObject patchedRaw = embedBankCardInRaw(
-                        raws.value(row.id), row.id, row.cliMsgId, convId, row.ts, bin,
-                        row.extra.value(QStringLiteral("bankName")).toString(), accNum, savedHolder);
-                    m_rawMessages.insert(row.id, patchedRaw);
-                    m_offlineStore->saveMessage(convId, row, patchedRaw, isGroup);
-                }
-            }
-        }
+        if (row.messageType == QLatin1String("bankcard")) m_bankCards->restoreHolder(convId, &row, raws.value(row.id));
     }
     m_messageModel->mergeMessages(convId, rows);
     if (m_offlineStore) m_offlineStore->beginBatch();
@@ -544,14 +531,8 @@ void ZaloClient::resolveDeferredContent(const QString& convId, const Models::Mes
     if (item.messageType == QLatin1String("sticker") && !item.extra.contains(QStringLiteral("sticker"))) {
         const qint64 stickerId = raw.value(QLatin1String("content")).toObject().value(QLatin1String("id")).toVariant().toLongLong();
         if (stickerId > 0) resolveSticker(convId, item.id, stickerId);
-    } else if (item.messageType == QLatin1String("bankcard")
-               && (item.extra.value(QStringLiteral("accountNumber")).toString().isEmpty()
-                   || item.extra.value(QStringLiteral("accountHolder")).toString().isEmpty())) {
-        const QString dataUrl = item.extra.value(QStringLiteral("dataUrl")).toString();
-        const QString key = convId + QLatin1Char(':') + item.id;
-        if (!dataUrl.isEmpty() && !m_bankCardResolved.contains(key)) {
-            resolveZInstantBankCard(convId, item.id, dataUrl);
-        }
+    } else if (item.messageType == QLatin1String("bankcard")) {
+        m_bankCards->resolve(convId, item);
     }
 }
 
@@ -640,7 +621,7 @@ void ZaloClient::trimMemoryForBackground() {
     }
     m_suggestions->trimMemory();
     m_sharedMedia->clear();
-    m_bankCardFetching.clear();
+    m_bankCards->trimMemory();
     if (m_social) m_social->shrinkPools();
     if (m_bankAccounts && m_bankAccounts->list()) m_bankAccounts->list()->shrinkPools();
     if (m_business) m_business->shrinkPools();
@@ -664,8 +645,7 @@ void ZaloClient::trimMemoryForBackground() {
         m_storage->cleanAvatarMemory();
         Platform::StorageManager::cleanTemporaryFiles();
     }
-    m_typingUser.clear();
-    m_typingUntil.clear();
+    m_presence->trimMemory();
     m_preloadPendingIds.clear();
     m_messageThread.squeeze();
     m_readState->trimSeen();
@@ -675,11 +655,9 @@ void ZaloClient::trimMemoryForBackground() {
 void ZaloClient::setWindowVisible(bool visible) {
     if (m_windowVisible == visible) return;
     m_windowVisible = visible;
-    if (!m_presenceTimer) return;
     if (visible && m_isLoggedIn) {
         m_readState->scheduleSync(1000);
-        refreshPresence();
-        if (!m_presenceTimer->isActive()) m_presenceTimer->start();
+        m_presence->resume();
         if (m_profileRefreshTimer) {
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
             if (m_lastProfileRefreshMs > 0 && now - m_lastProfileRefreshMs >= m_profileRefreshTimer->interval()) {
@@ -691,7 +669,7 @@ void ZaloClient::setWindowVisible(bool visible) {
             if (!m_profileRefreshTimer->isActive()) m_profileRefreshTimer->start();
         }
     } else {
-        m_presenceTimer->stop();
+        m_presence->pause();
         if (m_profileRefreshTimer) {
             if (m_lastProfileRefreshMs == 0) m_lastProfileRefreshMs = QDateTime::currentMSecsSinceEpoch();
             m_profileRefreshTimer->stop();
@@ -705,7 +683,7 @@ void ZaloClient::setWindowViewing(bool viewing) {
     if (viewing) restoreLastChat();
     if (!viewing || !m_isLoggedIn || m_currentConvId.isEmpty()) return;
     if (m_readState->isMarkedUnread(m_currentConvId)) return;
-    if (m_conversationModel->conversation(m_currentConvId).unreadCount > 0) markThreadRead(m_currentConvId);
+    if (m_conversationModel->conversation(m_currentConvId).unreadCount > 0) m_conversationActions->markThreadsRead({m_currentConvId});
     else sendSeenForCurrent();
     emit conversationStatusChanged();
 }

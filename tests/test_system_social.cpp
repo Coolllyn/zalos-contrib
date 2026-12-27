@@ -12,6 +12,10 @@
 #include "core/platform/avatar_image_provider.h"
 #include "core/network/blocked_users.h"
 #include "core/network/composer_suggestions.h"
+#include "core/network/conversation_actions.h"
+#include "core/network/mute_snapshot.h"
+#include "core/network/presence.h"
+#include "core/network/server_settings.h"
 #include "core/network/message_parser.h"
 #include "core/network/message_scheduler.h"
 #include "core/views/social_views.h"
@@ -106,27 +110,27 @@ private slots:
         ZaloClient client;
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting("u-me");
-        const quint64 epoch0 = client.muteSyncEpochForTesting();
+        const quint64 epoch0 = client.conversationActions()->muteSyncEpochForTesting();
 
         client.handleSyncControlForTesting("mute", "set",
             QJsonObject{{"toId", "u-expired"}, {"duration", 60}, {"muteMode", 1},
                         {"systemTime", now - 7200}, {"currentTime", now}}, false);
-        QVERIFY(!client.isThreadMutedForTesting("u-expired"));
+        QVERIFY(!client.conversationActions()->isThreadMuted("u-expired"));
 
         client.handleSyncControlForTesting("mute", "set",
             QJsonObject{{"toId", "u-replay"}, {"duration", 3600}, {"muteMode", 1},
                         {"systemTime", now}, {"currentTime", now}}, true);
-        QVERIFY(!client.isThreadMutedForTesting("u-replay"));
+        QVERIFY(!client.conversationActions()->isThreadMuted("u-replay"));
 
         client.handleSyncControlForTesting("mute", "set",
             QJsonObject{{"toId", "u-hour"}, {"duration", 3600}, {"muteMode", 1},
                         {"systemTime", now}, {"currentTime", now}}, false);
-        QVERIFY(client.isThreadMutedForTesting("u-hour"));
-        QVERIFY(client.muteSyncEpochForTesting() > epoch0);
+        QVERIFY(client.conversationActions()->isThreadMuted("u-hour"));
+        QVERIFY(client.conversationActions()->muteSyncEpochForTesting() > epoch0);
 
         client.handleSyncControlForTesting("mute", "unset",
             QJsonObject{{"toId", "u-hour"}, {"duration", 3600}, {"muteMode", 1}}, false);
-        QVERIFY(!client.isThreadMutedForTesting("u-hour"));
+        QVERIFY(!client.conversationActions()->isThreadMuted("u-hour"));
     }
 
     void testMyQrIsEmptyBeforeLoginAndNotSaved() {
@@ -4116,29 +4120,71 @@ Item {
         conv1.unreadCount = 4;
         client.conversationModel()->upsertConversation(conv1);
 
-        QCOMPARE(client.splitPriorityInbox(), true);
-        client.archiveConversation(QStringLiteral("u-other-1"), true);
-        QCOMPARE(client.isConversationArchived(QStringLiteral("u-other-1")), true);
+        QCOMPARE(client.serverSettings()->splitPriorityInbox(), true);
+        client.conversationActions()->archiveConversation(QStringLiteral("u-other-1"), true);
+        QCOMPARE(client.conversationActions()->isConversationArchived(QStringLiteral("u-other-1")), true);
         QCOMPARE(client.conversationModel()->archivedUnreadCount(), 4);
 
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/archivedchat/update")), 1, 3000);
-        QTRY_COMPARE_WITH_TIMEOUT(client.isConversationArchived(QStringLiteral("u-other-1")), false, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.conversationActions()->isConversationArchived(QStringLiteral("u-other-1")), false, 3000);
         QCOMPARE(client.conversationModel()->archivedUnreadCount(), 0);
 
         archiveShouldFail = false;
-        client.archiveConversation(QStringLiteral("u-other-1"), true);
-        QCOMPARE(client.isConversationArchived(QStringLiteral("u-other-1")), true);
+        client.conversationActions()->archiveConversation(QStringLiteral("u-other-1"), true);
+        QCOMPARE(client.conversationActions()->isConversationArchived(QStringLiteral("u-other-1")), true);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/archivedchat/update")), 2, 3000);
-        QCOMPARE(client.isConversationArchived(QStringLiteral("u-other-1")), true);
+        QCOMPARE(client.conversationActions()->isConversationArchived(QStringLiteral("u-other-1")), true);
         QCOMPARE(client.conversationModel()->archivedUnreadCount(), 4);
 
-        client.applyServerSettingsForTesting(QJsonObject{{"archivedChatStatus", 0}});
-        QCOMPARE(client.splitPriorityInbox(), false);
+        client.serverSettings()->applyServerSettings(QJsonObject{{"archivedChatStatus", 0}});
+        QCOMPARE(client.serverSettings()->splitPriorityInbox(), false);
         QCOMPARE(client.conversationModel()->archivedUnreadCount(), 0);
 
-        client.setSplitPriorityInbox(true);
-        QCOMPARE(client.splitPriorityInbox(), true);
+        client.serverSettings()->setSplitPriorityInbox(true);
+        QCOMPARE(client.serverSettings()->splitPriorityInbox(), true);
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/setting/update")), 1, 3000);
+    }
+
+    void testLogoutForgetsConversationPresenceAndSettingState() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QStringLiteral("/api/archivedchat/update")) ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        const QString peer = QStringLiteral("u-peer-test");
+        auto* actions = client.conversationActions();
+        auto* presence = client.presence();
+        auto* settings = client.serverSettings();
+
+        actions->applyRemoteMute(QStringLiteral("set"), QJsonObject{{"toId", peer}, {"duration", -1}, {"muteMode", 1}});
+        actions->noteAutoDelete(peer, 86400000);
+        actions->archiveConversation(peer, true);
+        presence->setOnlineIds({peer});
+        presence->handleTyping(peer, peer, false);
+        settings->applyServerSettings(QJsonObject{{"show_online_status", 0}});
+        QVERIFY(actions->isMuted(peer));
+        QVERIFY(actions->isConversationArchived(peer));
+        QCOMPARE(actions->conversationAutoDelete(peer), qint64(86400000));
+        QVERIFY(presence->isOnline(peer));
+        QVERIFY(presence->isTyping(peer));
+        QVERIFY(!settings->showOnlineStatus());
+        QTRY_COMPARE_WITH_TIMEOUT(api.held(), 1, 5000);
+
+        client.logout();
+        const auto isForgotten = [&]() {
+            return !actions->isMuted(peer) && !actions->isConversationArchived(peer) && actions->conversationAutoDelete(peer) == 0
+                && !presence->isOnline(peer) && !presence->isTyping(peer) && settings->showOnlineStatus();
+        };
+        QVERIFY(isForgotten());
+
+        client.setLoggedInForTesting(true);
+        QSignalSpy flags(actions, &ConversationActions::flagsChanged);
+        api.answerHeld(TestSupport::jsonEnvelope(1));
+        QTest::qWait(200);
+        QCOMPARE(flags.count(), 0);
+        QVERIFY(isForgotten());
     }
 
     void testGroupAvatarShowsAtMostFourMembers() {

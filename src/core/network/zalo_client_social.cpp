@@ -5,7 +5,8 @@
 #include "models/cloud_items_model.h"
 #include "models/message_search_model.h"
 #include "base/text_fold.h"
-#include "network/bank_directory.h"
+#include "network/conversation_actions.h"
+#include "network/presence.h"
 #include "network/business_tools.h"
 #include "network/hidden_chats.h"
 #include "network/label_manager.h"
@@ -23,7 +24,6 @@
 #include "platform/sound_engine.h"
 #include "platform/ui_state.h"
 #include "sync/mobile_history_sync.h"
-#include "views/bank_views.h"
 #include "views/chat_pin_views.h"
 #include "views/label_views.h"
 #include "views/social_views.h"
@@ -35,12 +35,10 @@
 #include "zalo_client_internal.h"
 #include "file_transfers.h"
 #include "friend_requests.h"
-#include "bank_accounts.h"
 #include "reaction_board.h"
 #include "app_preferences.h"
 #include "base/background_job.h"
 #include "base/app_settings.h"
-#include "bank_catalog.h"
 #include "read_state.h"
 #include "vietqr.h"
 #include "../offline/search_query.h"
@@ -155,7 +153,7 @@ void ZaloClient::sendFileToWithAlbum(const QString& convId, bool isGroup, const 
 
     const QString localId = local.id;
     const QString cliMsgId = local.cliMsgId;
-    const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
+    const qint64 ttl = m_conversationActions->conversationAutoDelete(convId);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, isImage ? caption.trimmed() : QString(),
         [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (!ok) {
@@ -188,7 +186,7 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
-    const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
+    const qint64 ttl = m_conversationActions->conversationAutoDelete(convId);
     m_apiClient->session()->sendSticker(convId, isGroup, stickerId, cateId, type,
         [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (ok) {
@@ -237,7 +235,7 @@ QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) 
 
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
                                           const QString& icon) {
-    if (!m_settings->notifyReactions() || convId.isEmpty() || isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
+    if (!m_settings->notifyReactions() || convId.isEmpty() || m_conversationActions->isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
     const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool focused = app && app->focusWindow();
     const bool activeHere = focused && convId == m_currentConvId;
@@ -624,30 +622,6 @@ void ZaloClient::copyText(const QString& text) {
     if (auto* clipboard = QGuiApplication::clipboard()) clipboard->setText(text);
 }
 
-void ZaloClient::notifyTyping() {
-    if (!m_isLoggedIn || m_settings->blockTyping() || m_currentConvId.isEmpty() || m_currentConvId == myCloudId()) return;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - m_lastTypingSent < 4000) return;
-    m_lastTypingSent = now;
-    m_apiClient->session()->sendTyping(m_currentConvId, currentConversationIsGroup(),
-                                       [](bool, const QJsonValue&, const QString&, int) {});
-}
-
-void ZaloClient::handleTyping(const QString& threadId, const QString& userId, bool isGroup) {
-    if (userId == m_myUid || threadId.isEmpty()) return;
-    m_typingUntil[threadId] = QDateTime::currentMSecsSinceEpoch() + 6000;
-    QString typingName;
-    if (isGroup && !userId.isEmpty()) {
-        m_typingUser[threadId] = userId;
-        typingName = displayNameOf(userId);
-    } else {
-        m_typingUser.remove(threadId);
-    }
-    m_conversationModel->setTyping(threadId, true, typingName);
-    if (!m_typingTimer->isActive()) m_typingTimer->start();
-    if (threadId == m_currentConvId) emit conversationStatusChanged();
-}
-
 void ZaloClient::handleDeliveredReceipt(const QString& threadId, const QString& msgId, bool isGroup) {
     Q_UNUSED(isGroup);
     if (threadId.isEmpty() || msgId.isEmpty()) return;
@@ -685,61 +659,6 @@ void ZaloClient::sendSeenForCurrent() {
 
 void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
     m_readState->sendSeen(convId, isGroup, m_messageModel->threadOf(convId), m_rawMessages);
-}
-
-void ZaloClient::refreshPresence() {
-    if (!m_isLoggedIn || !m_windowVisible) return;
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchFriendOnlines([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || !m_windowVisible || gen != m_logoutGen) return;
-        QSet<QString> online;
-        for (const QJsonValue& v : data.toObject().value("onlines").toArray()) {
-            online.insert(idOf(v.toObject().value("userId")));
-        }
-        if (m_onlineIds != online) {
-            m_onlineIds = online;
-            m_conversationModel->setOnlineIds(online);
-            m_contactModel->setOnlineIds(online);
-            emit conversationStatusChanged();
-        }
-
-        if (!m_currentConvId.isEmpty() && !currentConversationIsGroup() && !m_onlineIds.contains(m_currentConvId)) {
-            m_apiClient->session()->fetchLastOnline(m_currentConvId, [this, convId = m_currentConvId, gen](bool ok2, const QJsonValue& data2, const QString&, int) {
-                if (!ok2 || gen != m_logoutGen || convId != m_currentConvId) return;
-                const QJsonObject obj = data2.toObject();
-                if (!obj.value("settings").toObject().value("show_online_status").toBool(true)) return;
-                qint64 ts = obj.value("lastOnline").toVariant().toLongLong();
-                ts = epochMs(ts);
-                const qint64 nextLast = ts > 0 && ts < kMinPlausibleEpochMs ? -1 : ts;
-                if (m_currentLastOnline != nextLast) {
-                    m_currentLastOnline = nextLast;
-                    emit conversationStatusChanged();
-                }
-            });
-        }
-    });
-}
-
-void ZaloClient::handlePresencePush(const QString& userId, qint64 lastOnline, int online) {
-    if (!m_isLoggedIn || userId.isEmpty()) return;
-    if (online == 0 || online == 1) {
-        const bool isOnline = online == 1;
-        if (isOnline != m_onlineIds.contains(userId)) {
-            if (isOnline) m_onlineIds.insert(userId);
-            else m_onlineIds.remove(userId);
-            m_conversationModel->setOnline(userId, isOnline);
-            m_contactModel->setOnline(userId, isOnline);
-            if (userId == m_currentConvId) emit conversationStatusChanged();
-        }
-    }
-    if (userId == m_currentConvId && !currentConversationIsGroup() && lastOnline > 0) {
-        const qint64 ts = epochMs(lastOnline);
-        const qint64 nextLast = ts < kMinPlausibleEpochMs ? -1 : ts;
-        if (m_currentLastOnline != nextLast) {
-            m_currentLastOnline = nextLast;
-            emit conversationStatusChanged();
-        }
-    }
 }
 
 void ZaloClient::loadLabels() {
@@ -790,89 +709,9 @@ void ZaloClient::requestHiddenFlow(const QString& flow, const QString& id, bool 
     emit hiddenFlowRequested(flow, id, name, bypass);
 }
 
-void ZaloClient::loadArchivedChats() {
-    if (!m_isLoggedIn) return;
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchArchivedChats([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || gen != m_logoutGen) return;
-        m_archivedThreads.clear();
-        for (const QJsonValue& v : data.toObject().value("items").toArray()) {
-            const QJsonObject o = v.toObject();
-            QString id = idOf(o.value("id"));
-            if (id.isEmpty()) id = idOf(o.value("conversationId"));
-            if (id.isEmpty()) id = idOf(o.value("threadId"));
-            if (id.isEmpty() && v.isString()) id = v.toString();
-            if (!id.isEmpty()) m_archivedThreads.insert(id);
-        }
-        m_conversationModel->setArchivedThreads(m_archivedThreads);
-        emit conversationFlagsChanged();
-    });
-}
-
-void ZaloClient::loadAutoDeleteSettings() {
-    if (!m_isLoggedIn) return;
-    const quint64 gen = m_logoutGen;
-    m_apiClient->session()->fetchAutoDeleteChats([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok || gen != m_logoutGen) return;
-        m_autoDeleteTtl.clear();
-        for (const QJsonValue& v : data.toObject().value("convers").toArray()) {
-            const QJsonObject o = v.toObject();
-            const QString id = idOf(o.value("destId"));
-            const qint64 ttl = o.value("ttl").toVariant().toLongLong();
-            if (!id.isEmpty() && ttl > 0) m_autoDeleteTtl.insert(id, ttl);
-        }
-        emit conversationFlagsChanged();
-    });
-}
-
 void ZaloClient::hideConversation(const QString& id, bool hide) {
     m_hiddenChats->setHidden(id, isGroupThread(id), hide, m_currentConvId,
                              m_isLoggedIn && !(hide && m_officialIds.contains(id)));
-}
-
-void ZaloClient::archiveConversation(const QString& id, bool archive) {
-    if (id.isEmpty()) return;
-    archiveConversationWithResult(id, archive, [this](bool ok, const QString& error, int code) {
-        failNoticeIf(ok, "Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ", error, code);
-    });
-}
-
-void ZaloClient::archiveConversationWithResult(const QString& id, bool archive, BulkStepDone done) {
-    const bool wasArchived = m_archivedThreads.contains(id);
-    if (wasArchived == archive) {
-        done(true, QString(), 0);
-        return;
-    }
-    const quint64 opGen = ++m_archiveOpGen[id];
-    if (archive) m_archivedThreads.insert(id);
-    else m_archivedThreads.remove(id);
-    m_conversationModel->setArchivedThreads(m_archivedThreads);
-    emit conversationFlagsChanged();
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->setArchivedChat(id, isGroupThread(id), archive,
-                                            [self, id, wasArchived, opGen, done](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!self) return;
-        if (ok || self->m_archiveOpGen.value(id) != opGen) {
-            done(true, QString(), 0);
-            return;
-        }
-        if (wasArchived) self->m_archivedThreads.insert(id);
-        else self->m_archivedThreads.remove(id);
-        self->m_conversationModel->setArchivedThreads(self->m_archivedThreads);
-        emit self->conversationFlagsChanged();
-        done(false, error, code);
-    });
-}
-
-void ZaloClient::setConversationAutoDelete(const QString& id, qint64 ttl) {
-    if (id.isEmpty()) return;
-    m_apiClient->session()->setAutoDeleteChat(id, isGroupThread(id), ttl,
-                                             [this, id, ttl](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (failNoticeIf(ok, "Không thể đặt tin tự xóa: ", "Couldn't set disappearing messages: ", error, code)) return;
-        if (ttl > 0) m_autoDeleteTtl.insert(id, ttl);
-        else m_autoDeleteTtl.remove(id);
-        emit conversationFlagsChanged();
-    });
 }
 
 void ZaloClient::showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message) {
@@ -987,53 +826,31 @@ bool ZaloClient::currentConversationCanShareContact() const {
 
 bool ZaloClient::currentConversationIsOnline() const {
     if (m_currentConvId.isEmpty() || currentConversationIsGroup() || currentConversationIsCloud() || currentConversationIsOfficial()) return false;
-    return m_onlineIds.contains(m_currentConvId);
+    return m_presence->isOnline(m_currentConvId);
 }
 
 bool ZaloClient::currentConversationIsTyping() const {
     if (m_currentConvId.isEmpty() || currentConversationIsCloud()) return false;
-    return m_typingUntil.contains(m_currentConvId);
+    return m_presence->isTyping(m_currentConvId);
 }
 
 QString ZaloClient::currentConversationStatus() const {
     if (m_currentConvId.isEmpty() || currentConversationIsCloud()) return {};
-    if (m_typingUntil.contains(m_currentConvId)) {
-        if (currentConversationIsGroup() && m_typingUser.contains(m_currentConvId)) {
-            const QString name = displayNameOf(m_typingUser.value(m_currentConvId));
-            if (!name.isEmpty()) return L("%1 đang soạn tin...", "%1 is typing...").arg(name);
-        }
-        return L("Đang soạn tin...", "Typing...");
-    }
+    if (m_presence->isTyping(m_currentConvId)) return m_presence->typingText(m_currentConvId);
     if (currentConversationIsGroup()) {
         const int members = currentConversationMemberCount();
         return members > 0 ? QString::number(members) + L(" thành viên", " members") : QString();
     }
     if (currentConversationIsOfficial()) return L("Tài khoản chính thức", "Official account");
     if (m_inactiveIds.contains(m_currentConvId)) return L("Tài khoản đã ngừng hoạt động", "Account no longer active");
-    if (m_onlineIds.contains(m_currentConvId)) return L("Đang hoạt động", "Active now");
-    if (m_currentLastOnline < 0) return {};
-    if (m_currentLastOnline > 0) {
-        qint64 lastMs = m_currentLastOnline;
-        lastMs = epochMs(lastMs);
-        if (lastMs < kMinPlausibleEpochMs) return {};
-        const qint64 diffMs = QDateTime::currentMSecsSinceEpoch() - lastMs;
-        const qint64 minutes = diffMs / 60000;
-        if (minutes < 1) return L("Vừa mới truy cập", "Just now");
-        if (minutes < 60) return L("Truy cập %1 phút trước", "Last seen %1m ago").arg(qMax<qint64>(1, minutes));
-        if (minutes < 24 * 60) return L("Truy cập %1 giờ trước", "Last seen %1h ago").arg(minutes / 60);
-        const qint64 days = minutes / (24 * 60);
-        if (days == 1) return L("Truy cập hôm qua", "Last seen yesterday");
-        if (days < 7) return L("Truy cập %1 ngày trước", "Last seen %1d ago").arg(days);
-        const QDateTime dt = QDateTime::fromMSecsSinceEpoch(lastMs);
-        return L("Truy cập %1", "Last seen %1").arg(dt.toString("dd/MM/yyyy"));
-    }
-    return L("Truy cập gần đây", "Recently active");
+    if (m_presence->isOnline(m_currentConvId)) return L("Đang hoạt động", "Active now");
+    return m_presence->lastOnlineText();
 }
 
 bool ZaloClient::currentConversationHasPresence() const {
     if (m_currentConvId.isEmpty() || currentConversationIsGroup() || currentConversationIsCloud()) return false;
     if (currentConversationIsOfficial() || m_inactiveIds.contains(m_currentConvId)) return false;
-    return m_currentLastOnline >= 0;
+    return !m_presence->lastOnlineHidden();
 }
 
 void ZaloClient::noticeCallUnavailable(const QString& reason) {
@@ -1163,158 +980,6 @@ QString ZaloClient::primaryShortcutKey(const QString& command) const {
 
 void ZaloClient::markMediaBrokenLater(const QString& url) {
     QMetaObject::invokeMethod(this, [this, url] { markMediaBroken(url); }, Qt::QueuedConnection);
-}
-
-Zalos::Core::Views::ConversationMenuState* ZaloClient::menuStateOf(const QString& convId) {
-    m_menuState->apply(m_conversationModel->menuState(convId));
-    return m_menuState;
-}
-
-void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    if (!m_isLoggedIn || !m_apiClient->session() || m_currentConvId.isEmpty() || binBank <= 0 || keepDigits(numAccBank).isEmpty()) return;
-    const QString convId = m_currentConvId;
-    const bool isGroup = currentConversationIsGroup();
-    const QString accNum = keepDigits(numAccBank);
-    const QString accHolder = nameAccBank.trimmed().toUpper();
-    const QString bankName = m_bankDirectory->shortName(binBank);
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local = newLocalOutgoingItem(convId, now);
-    local.messageType = QStringLiteral("bankcard");
-    local.text = !bankName.isEmpty() ? QStringLiteral("%1 · %2").arg(bankName, accNum) : accNum;
-    local.extra = {{"binBank", binBank},
-                   {"bankName", bankName},
-                   {"accountNumber", accNum},
-                   {"accountHolder", accHolder},
-                   {"desc", accHolder}};
-    m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, local.text, QString(), local.ts, false);
-    const QString localId = local.id;
-    const QString localCliMsgId = local.cliMsgId;
-    QPointer<ZaloClient> self(this);
-    m_apiClient->session()->sendBankCard(convId, isGroup, binBank, accNum, nameAccBank.trimmed(),
-        [self, convId, localId, localCliMsgId, isGroup, binBank, bankName, accNum, accHolder](
-            bool ok, const QJsonValue& data, const QString& err, int code) {
-            if (!self) return;
-            if (!ok) {
-                self->m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                self->failNotice("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ", err, code);
-                return;
-            }
-            const QString serverId = idOf(data.toObject().value("msgId"));
-            self->m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            if (!serverId.isEmpty()) self->m_messageModel->confirmMessage(convId, localId, serverId);
-            const QString savedId = !serverId.isEmpty() ? serverId : localId;
-            if (self->cacheUsable()) {
-                const Models::MessageItem confirmed = self->m_messageModel->message(convId, savedId);
-                if (!confirmed.id.isEmpty()) {
-                    const QJsonObject raw = embedBankCardInRaw(
-                        self->rawMessage(savedId), savedId, localCliMsgId, convId, confirmed.ts,
-                        binBank, bankName, accNum, accHolder);
-                    self->m_rawMessages.insert(savedId, raw);
-                    self->m_offlineStore->saveMessage(convId, confirmed, raw, isGroup);
-                }
-            }
-            emit self->notice(self->L("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));
-        }, local.cliMsgId);
-}
-
-void ZaloClient::backfillBankCardHolders() {
-    if (m_bankAccounts->list()->count() == 0) return;
-    QStringList threads = m_residentThreads;
-    if (!m_currentConvId.isEmpty() && !threads.contains(m_currentConvId)) threads.append(m_currentConvId);
-    const bool persist = cacheUsable();
-    bool batchStarted = false;
-    for (const QString& convId : threads) {
-        const QVector<Models::MessageItem> cards = m_messageModel->bankCardMessages(convId);
-        for (const Models::MessageItem& item : cards) {
-            if (!item.extra.value(QStringLiteral("accountHolder")).toString().isEmpty()) continue;
-            const int bin = item.extra.value(QStringLiteral("binBank")).toInt();
-            const QString accNum = item.extra.value(QStringLiteral("accountNumber")).toString();
-            if (accNum.isEmpty()) continue;
-            const QString holder = m_bankAccounts->holderOf(bin, accNum);
-            if (holder.isEmpty()) continue;
-            QVariantMap extra = item.extra;
-            extra.insert(QStringLiteral("accountHolder"), holder);
-            extra.insert(QStringLiteral("desc"), holder);
-            m_messageModel->setMessageExtra(convId, item.id, QString(), extra);
-            if (persist) {
-                if (!batchStarted) {
-                    m_offlineStore->beginBatch();
-                    batchStarted = true;
-                }
-                const Models::MessageItem updated = m_messageModel->message(convId, item.id);
-                if (!updated.id.isEmpty()) {
-                    const QJsonObject patchedRaw = embedBankCardInRaw(
-                        rawMessage(item.id), item.id, updated.cliMsgId, convId, updated.ts,
-                        bin, updated.extra.value(QStringLiteral("bankName")).toString(), accNum, holder);
-                    m_rawMessages.insert(item.id, patchedRaw);
-                    m_offlineStore->saveMessage(convId, updated, patchedRaw, isGroupThread(convId));
-                }
-            }
-        }
-    }
-    if (batchStarted) m_offlineStore->endBatch();
-}
-
-QString ZaloClient::bankShortNameForBin(int bin) {
-    return BankCatalog::shortNameForBin(bin);
-}
-
-void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& msgId, const QString& dataUrl) {
-    if (!m_isLoggedIn || convId.isEmpty() || msgId.isEmpty() || dataUrl.isEmpty()) return;
-    const QUrl url = UrlPolicy::upgradeToHttps(QUrl(dataUrl.trimmed()));
-    if (!UrlPolicy::isWebUrl(url) || url.scheme() != QLatin1String("https")) return;
-    const QString key = convId + QLatin1Char(':') + msgId;
-    if (m_bankCardFetching.contains(key)) return;
-    m_bankCardFetching.insert(key);
-    QPointer<ZaloClient> guard(this);
-    m_files->fetchBytes(url.toString(), [guard, key, convId, msgId](const QByteArray& bytes, const QString& err) {
-        if (!guard) return;
-        guard->m_bankCardFetching.remove(key);
-        if (!err.isEmpty() || bytes.isEmpty()) return;
-        const QJsonDocument doc = QJsonDocument::fromJson(bytes);
-        const QString textFallback = QString::fromUtf8(bytes);
-        BankCardFields card = extractBankCardFields(
-            doc.isNull() ? QJsonValue() : (doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array())),
-            textFallback);
-        if (card.binBank <= 0 && card.accountNumber.isEmpty() && card.accountHolder.isEmpty()) return;
-        if (card.binBank <= 0) {
-            const BankCatalog::BankHint named = BankCatalog::bankInText(textFallback, guard->m_bankDirectory->banks());
-            card.binBank = named.bin;
-            if (card.bankName.isEmpty()) card.bankName = named.bankName;
-        }
-        QString bankName = card.bankName;
-        if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
-        if (card.accountHolder.isEmpty()) {
-            card.accountHolder = guard->m_bankAccounts->holderOf(card.binBank, card.accountNumber);
-        }
-        QVariantMap extra;
-        if (card.binBank > 0) extra.insert(QStringLiteral("binBank"), card.binBank);
-        if (!bankName.isEmpty()) extra.insert(QStringLiteral("bankName"), bankName);
-        if (!card.accountNumber.isEmpty()) extra.insert(QStringLiteral("accountNumber"), card.accountNumber);
-        if (!card.accountHolder.isEmpty()) {
-            extra.insert(QStringLiteral("accountHolder"), card.accountHolder);
-            extra.insert(QStringLiteral("desc"), card.accountHolder);
-        }
-        QString displayText;
-        if (!bankName.isEmpty() && !card.accountNumber.isEmpty()) {
-            displayText = QStringLiteral("%1 · %2").arg(bankName, card.accountNumber);
-        } else if (!card.accountNumber.isEmpty()) {
-            displayText = card.accountNumber;
-        }
-        guard->m_bankCardResolved.insert(key);
-        guard->m_messageModel->setMessageExtra(convId, msgId, displayText, extra);
-        if (guard->cacheUsable()) {
-            const Models::MessageItem updated = guard->m_messageModel->message(convId, msgId);
-            if (!updated.id.isEmpty()) {
-                const QJsonObject raw = embedBankCardInRaw(
-                    guard->rawMessage(msgId), msgId, updated.cliMsgId, convId, updated.ts,
-                    card.binBank, bankName, card.accountNumber, card.accountHolder);
-                guard->m_rawMessages.insert(msgId, raw);
-                guard->m_offlineStore->saveMessage(convId, updated, raw, guard->isGroupThread(convId));
-            }
-        }
-    });
 }
 
 }

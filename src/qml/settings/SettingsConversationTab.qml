@@ -43,8 +43,8 @@ ColumnLayout {
         title: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
         subtitle: I18n.t("Tách hội thoại ít quan trọng sang mục Khác (đồng bộ với điện thoại)",
                          "Separate lower-priority chats into Other (synced with phone)")
-        checked: ZaloClient.splitPriorityInbox
-        onToggled: function(value: bool): void { ZaloClient.splitPriorityInbox = value; }
+        checked: ZaloClient.serverSettings.splitPriorityInbox
+        onToggled: function(value: bool): void { ZaloClient.serverSettings.splitPriorityInbox = value; }
     }
 
     SettingsToggleRow {
