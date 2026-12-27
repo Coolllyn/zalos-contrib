@@ -236,6 +236,7 @@ public:
                             const ArchivedFn& archived = {});
     bool saveProfile(const CachedProfile& profile);
     QString pragmaForTesting(const QString& name) const;
+    QStringList searchPlanForTesting(const QString& query, const QString& convId) const;
     struct ReactionEvent {
         QString uid;
         QString icon;

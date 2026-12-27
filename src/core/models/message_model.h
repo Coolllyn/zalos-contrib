@@ -258,6 +258,7 @@ public:
     QStringList pickIds(const QString& msgId) const;
     QStringList pickRange(const QString& fromId, const QString& toId) const;
     QStringList albumUrls(const QString& msgId) const;
+    QVariantList saveItems(const QStringList& msgIds) const;
     struct LinkSpan {
         int start = 0;
         int length = 0;

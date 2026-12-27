@@ -33,6 +33,8 @@ Item {
                 required property string convName
                 required property string avatar
                 required property bool isGroup
+                required property list<var> memberAvatars
+                required property int memberCount
                 required property string text
                 width: peopleHitList.width
                 height: Theme.dp(56)
@@ -40,6 +42,8 @@ Item {
                 hitTitle: personRow.convName
                 hitSubtitle: personRow.text
                 hitIsGroup: personRow.isGroup
+                hitMemberAvatars: personRow.memberAvatars
+                hitMemberCount: personRow.memberCount
                 onActivated: {
                     ZaloClient.openSearchResult(personRow.convId, personRow.convName, personRow.avatar, personRow.isGroup);
                     results.searchClearRequested();
@@ -71,6 +75,8 @@ Item {
                 required property string convName
                 required property string avatar
                 required property bool isGroup
+                required property list<var> memberAvatars
+                required property int memberCount
                 required property string senderName
                 required property string text
                 required property real ts
@@ -81,6 +87,8 @@ Item {
                 hitSubtitle: (hitRow.senderName !== "" ? hitRow.senderName + ": " : "") + hitRow.text
                 hitDate: TextUtils.formatLocalTime(hitRow.ts, "dd/MM/yy")
                 hitIsGroup: hitRow.isGroup
+                hitMemberAvatars: hitRow.memberAvatars
+                hitMemberCount: hitRow.memberCount
                 onActivated: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId)
                 onContextRequested: function(x: real, y: real): void {
                     results.messageMenuRequested(hitRow.msgId, hitRow.convId, hitRow.text, hitRow, x, y);

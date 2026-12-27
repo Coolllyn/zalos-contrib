@@ -84,10 +84,11 @@ void ZaloClient::onCallStateChanged() {
     const QString prevPhase = m_lastCallPhase;
     m_lastCallPhase = phase;
     const bool startRinging = phase != prevPhase || !m_sound->isPlaying();
-    if (phase == "incoming") {
+    const QString ring = m_calls->ringKind();
+    if (ring == QLatin1String("ringtone")) {
         if (startRinging) m_sound->play("ringtone", m_settings->selectedRingtone(), true);
         if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
-    } else if (phase == "outgoing") {
+    } else if (ring == QLatin1String("ringback")) {
         if (startRinging) m_sound->play("ringback", m_settings->selectedRingback(), true);
     } else {
         if (m_sound->isPlaying() && !m_soundPreview->playing()) m_sound->stop();

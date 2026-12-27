@@ -877,6 +877,7 @@ void ConversationModel::setMemberAvatars(const QString& convId, const QVariantLi
     else m_memberAvatars.insert_or_assign(convId, members);
     const int row = filteredRow(convId);
     if (row >= 0) emit dataChanged(index(row), index(row), {MemberAvatarsRole});
+    emit memberAvatarsChanged(convId);
 }
 
 void ConversationModel::clearDrafts() {

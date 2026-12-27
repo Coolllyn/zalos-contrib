@@ -1938,6 +1938,23 @@ private slots:
         QCOMPARE(callNoticeText(QStringLiteral("connected"), {}, false), QString());
     }
 
+    void testRingingStopsOnceTheCallHasFailed() {
+        CallBridge bridge(nullptr);
+        QCOMPARE(bridge.ringKind(), QString());
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"incoming","name":"Peer"})");
+        QCOMPARE(bridge.ringKind(), QStringLiteral("ringtone"));
+        for (const char* ringing : {"", "ringing", "groupRinging"}) {
+            bridge.injectUiLineForTesting(QByteArray(R"({"type":"state","phase":"outgoing","group":true,"statusCode":")") + ringing + "\"}");
+            QCOMPARE(bridge.ringKind(), QStringLiteral("ringback"));
+        }
+        for (const char* failed : {"groupCallFailed", "groupCallFailedReason", "groupJoinRejected", "callFailed", "serverUnreachable"}) {
+            bridge.injectUiLineForTesting(QByteArray(R"({"type":"state","phase":"outgoing","group":true,"statusCode":")") + failed + "\"}");
+            QVERIFY2(bridge.ringKind().isEmpty(), failed);
+        }
+        bridge.injectUiLineForTesting(R"({"type":"state","phase":"connected","name":"Peer"})");
+        QCOMPARE(bridge.ringKind(), QString());
+    }
+
     void testCallTextsFollowStateAndLanguage() {
         CallBridge bridge(nullptr);
         bridge.injectUiLineForTesting(R"({"type":"state","phase":"outgoing","name":"Peer"})");

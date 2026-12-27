@@ -155,6 +155,7 @@ public:
     void replaceLastTs(const QString& convId, qint64 from, qint64 to);
 
 signals:
+    void memberAvatarsChanged(const QString& convId);
     void unreadCountChanged(int totalUnread, bool hasMentions, bool allUnreadMuted);
     void filterChanged();
 

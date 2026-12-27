@@ -832,6 +832,7 @@ private:
     void wireMessageSearch();
     void wirePeopleSearch();
     void wireHiddenChats();
+    void wireSearchGroupPictures();
     void wireReminders();
     void wireConversationChanges();
     void wireMediaAndCalls(ZaloSession* session);

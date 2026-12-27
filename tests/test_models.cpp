@@ -184,7 +184,7 @@ private slots:
         QCOMPARE(namesOf(Zalos::Core::Views::KikiChatModel()), QByteArray("isUser text isNotice templateTitle"));
         QCOMPARE(namesOf(Zalos::Core::Views::ChatSearchHitModel()), QByteArray("msgId avatar senderName text ts"));
         QCOMPARE(namesOf(Zalos::Core::Views::DraftAttachmentModel()), QByteArray("url name isImage isVideo fileSize"));
-        QCOMPARE(namesOf(MessageSearchModel([](const QString&) { return QVector<MessageSearchModel::Hit>(); })), QByteArray("msgId convId convName avatar isGroup senderName text ts"));
+        QCOMPARE(namesOf(MessageSearchModel([](const QString&) { return QVector<MessageSearchModel::Hit>(); })), QByteArray("msgId convId convName avatar isGroup senderName text ts memberAvatars memberCount"));
     }
 
     void testRowListModelReadsAndDiffsRows() {

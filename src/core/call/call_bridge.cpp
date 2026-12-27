@@ -1070,6 +1070,16 @@ QVariantList CallBridge::peerMemberAvatars() const {
     return m_groupMemberAvatars;
 }
 
+QString CallBridge::ringKind() const {
+    const QString now = phase();
+    if (now == QLatin1String("incoming")) return QStringLiteral("ringtone");
+    if (now != QLatin1String("outgoing")) return {};
+    static const QSet<QString> kFailures{QStringLiteral("groupCallFailed"), QStringLiteral("groupCallFailedReason"),
+                                         QStringLiteral("groupJoinRejected"), QStringLiteral("callFailed"),
+                                         QStringLiteral("serverUnreachable")};
+    return kFailures.contains(m_ui.value(QLatin1String("statusCode")).toString()) ? QString() : QStringLiteral("ringback");
+}
+
 CallNotice CallBridge::noticeOf(const char* codeKey, const char* paramsKey) const {
     const QJsonObject params = m_ui.value(QLatin1String(paramsKey)).toObject();
     const QJsonArray names = params.value(QLatin1String("names")).toArray();

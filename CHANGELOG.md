@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Copy Part of a Message:** drag over the text of a message to pick just the part you need, then press Ctrl+C or right-click and choose "Sao chép đoạn chọn". Captions of photos and videos work too. Before, you had to double-click the message first, and the right-click menu always copied all of it (#104).
 - **Send a Scheduled Message Again:** a scheduled message that failed now has a "Gửi lại" button. If it was long and part of it had already gone out, only the rest is sent.
+- **Save Several Pictures and Files at Once:** select the messages you want and press the new download button. Pictures, videos and files go into one new folder in your downloads, and files keep their names.
 
 ### Changed
 
@@ -33,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Locking Zalos Pauses Sound:** a voice message or video that is playing now pauses when Zalos locks, and the media keys cannot start it again until you unlock.
 - **Steady Ringing Tone:** muting the microphone or speaker while a call is ringing no longer restarts the tone.
 - **Line Breaks Stay When Copying From a Pinned Message:** copying a picked part of a pinned message or note now puts normal line breaks on the clipboard, so other apps show them correctly.
+- **Group Pictures in Search Results:** groups without a picture of their own now show their members' pictures in the search results, as they do in the chat list, instead of a plain group icon.
+- **Quicker Search by Date:** searching inside a chat with both a start and an end date could take a second or more in a long chat. It now answers right away.
+- **Ringing Stops When a Group Call Fails:** the ringing tone now stops as soon as Zalos says the group call could not start, instead of going on for three more seconds.
 - **No Late Results After Signing Out:** a profile opened from a QR link, or a contact card looked up while you typed, no longer shows up if the answer arrives after you signed out.
 - **Open Chat Stays Loaded in the Background:** trimming memory in the background no longer clears the messages of the chat you currently have open, and sticker categories keep their links intact.
 

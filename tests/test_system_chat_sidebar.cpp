@@ -873,6 +873,75 @@ private slots:
         QCOMPARE(clicks.count(), 3);
     }
 
+    void testSearchRowsShowGroupMemberPictures() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError|Unable to assign")));
+        using Zalos::Core::Models::MessageSearchModel;
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-pic-a"), QStringLiteral("Fixture A"), QString());
+        client.setUserForTesting(QStringLiteral("u-pic-b"), QStringLiteral("Fixture B"), QString());
+        const QJsonArray members{"u-pic-a_1", "u-pic-b_1", "u-me_1"};
+        client.applyGroupInfoForTesting(QJsonObject{
+            {"g-pic-plain", QJsonObject{{"name", "Fixture Plain Group"}, {"totalMember", 3}, {"memVerList", members}}},
+            {"g-pic-own", QJsonObject{{"name", "Fixture Own Picture Group"}, {"totalMember", 3}, {"memVerList", members},
+                                      {"avt", "https://pictures.example.invalid/group.jpg"}}}});
+
+        auto* people = client.peopleSearch();
+        people->setQuery(QStringLiteral("fixture group"));
+        people->runNow();
+        QCOMPARE(people->count(), 2);
+        const auto hitOf = [people](const QString& id) {
+            for (int row = 0; row < people->count(); ++row) {
+                if (people->data(people->index(row), MessageSearchModel::ConvIdRole).toString() == id) return people->index(row);
+            }
+            return QModelIndex();
+        };
+        const QModelIndex plain = hitOf(QStringLiteral("g-pic-plain"));
+        const QModelIndex own = hitOf(QStringLiteral("g-pic-own"));
+        QVERIFY(plain.isValid() && own.isValid());
+        QCOMPARE(plain.data(MessageSearchModel::MemberAvatarsRole).toList().size(), 3);
+        QCOMPARE(plain.data(MessageSearchModel::MemberCountRole).toInt(), 3);
+        QVERIFY(!own.data(MessageSearchModel::AvatarRole).toString().isEmpty());
+        QVERIFY(own.data(MessageSearchModel::MemberAvatarsRole).toList().isEmpty());
+
+        QSignalSpy changed(people, &QAbstractItemModel::dataChanged);
+        client.conversationModel()->setMemberAvatars(QStringLiteral("g-pic-plain"),
+                                                     {QVariantMap{{"name", "Fixture C"}, {"avatar", ""}}, QVariantMap{{"name", "Fixture D"}, {"avatar", ""}}});
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(plain.data(MessageSearchModel::MemberAvatarsRole).toList().size(), 2);
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQuickWindow window;
+        window.resize(360, 600);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("SidebarSearchResults"));
+        const std::unique_ptr<QObject> object(comp.createWithInitialProperties(
+            {{QStringLiteral("searching"), true}, {QStringLiteral("searchTab"), QStringLiteral("people")}}));
+        auto* results = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY2(results != nullptr, qPrintable(comp.errorString()));
+        results->setParentItem(window.contentItem());
+        results->setSize(QSizeF(360, 600));
+        const auto pictures = [results]() {
+            QList<QQuickItem*> found;
+            findVisual(results, QStringLiteral("personAvatar"), found);
+            QList<int> counts;
+            for (const QQuickItem* avatar : std::as_const(found)) {
+                if (avatar->property("isGroup").toBool()) counts << int(avatar->property("memberAvatars").toList().size());
+            }
+            std::sort(counts.begin(), counts.end());
+            return counts;
+        };
+        QTRY_COMPARE(pictures(), (QList<int>{0, 2}));
+    }
+
     void testDocumentAndNotificationPanesUseTileRows() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         using Zalos::Core::Paint::TileRowItem;

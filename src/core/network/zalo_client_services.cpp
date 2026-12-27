@@ -865,6 +865,7 @@ void ZaloClient::wireSocialServices() {
     wireMessageSearch();
     wirePeopleSearch();
     wireHiddenChats();
+    wireSearchGroupPictures();
     wireReminders();
     m_notificationCenter = new Views::NotificationCenterModel(this, this);
     m_devices = registerService(new LinkedDevices(baseHooks(), this));
@@ -956,6 +957,20 @@ void ZaloClient::wirePinBoard() {
         return m_sharedMedia->cloudItems(kind);
     }, this);
     connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
+}
+
+void ZaloClient::wireSearchGroupPictures() {
+    for (auto* model : {m_messageSearch, m_peopleSearch, m_hiddenSearch}) {
+        model->setGroupPicture([this](Models::MessageSearchModel::Hit& hit) {
+            const Profile group = m_groups.value(hit.convId);
+            if (hit.avatar.isEmpty()) hit.avatar = group.avatar;
+            if (hit.avatar.isEmpty()) hit.memberAvatars = m_conversationModel->memberAvatars(hit.convId);
+            hit.memberCount = group.memberCount > 0 ? group.memberCount : m_conversationModel->conversation(hit.convId).memberCount;
+        });
+        connect(m_conversationModel, &Models::ConversationModel::memberAvatarsChanged, model, [this, model](const QString& convId) {
+            if (model->count() > 0) model->setMemberAvatars(convId, m_conversationModel->memberAvatars(convId));
+        });
+    }
 }
 
 void ZaloClient::wireMessageSearch() {
@@ -1255,6 +1270,7 @@ void ZaloClient::wireFiles() {
     m_files = registerService(new FileTransfers(std::move(files), m_mediaArchive, this));
     MediaSaver::Hooks media{baseHooks()};
     media.albumUrls = [this](const QString& msgId) { return m_messageModel->albumUrls(msgId); };
+    media.messageItems = [this](const QStringList& ids) { return m_messageModel->saveItems(ids); };
     media.conversationName = [this]() { return m_currentConvName; };
     m_mediaSaver = new MediaSaver(std::move(media), m_files, this);
 }

@@ -2,6 +2,7 @@
 
 #include "base/file_name_policy.h"
 
+#include <QSet>
 #include <QUrl>
 #include <algorithm>
 
@@ -195,6 +196,20 @@ QStringList MessageModel::albumUrls(const QString& msgId) const {
         if (!url.isEmpty()) urls.append(url);
     }
     return urls;
+}
+
+QVariantList MessageModel::saveItems(const QStringList& msgIds) const {
+    const QSet<QString> wanted(msgIds.cbegin(), msgIds.cend());
+    QVariantList out;
+    for (const auto& m : m_items) {
+        if (m.isRecalled || !wanted.contains(m.id)) continue;
+        const bool isFile = m.messageType == QLatin1String("file");
+        const QString url = fullMediaUrlOf(m);
+        if (url.isEmpty() || (!isFile && !isMediaEntry(m))) continue;
+        out.append(QVariantMap{{"url", url}, {"isVideo", m.messageType == QLatin1String("video")},
+                               {"isFile", isFile}, {"name", isFile ? m.text : QString()}});
+    }
+    return out;
 }
 
 QVariantList MessageModel::mediaItems() const {

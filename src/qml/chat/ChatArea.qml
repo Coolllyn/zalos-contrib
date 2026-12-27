@@ -906,6 +906,7 @@ Rectangle {
                     ZaloClient.openForwardModalMulti(selection.selectedIds);
                     selection.exit();
                 }
+                onSaveRequested: { if (ZaloClient.mediaSaver.saveMessages(selection.selectedIds)) selection.exit(); }
                 onDeleteRequested: popups.deleteSelectedPopup().open()
             }
         }

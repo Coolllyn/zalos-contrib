@@ -448,6 +448,8 @@ Rectangle {
                     required property string convName
                     required property string avatar
                     required property bool isGroup
+                    required property list<var> memberAvatars
+                    required property int memberCount
                     required property string text
                     width: hiddenHitList.width
                     height: Theme.dp(64)
@@ -456,6 +458,8 @@ Rectangle {
                     hitTitle: hiddenRow.convName
                     hitSubtitle: hiddenRow.text
                     hitIsGroup: hiddenRow.isGroup
+                    hitMemberAvatars: hiddenRow.memberAvatars
+                    hitMemberCount: hiddenRow.memberCount
                     onActivated: ZaloClient.openHiddenConversation(hiddenRow.convId, "")
                     onContextRequested: function(x: real, y: real): void {
                         root.openConvMenuFor(hiddenRow.convId, true, hiddenRow, x, y);

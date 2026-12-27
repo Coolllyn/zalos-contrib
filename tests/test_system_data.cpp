@@ -4990,6 +4990,61 @@ private slots:
         QCOMPARE(QDir(downloads.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 1);
     }
 
+    void testSaveSelectedMessagesKeepsFileNames() {
+        using Zalos::Core::Models::MessageItem;
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("vi"));
+        PhotoArchiveFixture archive(client);
+        QTemporaryDir downloads;
+        client.files()->setDirectory(QUrl::fromLocalFile(downloads.path()).toString());
+        const auto restore = qScopeGuard([&client]() { client.files()->setDirectory(QString()); });
+        client.selectConversation(QStringLiteral("u-pick-fixture"), QStringLiteral("Fixture Picks"), QString());
+
+        const auto add = [&](const QString& id, const QString& type, const QString& text, const QString& url) {
+            MessageItem m;
+            m.id = id;
+            m.senderId = QStringLiteral("u-pick-fixture");
+            m.messageType = type;
+            m.text = text;
+            m.href = url;
+            m.mediaUrl = type == QLatin1String("image") ? url : QString();
+            m.ts = 1700000000000LL + id.toLongLong() * 1000;
+            return m;
+        };
+        const QString base = QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/");
+        QVector<MessageItem> items{
+            add(QStringLiteral("901"), QStringLiteral("text"), QStringLiteral("Fixture text"), QString()),
+            add(QStringLiteral("902"), QStringLiteral("image"), QString(), base + QStringLiteral("pick-photo.png")),
+            add(QStringLiteral("903"), QStringLiteral("file"), QStringLiteral("report.pdf"), base + QStringLiteral("pick-a.pdf")),
+            add(QStringLiteral("904"), QStringLiteral("file"), QStringLiteral("report.pdf"), base + QStringLiteral("pick-b.pdf")),
+            add(QStringLiteral("905"), QStringLiteral("file"), QStringLiteral("../../escape.pdf"), base + QStringLiteral("pick-c.pdf")),
+            add(QStringLiteral("906"), QStringLiteral("file"), QStringLiteral("not-picked.pdf"), base + QStringLiteral("pick-d.pdf")),
+            add(QStringLiteral("907"), QStringLiteral("file"), QStringLiteral("recalled.pdf"), base + QStringLiteral("pick-e.pdf"))};
+        items.last().isRecalled = true;
+        for (int i = 1; i < items.size(); ++i) QVERIFY(archive.add(items.at(i).href, encodedFixture("PNG", QColor(10 * i, 0, 0))));
+        client.messageModel()->mergeMessages(QStringLiteral("u-pick-fixture"), items);
+
+        QSignalSpy notices(&client, &ZaloClient::notice);
+        QVERIFY(!client.mediaSaver()->saveMessages({QStringLiteral("901")}));
+        QCOMPARE(notices.count(), 1);
+        QVERIFY(QDir(downloads.path()).isEmpty());
+
+        const QStringList picked{QStringLiteral("905"), QStringLiteral("901"), QStringLiteral("902"), QStringLiteral("903"),
+                                 QStringLiteral("904"), QStringLiteral("907")};
+        QVERIFY(client.mediaSaver()->saveMessages(picked));
+        QVERIFY(!client.mediaSaver()->saveMessages(picked));
+        QTRY_VERIFY_WITH_TIMEOUT(notices.last().first().toString().startsWith(QStringLiteral("Đã lưu 4 mục vào ")), 5000);
+        const QFileInfoList folders = QDir(downloads.path()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+        QCOMPARE(folders.size(), 1);
+        const QStringList saved = QDir(folders.first().filePath()).entryList(QDir::Files | QDir::Hidden, QDir::Name);
+        QCOMPARE(saved.size(), 4);
+        QVERIFY(saved.contains(QStringLiteral("01.png")));
+        QVERIFY(saved.contains(QStringLiteral("report.pdf")));
+        QCOMPARE(int(std::ranges::count_if(saved, [](const QString& name) { return name.startsWith(QStringLiteral("report")); })), 2);
+        QCOMPARE(int(std::ranges::count_if(saved, [](const QString& name) { return name.endsWith(QStringLiteral("escape.pdf")); })), 1);
+        QVERIFY(!QFileInfo::exists(QDir(downloads.path()).filePath(QStringLiteral("escape.pdf"))));
+    }
+
     void testAlbumWithoutLayoutIdFollowsVisibleGrid() {
         using Zalos::Core::Models::MessageItem;
         using Zalos::Core::Models::MessageModel;

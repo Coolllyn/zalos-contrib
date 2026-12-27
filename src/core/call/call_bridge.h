@@ -81,6 +81,7 @@ public:
     bool isAvailable() const { return m_unavailableReason.isEmpty(); }
     QString unavailableReason() const { return m_unavailableReason; }
     QString phase() const { return m_ui.value("phase").toString(); }
+    QString ringKind() const;
     QString peerName() const {
         return m_groupName.isEmpty() ? m_ui.value("name").toString() : m_groupName;
     }
