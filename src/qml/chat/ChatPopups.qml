@@ -189,9 +189,13 @@ Item {
         popup.open();
     }
 
+    property var menuMessage: null
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
+        popups.menuMessage = msg;
         const menu = popups.messageMenuPopup();
-        if (!menu.load(msg)) return;
+        const shown = menu.load(popups.menuMessage);
+        popups.menuMessage = null;
+        if (!shown) return;
         const p = popups.mappedPoint(item, mx, my);
         popups.placePopup(menu, p.x, p.y);
         menu.open();

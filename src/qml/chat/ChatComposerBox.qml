@@ -405,10 +405,10 @@ Rectangle {
                                 if (ZaloClient.pasteClipboardToDraft()) event.accepted = true;
                                 return;
                             }
-                            event.accepted = true;
                             if (action === "page_up") composer.listPageRequested(-1);
                             else if (action === "page_down") composer.listPageRequested(1);
                             else composer.runAction(action);
+                            event.accepted = true;
                         }
 
                         onTextChanged: {

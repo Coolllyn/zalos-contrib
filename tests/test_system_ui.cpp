@@ -66,6 +66,7 @@
 #include "paint/button_item.h"
 #include "paint/icon_item.h"
 #include "paint/label_folder_item.h"
+#include "platform/window_state_keeper.h"
 #include "paint/seek_bar_item.h"
 #include <QQuickAsyncImageProvider>
 #include <QTimer>
@@ -3369,6 +3370,18 @@ Window {
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
         QVERIFY(window != nullptr);
         QCOMPARE(window->width(), 640);
+    }
+
+    void testMaximizedWindowStaysHiddenWhenStartedInTray() {
+        QSettings().setValue(QStringLiteral("window/maximized"), true);
+        const auto cleanup = qScopeGuard([]() { QSettings().remove(QStringLiteral("window")); });
+        QQuickWindow window;
+        Zalos::Core::Platform::WindowStateKeeper keeper;
+        keeper.setWindow(&window);
+        keeper.restore(true);
+        QVERIFY(!window.isVisible());
+        keeper.showAndActivate();
+        QCOMPARE(window.visibility(), QWindow::Maximized);
     }
 
     void testLazyPopupLifetime() {

@@ -6000,7 +6000,7 @@ private slots:
         TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
             if (!r.target.contains(QStringLiteral("/api/znoise"))) return TestSupport::jsonEnvelope(1);
             const int batch = answered++;
-            if (batch > 0 && failLater) return TestSupport::jsonEnvelope(1);
+            if (batch > 0 && failLater) return batch % 2 ? TestSupport::jsonEnvelope(0, QJsonObject{}) : TestSupport::jsonEnvelope(1);
             QJsonArray fids;
             for (int i = 0; i < (batch == 0 ? 100 : 20); ++i) fids.append(QStringLiteral("9%1").arg(batch * 1000 + i));
             return TestSupport::jsonEnvelope(0, QJsonObject{{"fids", fids}, {"gids", batch == 0 ? QJsonArray{"8001"} : QJsonArray{}}});

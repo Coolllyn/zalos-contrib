@@ -18,6 +18,8 @@
 namespace Zalos::Core::Views {
 
 namespace {
+
+constexpr int kViewerReachItems = 2000;
 constexpr std::array<qint64, 4> kTtlOptions{0, 86400000, 604800000, 1209600000};
 
 bool sharedRowIsVideo(const void* row) {
@@ -173,7 +175,7 @@ void ConversationInfoView::openViewer(const QString& msgId) {
         return;
     }
     const QVector<Models::SharedItem> shared = m_client->sharedMedia()->items(m_client->currentConversationId(),
-                                                                              Models::SharedKind::Media, 60);
+                                                                              Models::SharedKind::Media, kViewerReachItems);
     if (shared.isEmpty()) return;
     QVariantList items;
     items.reserve(shared.size());

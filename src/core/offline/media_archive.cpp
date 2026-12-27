@@ -843,7 +843,7 @@ void MediaArchive::pumpQueue() {
             continue;
         }
         task.attempts += 1;
-        if (task.attempts >= kMaxAttempts) {
+        if (task.attempts >= kMaxUnansweredAttempts) {
             markQueueState(task.urlHash, QStringLiteral("failed"), task.attempts, 0);
         } else {
             markQueueState(task.urlHash, QStringLiteral("pending"), task.attempts, now + retryDelayMs(task.attempts));

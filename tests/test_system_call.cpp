@@ -2131,8 +2131,8 @@ private slots:
         CallTexts texts;
         texts.setCalls(&bridge);
         const auto state = [&bridge](const char* phase, qint64 since) {
-            bridge.injectUiLineForTesting(QByteArray(R"({"type":"state","name":"Peer","phase":")") + phase
-                                          + R"(","since":)" + QByteArray::number(since) + "}");
+            const QJsonObject line{{"type", "state"}, {"name", "Peer"}, {"phase", phase}, {"since", since}};
+            bridge.injectUiLineForTesting(QJsonDocument(line).toJson(QJsonDocument::Compact));
         };
         state("outgoing", 0);
         QCOMPARE(texts.durationText(), QString());

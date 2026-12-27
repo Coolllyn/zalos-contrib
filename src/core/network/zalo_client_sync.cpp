@@ -138,12 +138,13 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& a
 void ZaloClient::clearThreadUpTo(const QString& threadId, const QString& lastMsgId) {
     m_messageModel->removeMessagesUpTo(threadId, lastMsgId);
     deleteLocalHistoryAsync(threadId, lastMsgId, false, [this, threadId, gen = m_logoutGen](bool ok) {
-        if (!ok || gen != m_logoutGen) return;
+        const bool cached = cacheUsable();
+        if ((!ok && cached) || gen != m_logoutGen) return;
         const auto& shown = m_messageModel->threadOf(threadId);
         const bool keeps = std::any_of(shown.cbegin(), shown.cend(), [](const Models::MessageItem& item) {
             return !item.id.startsWith(QLatin1String("sys-"));
         });
-        if (keeps || (m_offlineStore && !m_offlineStore->dropEmptyConversation(threadId))) return;
+        if (keeps || (cached && !m_offlineStore->dropEmptyConversation(threadId))) return;
         forgetConversation(threadId);
         m_cacheMerged.remove(threadId);
         m_reactionBoard->refreshUnread();

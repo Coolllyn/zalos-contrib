@@ -4157,6 +4157,24 @@ Item {
         QTRY_COMPARE_WITH_TIMEOUT(api.count(QStringLiteral("/api/setting/update")), 1, 3000);
     }
 
+    void testMemoryTrimEndsShownTyping() {
+        ZaloClient client;
+        Zalos::Core::Models::ConversationItem chat;
+        chat.id = QStringLiteral("u-peer-test");
+        chat.name = QStringLiteral("Fixture Peer");
+        auto* model = client.conversationModel();
+        model->setConversations({chat});
+        model->setCategoryFilter(QString());
+        const auto shownTyping = [model]() {
+            return model->data(model->index(0, 0), Zalos::Core::Models::ConversationModel::IsTypingRole).toBool();
+        };
+        client.presence()->handleTyping(chat.id, chat.id, false);
+        QVERIFY(shownTyping());
+        client.presence()->trimMemory();
+        QVERIFY(!client.presence()->isTyping(chat.id));
+        QVERIFY(!shownTyping());
+    }
+
     void testLogoutForgetsConversationPresenceAndSettingState() {
         TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
             return r.target.contains(QStringLiteral("/api/archivedchat/update")) ? QByteArray() : TestSupport::jsonEnvelope(1);

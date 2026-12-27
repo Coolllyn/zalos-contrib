@@ -388,6 +388,8 @@ bool MobileHistorySync::keepNoisedIds(const QStringList& asked, const QJsonValue
             const QString noised = map.value(plain).toVariant().toString();
             if (!noised.isEmpty()) m_ids.insert(plain, noised);
         }
+    } else {
+        return asked.isEmpty();
     }
     return true;
 }

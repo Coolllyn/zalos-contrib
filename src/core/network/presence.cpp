@@ -46,8 +46,12 @@ void Presence::pause() {
 }
 
 void Presence::trimMemory() {
+    const bool wasTyping = !m_typingUntil.isEmpty();
+    for (auto it = m_typingUntil.cbegin(); it != m_typingUntil.cend(); ++it) m_conversations->setTyping(it.key(), false);
+    m_typingTimer->stop();
     m_typingUntil.clear();
     m_typingUser.clear();
+    if (wasTyping) emit statusChanged();
 }
 
 void Presence::setOnlineIds(const QSet<QString>& ids) {
