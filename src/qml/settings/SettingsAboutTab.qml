@@ -154,6 +154,12 @@ ColumnLayout {
     }
 
     ColumnLayout {
+        visible: ZaloClient.updates.canInAppUpdate
+                 || ZaloClient.updates.updateInstalledRestartRequired
+                 || ZaloClient.updates.updatingApp
+                 || ZaloClient.updates.updateStatus !== ""
+                 || ZaloClient.updates.updateManagedByStore
+                 || (ZaloClient.updates.updateAvailable && (ZaloClient.updates.updateUrl !== "" || ZaloClient.updates.packageKind === "nix"))
         Layout.fillWidth: true
         spacing: 10
 
@@ -242,8 +248,6 @@ ColumnLayout {
             color: ThemeManager.secondaryTextColor
         }
     }
-
-    ZDivider {}
 
     Flow {
         Layout.fillWidth: true

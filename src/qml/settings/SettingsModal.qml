@@ -74,7 +74,7 @@ Item {
             return;
         }
         const flick = settingsScroll;
-        const pad = contentContainer.contentPadding;
+        const pad = contentContainer.topPadding;
         const maxY = flick.contentHeight - flick.height;
         const y = PopupPlacement.mapY(target, contentContainer, 0, 0) - pad;
         flick.contentY = Math.max(0, Math.min(y, maxY));
@@ -134,7 +134,7 @@ Item {
                        + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
                        + Theme.dp(14)
         Layout.preferredHeight: Theme.dp(40)
-        radius: Theme.dp(8)
+        radius: Theme.radiusSmall
         color: active ? (ThemeManager.selectedColor)
                       : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
 
@@ -189,8 +189,8 @@ Item {
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
         width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(820)))
         height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32),
-                                     Math.max(Theme.dp(520), Theme.dp(52) + contentContainer.implicitHeight + Theme.dp(8),
-                                              Theme.dp(78) + tabColumn.implicitHeight)))
+                                     Math.max(Theme.dp(500), Theme.dp(44) + contentContainer.implicitHeight + Theme.dp(8),
+                                              Theme.dp(36) + tabColumn.implicitHeight)))
         Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         radius: fullWindow ? 0 : Theme.radiusLarge
         color: ThemeManager.surfaceColor
@@ -203,78 +203,43 @@ Item {
             onWheel: function(wheel: WheelEvent): void { wheel.accepted = true; }
         }
 
-        ColumnLayout {
+        Item {
+            id: contentFrame
             anchors.fill: parent
             anchors.margins: dialogCard.fullWindow ? 0 : 1
-            spacing: 0
 
-            Item {
-                id: settingsHeaderBar
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.dp(52)
-
-                ZText {
-                    anchors.left: settingsHeaderBar.left
-                    anchors.leftMargin: Theme.dp(20)
-                    anchors.right: closeButton.left
-                    anchors.rightMargin: Theme.dp(12)
-                    anchors.verticalCenter: settingsHeaderBar.verticalCenter
-                    text: I18n.t("Cài đặt", "Settings")
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Theme.fontTitle
-                    elide: Text.ElideRight
-                }
-
-                ZIconButton {
-                    id: closeButton
-                    anchors.right: settingsHeaderBar.right
-                    anchors.rightMargin: Theme.dp(12)
-                    anchors.verticalCenter: settingsHeaderBar.verticalCenter
-                    width: Theme.dp(32)
-                    height: Theme.dp(32)
-                    iconName: "close"
-                    iconSize: 14
-                    iconColor: ThemeManager.secondaryTextColor
-                    tooltip: I18n.t("Đóng", "Close")
-                    onClicked: ZaloClient.ui.closeSettings()
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 0
+            Rectangle {
+                id: navRail
+                objectName: "settingsNavRail"
+                readonly property int naturalWidth: Math.max(
+                    Theme.dp(196),
+                    Math.ceil(tabColumn.implicitWidth) + Theme.dp(18) + (tabFlick.contentHeight > tabFlick.height ? Theme.dp(8) : 0)
+                )
+                anchors.left: contentFrame.left
+                anchors.top: contentFrame.top
+                anchors.bottom: contentFrame.bottom
+                width: root.compact ? Theme.dp(56) : navRail.naturalWidth
+                color: "transparent"
 
                 Rectangle {
-                    id: navRail
-                    objectName: "settingsNavRail"
-                    readonly property int naturalWidth: Math.max(
-                        Theme.dp(196),
-                        Math.ceil(tabColumn.implicitWidth) + Theme.dp(17) + (tabFlick.contentHeight > tabFlick.height ? Theme.dp(8) : 0)
-                    )
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: root.compact ? Theme.dp(56) : navRail.naturalWidth
-                    Layout.minimumWidth: root.compact ? Theme.dp(56) : navRail.naturalWidth
-                    color: "transparent"
-
-                    Rectangle {
-                        antialiasing: true
-                        objectName: "settingsNavDivider"
-                        x: navRail.width - 1
-                        y: tabFlick.y
-                        width: 1
-                        height: Math.min(tabColumn.implicitHeight, tabFlick.height)
-                        color: ThemeManager.borderColor
-                    }
+                    id: navCard
+                    anchors.left: navRail.left
+                    anchors.right: navRail.right
+                    anchors.top: navRail.top
+                    anchors.leftMargin: root.compact ? Theme.dp(6) : Theme.dp(10)
+                    anchors.topMargin: Theme.dp(12)
+                    height: Math.min(tabColumn.implicitHeight + Theme.dp(12), Math.max(0, navRail.height - Theme.dp(24)))
+                    radius: Theme.radiusMedium
+                    color: ThemeManager.cardBackgroundColor
 
                     Flickable {
                         id: tabFlick
                         ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-                        anchors.fill: parent
-                        anchors.topMargin: Theme.dp(12)
-                        anchors.bottomMargin: Theme.dp(12)
-                        anchors.leftMargin: Theme.dp(8)
-                        anchors.rightMargin: Theme.dp(9)
+                        anchors.fill: navCard
+                        anchors.topMargin: Theme.dp(6)
+                        anchors.bottomMargin: Theme.dp(6)
+                        anchors.leftMargin: Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(4)
                         contentHeight: tabColumn.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
@@ -311,6 +276,34 @@ Item {
                         }
                     }
                 }
+            }
+
+            ColumnLayout {
+                anchors.left: navRail.right
+                anchors.right: contentFrame.right
+                anchors.top: contentFrame.top
+                anchors.bottom: contentFrame.bottom
+                spacing: 0
+
+                Item {
+                    id: settingsCloseBar
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.dp(44)
+
+                    ZIconButton {
+                        id: closeButton
+                        anchors.right: settingsCloseBar.right
+                        anchors.rightMargin: Theme.dp(12)
+                        anchors.verticalCenter: settingsCloseBar.verticalCenter
+                        width: Theme.dp(32)
+                        height: Theme.dp(32)
+                        iconName: "close"
+                        iconSize: 14
+                        iconColor: ThemeManager.secondaryTextColor
+                        tooltip: I18n.t("Đóng", "Close")
+                        onClicked: ZaloClient.ui.closeSettings()
+                    }
+                }
 
                 ZScrollView {
                     id: settingsScroll
@@ -325,9 +318,10 @@ Item {
                     Item {
                         id: contentContainer
                         width: settingsScroll.availableWidth
-                        implicitHeight: tabLoader.implicitHeight + 2 * contentPadding
+                        implicitHeight: tabLoader.implicitHeight + contentContainer.topPadding + contentContainer.contentPadding
 
                         readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(20)
+                        readonly property int topPadding: Theme.dp(4)
 
                         function syncTabProps(): void {
                             if (!tabLoader.item) return;
@@ -349,7 +343,7 @@ Item {
                         Loader {
                             id: tabLoader
                             x: contentContainer.contentPadding
-                            y: contentContainer.contentPadding
+                            y: contentContainer.topPadding
                             width: contentContainer.width - 2 * contentContainer.contentPadding
                             source: root.currentPage !== "" ? Qt.resolvedUrl(root.currentPage) : ""
                             onLoaded: {
