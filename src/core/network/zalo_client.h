@@ -929,7 +929,7 @@ private:
     QString refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview);
     void attachPoll(const IncomingBatch& batch, const QString& threadId, Models::MessageItem* item);
     void recordIncoming(const IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item, const QString& preview,
-                        bool fresh, bool quiet);
+                        bool fresh, bool quiet, bool alreadyRead);
     void queueNotice(IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item, const QString& preview);
     void announceIncoming(const IncomingBatch& batch);
     void saveColdThreads(const IncomingBatch& batch);

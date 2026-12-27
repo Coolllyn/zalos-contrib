@@ -184,9 +184,11 @@ void ZaloClient::ingestMessage(IncomingBatch& batch, const QJsonObject& msg) {
         }
     }
     const bool quiet = isQuietMessageType(msg.value("msgType").toString()) || item.extra.contains(QStringLiteral("pollEvent"));
-    recordIncoming(batch, threadId, item, preview, fresh, quiet);
+    const qulonglong numericId = numericMessageId(item.id);
+    const bool alreadyRead = numericId > 0 && numericId <= m_readState->pointOf(threadId);
+    recordIncoming(batch, threadId, item, preview, fresh, quiet, alreadyRead);
     if (!item.isMine && item.messageType == QLatin1String("call")) batch.noticeSourcesDirty = true;
-    if (fresh && !quiet) queueNotice(batch, threadId, item, preview);
+    if (fresh && !quiet && !alreadyRead) queueNotice(batch, threadId, item, preview);
 }
 
 QString ZaloClient::refuseIncoming(IncomingBatch& batch, const QString& threadId, Models::MessageItem* item, QString* preview) {
@@ -226,7 +228,7 @@ void ZaloClient::attachPoll(const IncomingBatch& batch, const QString& threadId,
 }
 
 void ZaloClient::recordIncoming(const IncomingBatch& batch, const QString& threadId, const Models::MessageItem& item,
-                                const QString& preview, bool fresh, bool quiet) {
+                                const QString& preview, bool fresh, bool quiet, bool alreadyRead) {
     const QString prefix = previewPrefixFor(item, batch.isGroup);
     if (item.isMine && item.tsOrigin == Models::TsOrigin::Server && m_conversationModel->lastTsOf(threadId) > item.ts) {
         m_conversationModel->replaceLastTs(threadId, m_messageModel->provisionalTsOf(threadId, item.id, item.cliMsgId), item.ts);
@@ -240,7 +242,6 @@ void ZaloClient::recordIncoming(const IncomingBatch& batch, const QString& threa
     }
     const qulonglong numericId = numericMessageId(item.id);
     const bool viewing = threadId == m_currentConvId && m_windowViewing;
-    const bool alreadyRead = numericId > 0 && numericId <= m_readState->pointOf(threadId);
     const bool unread = fresh && !quiet && !viewing && !alreadyRead;
     if (fresh && viewing && numericId > 0) m_readState->advancePoint(threadId, item.id);
     m_conversationModel->recordMessage(threadId, preview, prefix, item.ts, unread, unread && mentionsUser(item, m_myUid));
