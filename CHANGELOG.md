@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Start Hidden When Maximized:** Zalos set to start hidden no longer opens its window because it was maximized last time.
 - **Typing Indicator:** a chat no longer keeps saying someone is typing after Zalos frees memory in the background.
 - **Contacts Search in Narrow Windows:** the search box in Contacts now works when the window is narrow.
+- **Contacts Search Starts at the Top:** searching or switching lists in Contacts after scrolling down now shows the first result instead of staying in the middle.
 - **Spreadsheet Cells Paste as Text:** pasting something that was copied as both text and a picture, such as cells of a table, now puts the text in the message box instead of a picture.
 - **Waiting Pictures and Files Stay in Their Chat:** switching to another chat no longer drops the pictures and files you had not sent yet. They are there again when you come back, until you close Zalos.
 - **Pasted Pictures Are Kept Longer:** a pasted picture or screenshot that waited more than 15 minutes in the message box could be cleaned up before you sent it. It is now kept for a day.

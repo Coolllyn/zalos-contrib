@@ -342,6 +342,11 @@ Rectangle {
                             ZaloClient.openContactAtRow(index);
                         }
 
+                        Connections {
+                            target: ZaloClient.contactModel
+                            function onFilterChanged(): void { contactsList.positionViewAtBeginning(); }
+                        }
+
                         section.property: "name"
                         section.criteria: ViewSection.FirstCharacter
                         section.delegate: Item {
