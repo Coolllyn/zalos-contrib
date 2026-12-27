@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "zrtc_media.h"
+#include "zrtc_media_internal.h"
 
 #include "js.h"
 #include "log.h"
@@ -23,21 +24,16 @@
 
 namespace zcall {
 
+using namespace media_internal;
+
 namespace {
 
 constexpr int kInitWaitMs = 600;
-constexpr int kInitRetryMs = 1000;
-constexpr int kInitTries = 3;
 constexpr int kPingIntervalMs = 6000;
 constexpr int kTwccIntervalMs = 50;
 constexpr int kRtcpReportIntervalMs = 1000;
 constexpr double kPliMinGapMs = 1000;
 constexpr double kRtcpLogMs = 5000;
-constexpr int kVideoBurst = 8;
-constexpr int kShareBurst = 6;
-constexpr std::size_t kMaxVOutQueue = 240;
-constexpr std::size_t kMaxShareQueue = 240;
-constexpr double kVideoTxLogMs = 5000;
 constexpr double kAudioTxLogMs = 10000;
 constexpr int kSpeakDbov = 50;
 constexpr int kStatusIntervalMs = 1000;
@@ -46,14 +42,6 @@ constexpr int kP2pBindFastMs = 100;
 constexpr int kP2pBindSlowMs = 400;
 constexpr double kP2pBindGiveUpMs = 15000;
 constexpr uint32_t kAudioTs = 320;
-
-bool envIs(const char* name, const char* value) { return qEnvironmentVariable(name) == QLatin1String(value); }
-
-int groupPingMs() {
-    const QString v = qEnvironmentVariable("ZCALL_GROUP_PING_MS");
-    const double d = js::number(QJsonValue(v));
-    return v.isEmpty() || !std::isfinite(d) || d <= 0 ? 5000 : int(d);
-}
 
 int pingIntervalMs() {
     const int ms = envInt("ZCALL_PING_MS", kPingIntervalMs);
@@ -105,18 +93,6 @@ QStringList groupAudioArgs(const QJsonObject& c) {
     if (c.value("audioHighPassFilter") == false) a << "--no-high-pass";
     return a;
 }
-
-std::optional<std::pair<int, int>> sizeOf(int res) {
-    switch (res) {
-    case 240: return std::make_pair(426, 240);
-    case 360: return std::make_pair(640, 360);
-    case 480: return std::make_pair(848, 480);
-    case 720: return std::make_pair(1280, 720);
-    default: return std::nullopt;
-    }
-}
-
-uint32_t u32mod(double v) { return js::toUint32(v); }
 
 std::optional<Unprotected> unprotectWithTracker(const QByteArray& rtp, const SrtpKeys& srtp,
                                                 const RocTracker& tracker, uint32_t* outRoc) {

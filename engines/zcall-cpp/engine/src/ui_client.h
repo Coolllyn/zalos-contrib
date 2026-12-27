@@ -44,6 +44,7 @@ public:
 
 private:
     void setState(const QJsonObject& s);
+    void sendState();
     void send(const QJsonObject& msg);
     void onData();
     void onAction(const QJsonObject& m);

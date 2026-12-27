@@ -282,8 +282,12 @@ Item {
                     }
                 }
                 ZLoadingRow {
-                    visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded
+                    visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded && !ZaloClient.groupAdmin.pendingFailed
                     text: I18n.t("Đang tải…", "Loading…")
+                }
+                SettingsSectionHint {
+                    visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && !ZaloClient.groupAdmin.pendingLoaded && ZaloClient.groupAdmin.pendingFailed
+                    text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
                 }
                 SettingsSectionHint {
                     visible: root.canEdit && ZaloClient.social.groupPending.length === 0 && ZaloClient.groupAdmin.pendingLoaded
@@ -314,8 +318,12 @@ Item {
                           + (ZaloClient.social.groupBlocked.length > 0 ? " (" + ZaloClient.social.groupBlocked.length + ")" : "")
                 }
                 ZLoadingRow {
-                    visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded
+                    visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded && !ZaloClient.groupAdmin.blockedFailed
                     text: I18n.t("Đang tải…", "Loading…")
+                }
+                SettingsSectionHint {
+                    visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && !ZaloClient.groupAdmin.blockedLoaded && ZaloClient.groupAdmin.blockedFailed
+                    text: I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
                 }
                 SettingsSectionHint {
                     visible: root.canEdit && ZaloClient.social.groupBlocked.length === 0 && ZaloClient.groupAdmin.blockedLoaded

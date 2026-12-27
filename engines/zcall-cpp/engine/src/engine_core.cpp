@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "engine_core.h"
+#include "engine_internal.h"
 
 #include "group_invites.h"
 
@@ -10,7 +11,6 @@
 #include <QJsonDocument>
 #include <QRandomGenerator>
 #include <QTimer>
-#include <utility>
 
 #include <algorithm>
 #include <cmath>
@@ -18,35 +18,19 @@
 
 namespace zcall {
 
+using namespace internal;
+
 namespace {
 
-bool plainGroupMedia(const NegotiatedParams& p) {
-    return p.group && js::string(p.config.value("srtpKey")).isEmpty();
-}
-
-constexpr double kGroupMediaIdleMs = 10000;
 constexpr double kEndedCallTtlMs = 60000;
 constexpr size_t kMaxEndedCalls = 256;
 constexpr size_t kMaxMemberVideos = 64;
 const QString kCodec = QStringLiteral("[{\"dynamicFptime\":0,\"frmPtime\":20,\"name\":\"opus/16000/1\",\"payload\":112}]\n");
 
-int envMs(const char* name, int fallback) {
-    const double d = js::number(QJsonValue(qEnvironmentVariable(name)));
-    if (!qEnvironmentVariableIsSet(name)) return fallback;
-    return std::isfinite(d) && d != 0 ? int(d) : fallback;
-}
-
 const int kCallSetupTimeoutMs = envMs("ZCALL_SETUP_TIMEOUT_MS", 15000);
-const int kRingTimeoutMs = envMs("ZCALL_RING_TIMEOUT_MS", 45000);
+const int kRingTimeoutMs = ringTimeoutMs();
 
-QString str(const QJsonValue& v) { return js::string(v); }
-QString strOr(const QJsonValue& v, const QString& f = QString()) { return js::stringOr(v, f); }
-double num(const QJsonValue& v) { return js::number(v); }
-double jsOr0(double d) { return (std::isnan(d) || d == 0) ? 0 : d; }
-QString fmtNum(double d) { return js::numberString(d); }
-bool isNum(const QJsonValue& v, double n) { return v.isDouble() && v.toDouble() == n; }
 bool hasVideo(const Call& c) { return isNum(c.type, 3) || c.videoUpgraded; }
-
 
 }
 
@@ -501,6 +485,7 @@ void EngineCore::answer(bool camStartOff) {
         m_media->start(QStringLiteral("callee"), strOr(c->server.value("rtpaddr")));
         m_ui->status(QStringLiteral("connected"), c->startedAt);
         if (c->cameraOff) camMic(false);
+        if (c->muted || c->held) micState(false);
     });
 }
 
@@ -651,6 +636,7 @@ void EngineCore::connectCaller(const QString& rtpSerIp) {
     c->startedMono = now();
     m_media->start(c->role, rtpSerIp);
     send(QStringLiteral("sendSignal"), 408, {{"callId", c->callId}, {"calleeId", c->peerId}});
+    if (c->muted) micState(false);
     if (isNum(c->type, 3)) {
         camMic();
         std::weak_ptr<Call> weak = c;
@@ -1040,15 +1026,25 @@ void EngineCore::uiRecord(bool on) {
     m_media->setRecording(on);
 }
 void EngineCore::uiMute(bool on) {
-    m_media->setMute(on);
-    if (m_call) m_call->muted = on;
-    if (m_call && m_call->group) {
+    const CallPtr c = m_call;
+    if (!c) {
+        m_media->setMute(on);
+        return;
+    }
+    c->muted = on;
+    applyMicMute(*c);
+    if (c->group) {
         log(QStringLiteral("group mute %1").arg(on ? QStringLiteral("on") : QStringLiteral("off")));
         groupBroadcast();
-    } else {
-        micState(!on);
     }
 }
+
+void EngineCore::applyMicMute(const Call& c) {
+    const bool silent = c.muted || c.held;
+    m_media->setMute(silent);
+    if (!c.group) micState(!silent);
+}
+
 void EngineCore::uiHold(bool on) {
     const CallPtr c = m_call;
     if (!c || c->group || c->state != QLatin1String("connected") || c->held == on || c->holdPending) return;
@@ -1067,8 +1063,7 @@ void EngineCore::onHoldReply(bool wanted, const QJsonObject& data) {
         return;
     }
     c->held = wanted;
-    m_media->setMute(wanted || c->muted);
-    micState(!(wanted || c->muted));
+    applyMicMute(*c);
     m_ui->extra(QStringLiteral("held"), wanted);
 }
 

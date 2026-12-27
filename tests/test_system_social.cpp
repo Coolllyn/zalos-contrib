@@ -13,6 +13,7 @@
 #include "core/network/blocked_users.h"
 #include "core/network/composer_suggestions.h"
 #include "core/network/message_parser.h"
+#include "core/network/message_scheduler.h"
 #include "core/views/social_views.h"
 #include "core/network/friend_requests.h"
 #include "core/network/people_finder.h"
@@ -4153,6 +4154,114 @@ Item {
         QCOMPARE(shown({named, named, named, named, named, named}, 6), 3);
         QCOMPARE(shown({named, named, named, named, named, named}, 4), 4);
         QCOMPARE(shown({}, 6), 0);
+    }
+
+    void testGroupListsSurviveAFailedReload() {
+        bool failing = true;
+        TestSupport::LoopbackApi api([&failing](const TestSupport::LoopbackApi::Request& r) {
+            if (failing) return TestSupport::jsonEnvelope(1);
+            if (r.target.contains(QStringLiteral("/api/group/pending-mems/list")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"users", QJsonArray{QJsonObject{{"uid", "u-asker"}, {"dpn", "Fixture Asker"}}}}});
+            if (r.target.contains(QStringLiteral("/api/group/blockedmems/list")))
+                return TestSupport::jsonEnvelope(0, QJsonObject{{"blocked_members", QJsonArray{QJsonObject{{"id", "u-barred"}, {"dName", "Fixture Barred"}}}}});
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setAppLanguage("en");
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-lists", QJsonObject{
+            {"name", "Fixture Lists Group"}, {"totalMember", 2}, {"creatorId", "u-me"},
+            {"memVerList", QJsonArray{"u-me_0", "u-peer_0"}}}}});
+        int notices = 0;
+        connect(&client, &ZaloClient::notice, &client, [&notices](const QString& text) {
+            if (text.contains(QStringLiteral("group's lists"))) ++notices;
+        });
+        GroupAdmin* admin = client.groupAdmin();
+
+        admin->openManage(QStringLiteral("g-lists"));
+        QTRY_VERIFY_WITH_TIMEOUT(admin->pendingFailed() && admin->blockedFailed(), 5000);
+        QVERIFY(!admin->pendingLoaded());
+        QVERIFY(!admin->blockedLoaded());
+        QCOMPARE(notices, 1);
+
+        failing = false;
+        admin->reload();
+        QTRY_VERIFY_WITH_TIMEOUT(admin->pendingLoaded() && admin->blockedLoaded(), 5000);
+        QVERIFY(!admin->pendingFailed() && !admin->blockedFailed());
+
+        failing = true;
+        admin->reload();
+        QTRY_VERIFY_WITH_TIMEOUT(admin->pendingFailed() && admin->blockedFailed(), 5000);
+        QCOMPARE(admin->pending().size(), 1);
+        QCOMPARE(admin->blocked().size(), 1);
+        QCOMPARE(notices, 2);
+    }
+
+    void testRemindersSurviveAFailedReload() {
+        const QJsonObject reminder{{"id", "rem-kept"}, {"creatorId", "u-peer"},
+            {"startTime", double(QDateTime::currentMSecsSinceEpoch() + 86400000)}, {"params", QJsonObject{{"title", "Fixture reminder"}}}};
+        bool failing = false;
+        int refused = 0;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("listReminder"))) return TestSupport::jsonEnvelope(0, QJsonArray{});
+            if (!failing) return TestSupport::jsonEnvelope(0, QJsonArray{reminder});
+            ++refused;
+            return TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-kept", QJsonObject{{"name", "Fixture Group"}, {"totalMember", 2},
+            {"creatorId", "u-peer"}, {"memVerList", QJsonArray{"u-peer_0", "u-me_0"}}}}});
+        client.selectConversation(QStringLiteral("g-kept"), QStringLiteral("Fixture Group"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(client.reminderBoard()->items().size(), 1, 3000);
+
+        failing = true;
+        client.reminderBoard()->load();
+        QCOMPARE(client.reminderBoard()->items().size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(refused > 0, 3000);
+        QTest::qWait(200);
+        QCOMPARE(client.reminderBoard()->items().size(), 1);
+    }
+
+    void testScheduledMessagesAreNotResentAfterARestart() {
+        using Zalos::Core::Network::MessageScheduler;
+        const QString uid = QStringLiteral("u-sched-restart");
+        const QString conv = QStringLiteral("u-peer");
+        const auto forget = qScopeGuard([&uid]() {
+            MessageScheduler scheduler;
+            scheduler.setAccount(uid);
+            for (const QVariant& entry : scheduler.entriesFor(QStringLiteral("u-peer"))) scheduler.cancel(entry.toMap().value("id").toString());
+        });
+        const qint64 due = QDateTime::currentMSecsSinceEpoch() + 60000;
+        QList<MessageScheduler::Done> replies;
+        {
+            MessageScheduler scheduler;
+            scheduler.setAccount(uid);
+            QCOMPARE(scheduler.entriesFor(conv).size(), 0);
+            scheduler.setSender([&replies](const QString&, bool, const QString&, const QJsonArray&, int, MessageScheduler::Done done) {
+                replies.append(std::move(done));
+            });
+            QVERIFY(scheduler.schedule(conv, false, QStringLiteral("fixture first"), due));
+            QVERIFY(scheduler.schedule(conv, false, QStringLiteral("fixture second"), due));
+            scheduler.runDue(due);
+            QCOMPARE(replies.size(), 2);
+            replies.first()(true, QString(), 1);
+        }
+
+        int resent = 0;
+        MessageScheduler restarted;
+        restarted.setSender([&resent](const QString&, bool, const QString&, const QJsonArray&, int, MessageScheduler::Done) { ++resent; });
+        restarted.setAccount(uid);
+        restarted.runDue(due + 60000);
+        QCOMPARE(resent, 0);
+        const QVariantList left = restarted.entriesFor(conv);
+        QCOMPARE(left.size(), 1);
+        QCOMPARE(left.first().toMap().value("text").toString(), QStringLiteral("fixture second"));
+        QCOMPARE(left.first().toMap().value("state").toString(), QStringLiteral("failed"));
     }
 };
 

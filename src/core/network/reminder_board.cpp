@@ -25,12 +25,12 @@ void ReminderBoard::reset() {
 void ReminderBoard::conversationOpened() {
     m_loadedConversation = conversation();
     closeDetail();
+    m_items.clear();
+    emit changed();
     load();
 }
 
 void ReminderBoard::load() {
-    m_items.clear();
-    emit changed();
     ZaloSession* s = session();
     const QString conv = conversation();
     if (!s || conv.isEmpty()) return;
@@ -49,12 +49,14 @@ void ReminderBoard::applyList(const QString& conv, bool ok, const QJsonValue& da
             break;
         }
     }
-    m_items.clear();
-    for (const QJsonValue& row : std::as_const(rows)) {
-        const QVariantMap reminder = reminderFromJson(row.toObject());
-        if (!reminder.isEmpty()) m_items.append(reminder);
+    if (ok) {
+        m_items.clear();
+        for (const QJsonValue& row : std::as_const(rows)) {
+            const QVariantMap reminder = reminderFromJson(row.toObject());
+            if (!reminder.isEmpty()) m_items.append(reminder);
+        }
+        emit changed();
     }
-    emit changed();
 
     const QString detailId = m_detail.value("id").toString();
     if (detailId.isEmpty() || m_detail.value("convId").toString() != conv) return;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "zrtc_media.h"
+#include "zrtc_media_internal.h"
 
 #include "js.h"
 #include "log.h"
@@ -12,13 +13,7 @@
 
 namespace zcall {
 
-namespace {
-
-bool envIs(const char* name, const char* value) { return qEnvironmentVariable(name) == QLatin1String(value); }
-
-uint32_t u32mod(double v) { return js::toUint32(v); }
-
-}
+using namespace media_internal;
 
 void ZrtcMedia::prepareGroup(int i, std::function<void(std::optional<InitReply>)> done) {
     const QString forced = qEnvironmentVariable("ZCALL_GROUP_INIT_LAYOUT");

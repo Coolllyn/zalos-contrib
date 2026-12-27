@@ -149,49 +149,18 @@ void MobileHistorySync::startV2Fallback(const QString& why) {
 }
 
 void MobileHistorySync::resetV2Run() {
+    resetV2State();
     m_v2Active = true;
-    m_v2Phase = V2Phase::Conversation;
-    m_v2ConvCursor = 0;
-    m_v2UssIdx = 0;
-    m_v2PendingConvs.clear();
-    m_v2PendingConvKeys.clear();
-    m_v2Checkpoints.clear();
-    m_v2SessionPartial = false;
-    m_v2StopNote.clear();
-    m_v2SessionStart = 0;
-    m_v2Conversations.clear();
-    m_ids.clear();
-    m_v2OpenSyncIds.clear();
-    m_v2ConversationSyncId.clear();
-    m_v2UnresolvedIds.clear();
     m_v2OwnGlobalId.clear();
     m_v2PartialSessions = 0;
     m_v2SessionRetries = 0;
-    m_v2Parsing = false;
-    m_v2MetaDecoding = false;
-    m_v2Spooled.clear();
     m_v2SpoolSeq = 0;
-    m_v2Stream.reset();
-    m_v2BatchPartitions = 0;
-    m_v2ChunkFirstPartition = 0;
     m_v2PeakRows = 0;
     m_sessionTicks0 = 0;
     m_sessionConvert0 = m_sessionSave0 = 0;
     m_sessionFailed0 = 0;
-    m_v2Importing = false;
-    m_importV2Rows = true;
-    m_rowsPerTick = 50;
-    m_importTicks = 0;
-    m_importConvertMs = m_importSaveMs = 0;
     m_lastProgress = 0;
-    m_conversations.clear();
-    m_importedMessages = 0;
-    m_importedConversations = 0;
-    m_importedConvKeys.clear();
-    m_skipped = 0;
-    m_skipReasons.clear();
-    m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
-    m_ingestReasons.clear();
+    resetImportCounters(true);
 }
 
 void MobileHistorySync::sendV2ConversationRequest() {
@@ -941,6 +910,16 @@ QString MobileHistorySync::v2PartialStatus(bool english, int conversationsDone, 
         .arg(conversationsTotal);
 }
 
+QString MobileHistorySync::v2UnfinishedStatus(bool english, int conversations) {
+    if (conversations <= 0) {
+        return english ? QStringLiteral("Some conversations may be missing. Sync again to get the rest.")
+                       : QStringLiteral("Có thể còn thiếu một số hội thoại. Bấm Đồng bộ lại để lấy tiếp.");
+    }
+    return (english ? QStringLiteral("Up to %1 conversations may be missing messages. Sync again to get the rest.")
+                    : QStringLiteral("Có thể còn thiếu tin nhắn ở tối đa %1 hội thoại. Bấm Đồng bộ lại để lấy tiếp."))
+        .arg(conversations);
+}
+
 void MobileHistorySync::endV2OnStall(const QString& failure) {
     if (m_v2Phase != V2Phase::Message || !v2StallEndsPartially(m_v2SessionStart)) {
         fail(failure);
@@ -949,7 +928,7 @@ void MobileHistorySync::endV2OnStall(const QString& failure) {
     log(QStringLiteral("v2 stopped early: no answer, conversations done=%1 of %2")
             .arg(m_v2SessionStart).arg(m_v2PendingConvs.size()));
     m_timeout.stop();
-    m_v2StopNote = v2PartialStatus(m_lang == "en", m_v2SessionStart, int(m_v2PendingConvs.size()));
+    m_stopNote = v2PartialStatus(m_lang == "en", m_v2SessionStart, int(m_v2PendingConvs.size()));
     releaseV2Sessions(1);
     m_v2Active = false;
     m_v2Stream.reset();
@@ -1335,6 +1314,16 @@ void MobileHistorySync::maybeFinishV2() {
     m_v2SessionRetries = 0;
     const int sessionStoreFailures = m_storeFailed - m_sessionFailed0;
     m_sessionFailed0 = m_storeFailed;
+    if (m_v2SessionPartial) {
+        ++m_v2PartialSessions;
+        if (m_v2Phase == V2Phase::Message) m_v2UnfinishedConvs += m_v2ConvCursor - m_v2SessionStart;
+        else m_v2ListPartial = true;
+    }
+    if (m_v2ListPartial && m_v2PendingConvs.isEmpty() && m_v2Phase == V2Phase::Conversation) {
+        fail(L("Điện thoại chưa gửi được danh sách hội thoại. Hãy mở Zalo trên điện thoại rồi thử lại.",
+               "The phone couldn't send its list of conversations. Open Zalo on your phone and try again."));
+        return;
+    }
     if (m_v2Phase == V2Phase::Message && m_saveCheckpoints) {
         const auto marks = v2SessionCheckpoints(m_v2PendingConvs, m_v2SessionStart, m_v2ConvCursor, m_v2SessionPartial,
                                                   m_v2UnresolvedIds, sessionStoreFailures);
@@ -1363,6 +1352,9 @@ void MobileHistorySync::maybeFinishV2() {
     m_conversations.clear();
     log(QStringLiteral("v2 ids: resolved=%1 unresolved=%2 partial_sessions=%3")
             .arg(m_ids.size()).arg(m_v2UnresolvedIds.size()).arg(m_v2PartialSessions));
+    if (m_v2ListPartial || m_v2UnfinishedConvs > 0) {
+        m_stopNote = v2UnfinishedStatus(m_lang == QLatin1String("en"), m_v2ListPartial ? 0 : m_v2UnfinishedConvs);
+    }
     finishImport();
 }
 

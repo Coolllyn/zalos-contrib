@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
+#include "call_ui.h"
+#include "engine_core.h"
+#include "media.h"
 #include "wire/bytes.h"
 #include "wire/ipc_crypto.h"
 #include "wire/zrtp_packet.h"
@@ -53,6 +56,19 @@ struct EngineRun {
         out->write(ipcEncrypt(QJsonDocument(frame).toJson(QJsonDocument::Compact), key) + '$');
         out->flush();
     }
+};
+
+class MuteProbe : public MediaBackend {
+public:
+    void onNegotiated(const NegotiatedParams& params) override { muted = params.muted; }
+    void prepare(const QString&, std::function<void(std::optional<InitReply>)> done) override { ready = std::move(done); }
+    void start(const QString&, const QString&) override { started = true; }
+    void stop() override {}
+    void setMute(bool on) override { muted = on; }
+
+    bool muted{false};
+    bool started{false};
+    std::function<void(std::optional<InitReply>)> ready;
 };
 }
 
@@ -840,6 +856,68 @@ private Q_SLOTS:
         QVERIFY(run.proc.waitForFinished(1200));
         QCOMPARE(run.proc.exitStatus(), QProcess::NormalExit);
         QCOMPARE(run.proc.exitCode(), 0);
+    }
+
+    void microphoneStaysMutedWhileOnHold() {
+        QList<QJsonObject> frames;
+        MuteProbe media;
+        HeadlessUi ui;
+        EngineCore core([&frames](const QJsonObject& f) { frames.append(f); }, &media, &ui, false);
+        const auto peerMicState = [&frames]() {
+            int state = -1;
+            for (const QJsonObject& f : std::as_const(frames)) {
+                const QJsonObject data = f.value("data").toObject();
+                if (f.value("command").toInt() == 12006 && data.value("isOnMic").toInt() >= 0) state = data.value("isOnMic").toInt();
+            }
+            return state;
+        };
+        const auto holdReply = [&core](int command) {
+            core.onZaloFrame(QJsonObject{{"type", "recvSignal"}, {"command", command}, {"data", QJsonObject{{"callId", 1234567890}}}});
+        };
+
+        core.onZaloFrame(QJsonObject{
+            {"type", "control"},
+            {"data", QJsonObject{{"act", "request"},
+                                 {"data", QJsonObject{{"callId", 1234567890}, {"uidN", "999001"}, {"uidFrom", 999001}, {"uidTo", 111111},
+                                                      {"session", QString(41, QLatin1Char('a'))},
+                                                      {"rtpAddress", "10.0.0.1:4200"}, {"rtcpAddress", "10.0.0.1:4201"},
+                                                      {"params", QJsonObject{{"extendData", QJsonObject{{"callType", 0}}}}}}}}}});
+        core.answer();
+        QVERIFY(media.ready != nullptr);
+        core.uiMute(true);
+        frames.clear();
+        media.ready(std::nullopt);
+        QVERIFY(media.started);
+        QVERIFY(media.muted);
+        QCOMPARE(peerMicState(), 1);
+
+        core.uiMute(false);
+        QVERIFY(!media.muted);
+        QCOMPARE(peerMicState(), 0);
+
+        core.uiHold(true);
+        holdReply(411);
+        QVERIFY(media.muted);
+        QCOMPARE(peerMicState(), 1);
+
+        core.uiMute(true);
+        core.uiMute(false);
+        QVERIFY(media.muted);
+        QCOMPARE(peerMicState(), 1);
+
+        core.uiHold(false);
+        QVERIFY(media.muted);
+        holdReply(413);
+        QVERIFY(!media.muted);
+        QCOMPARE(peerMicState(), 0);
+
+        core.uiHold(true);
+        holdReply(411);
+        core.uiMute(true);
+        core.uiHold(false);
+        holdReply(413);
+        QVERIFY(media.muted);
+        QCOMPARE(peerMicState(), 1);
     }
 
     void cleanupTestCase() {

@@ -26,6 +26,16 @@ namespace {
 constexpr int kMaxStickerInfo = 2000;
 constexpr int kMaxStickerInFlight = 4;
 
+bool writeStickerInfo(const QString& path, const QHash<QString, QVariantMap>& info) {
+    QJsonObject o;
+    for (auto it = info.cbegin(); it != info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return false;
+    f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    return f.commit();
+}
+
 }
 
 QVariantMap StickerStore::describe(const QJsonObject& d) {
@@ -74,14 +84,7 @@ StickerStore::StickerStore(Hooks hooks, QObject* parent) : SessionService(hooks,
 StickerStore::~StickerStore() {
     if (!m_saveTimer.isActive()) return;
     m_saveTimer.stop();
-    if (m_cacheFile.isEmpty() || m_info.isEmpty()) return;
-    QJsonObject o;
-    for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
-    QDir().mkpath(QFileInfo(m_cacheFile).absolutePath());
-    QSaveFile f(m_cacheFile);
-    if (!f.open(QIODevice::WriteOnly)) return;
-    f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-    f.commit();
+    if (!m_cacheFile.isEmpty() && !m_info.isEmpty()) writeStickerInfo(m_cacheFile, m_info);
 }
 
 void StickerStore::setCacheFile(const QString& path) {
@@ -110,35 +113,19 @@ void StickerStore::loadCache() const {
     }
 }
 
-bool StickerStore::saveCache() {
+void StickerStore::saveCache() {
     ensureCacheLoaded();
     m_saveTimer.stop();
-    if (m_cacheFile.isEmpty()) return false;
-    const QString cacheFile = m_cacheFile;
-    QJsonObject o;
-    for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
+    if (m_cacheFile.isEmpty()) return;
     m_infoUnsaved = false;
-    QThreadPool::globalInstance()->start([cacheFile, o = std::move(o)]() {
-        QDir().mkpath(QFileInfo(cacheFile).absolutePath());
-        QSaveFile f(cacheFile);
-        if (!f.open(QIODevice::WriteOnly)) return;
-        f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-        f.commit();
-    });
-    return true;
+    QThreadPool::globalInstance()->start([path = m_cacheFile, info = m_info]() { writeStickerInfo(path, info); });
 }
 
 void StickerStore::releaseInfo() {
     if (m_info.isEmpty() || m_cacheFile.isEmpty()) return;
     if (m_infoUnsaved || !QFile::exists(m_cacheFile)) {
         m_saveTimer.stop();
-        QJsonObject o;
-        for (auto it = m_info.cbegin(); it != m_info.cend(); ++it) o.insert(it.key(), QJsonObject::fromVariantMap(it.value()));
-        QDir().mkpath(QFileInfo(m_cacheFile).absolutePath());
-        QSaveFile f(m_cacheFile);
-        if (!f.open(QIODevice::WriteOnly)) return;
-        f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-        if (!f.commit()) return;
+        if (!writeStickerInfo(m_cacheFile, m_info)) return;
         m_infoUnsaved = false;
     }
     m_info = {};

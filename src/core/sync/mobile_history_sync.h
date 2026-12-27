@@ -70,6 +70,8 @@ public:
     void importBackupForTesting(const QString& workDir, const QString& ownPlainUid, const QString& ownUid,
                                 const QHash<QString, QString>& ids);
 
+    void resolveBackupForTesting(const QString& workDir, const QString& ownPlainUid, const QString& ownUid);
+
     void start(const QString& myNoisedUid, const QString& pcName);
     void cancel();
     void handleControl(const QJsonObject& content);
@@ -114,6 +116,7 @@ public:
     static bool v2StallEndsPartially(int conversationsDone);
     static bool holdsImportingState(int current, int next, bool v2Active, bool importing);
     static QString v2PartialStatus(bool english, int conversationsDone, int conversationsTotal);
+    static QString v2UnfinishedStatus(bool english, int conversations);
     static int v2MessageSessionProgress(int conversationsDone, int conversationsTotal);
     static int v2DownloadProgress(bool v2Active, int batchType, int lastProgress);
     static int nextRowsPerTick(int current, qint64 elapsedMs);
@@ -175,6 +178,7 @@ private:
     void releaseV2ConversationSession();
     void sendV2ConversationRequest();
     void resetV2Run();
+    void resetV2State();
     void importV2Batch();
     void pumpV2();
     void startV2Parse();
@@ -204,7 +208,10 @@ private:
     void onBackupReady(const QJsonObject& data);
     void download();
     void decryptAndRead();
+    struct NoiseRun;
     void resolveIdsAndImport(const QSet<QString>& users, const QSet<QString>& groups);
+    void resolveNoiseBatch(const std::shared_ptr<NoiseRun>& run, int attempt);
+    bool keepNoisedIds(const QStringList& asked, const QJsonValue& answer);
     void importNextChunk();
     void cleanup();
 
@@ -242,6 +249,7 @@ private:
     QVector<BackupConversation> m_conversations;
     void readNextPage();
     void startBackupImport();
+    void resetImportCounters(bool v2Rows);
     QHash<QString, QString> m_ids;
     int m_importIndex{0};
     int m_importRowOffset{0};
@@ -270,6 +278,8 @@ private:
     QSet<QString> m_importedConvKeys;
     bool m_v2Importing{false};
     int m_v2PartialSessions{0};
+    int m_v2UnfinishedConvs{0};
+    bool m_v2ListPartial{false};
     int m_v2SessionRetries{0};
     QStringList m_v2Spooled;
     std::shared_ptr<V2BatchStream> m_v2Stream;
@@ -306,7 +316,7 @@ private:
     QVector<V2::ParsedSyncV2Conversation> m_v2PendingConvs;
     QHash<QString, qint64> m_v2Checkpoints;
     bool m_v2SessionPartial{false};
-    QString m_v2StopNote;
+    QString m_stopNote;
     std::function<QHash<QString, qint64>()> m_loadCheckpoints;
     std::function<void(const QHash<QString, qint64>&)> m_saveCheckpoints;
     std::function<QString(const QString&)> m_metaGet;

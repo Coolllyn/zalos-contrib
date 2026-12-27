@@ -41,9 +41,7 @@ void ElectronCallUi::setState(const QJsonObject& s) {
     m_state = s;
     if (m_plainMedia) m_state.insert(QStringLiteral("plainMedia"), true);
     m_hasState = true;
-    QJsonObject msg = m_state;
-    msg.insert(QStringLiteral("type"), QStringLiteral("state"));
-    send(msg);
+    sendState();
     if (m_fallback) {
         const QString phase = s.value(QStringLiteral("phase")).toString();
         if (phase == QLatin1String("outgoing")) {
@@ -52,6 +50,12 @@ void ElectronCallUi::setState(const QJsonObject& s) {
             m_fallback->status(s.value("statusCode").toString(), s.value("since").toDouble(), s.value("statusParams").toObject());
         }
     }
+}
+
+void ElectronCallUi::sendState() {
+    QJsonObject msg = m_state;
+    msg.insert(QStringLiteral("type"), QStringLiteral("state"));
+    send(msg);
 }
 
 void ElectronCallUi::send(const QJsonObject& msg) {
@@ -136,9 +140,7 @@ void ElectronCallUi::notice(const QString& code, const QJsonObject& params) {
     m_state.insert("noticeCode", code);
     m_state.insert("noticeParams", params);
     m_state.insert("notice", statusText(code, params));
-    QJsonObject msg = m_state;
-    msg.insert("type", "state");
-    send(msg);
+    sendState();
     if (m_fallback) m_fallback->status(code, m_state.value("since").toDouble(), params);
 }
 
@@ -147,9 +149,7 @@ void ElectronCallUi::setPlainMedia(bool on) {
     if (!m_hasState) return;
     if (on) m_state.insert("plainMedia", true);
     else m_state.remove("plainMedia");
-    QJsonObject msg = m_state;
-    msg.insert("type", "state");
-    send(msg);
+    sendState();
 }
 
 void ElectronCallUi::clearNotice() {
@@ -157,33 +157,25 @@ void ElectronCallUi::clearNotice() {
     m_state.remove("noticeCode");
     m_state.remove("noticeParams");
     m_state.remove("notice");
-    QJsonObject msg = m_state;
-    msg.insert("type", "state");
-    send(msg);
+    sendState();
 }
 
 void ElectronCallUi::micVolume(int pct) {
     if (!m_hasState) return;
     m_state.insert("micVolume", pct);
-    QJsonObject msg = m_state;
-    msg.insert("type", "state");
-    send(msg);
+    sendState();
 }
 
 void ElectronCallUi::micAutoGain(bool on) {
     if (!m_hasState) return;
     m_state.insert("micAutoGain", on);
-    QJsonObject msg = m_state;
-    msg.insert("type", "state");
-    send(msg);
+    sendState();
 }
 
 void ElectronCallUi::noiseSuppressionAvailable(bool available) {
     if (!m_hasState) return;
     m_state.insert("noiseSuppressionAvailable", available);
-    QJsonObject msg = m_state;
-    msg.insert("type", "state");
-    send(msg);
+    sendState();
 }
 
 void ElectronCallUi::micLevel(int level) { send(QJsonObject{{"type", "micLevel"}, {"level", level}}); }

@@ -5,7 +5,9 @@
 #include <QCache>
 #include <QFile>
 #include <QHash>
+#include <QList>
 #include <QMutex>
+#include <QPair>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -58,6 +60,8 @@ public:
 
     static constexpr int kMaxConcurrentDownloads = 2;
     static constexpr int kMaxAttempts = 3;
+    static constexpr int kMaxUnansweredAttempts = 12;
+    static constexpr qint64 kSslHostHoldMs = 6LL * 60 * 60 * 1000;
 
     explicit MediaArchive(QObject* parent = nullptr);
     ~MediaArchive() override;
@@ -95,7 +99,7 @@ public:
     static QStringList rekeyStatements();
     static QString pickStatement(const QStringList& quotedKinds, int excludedCount);
     void removeForMessage(const QString& convId, const QString& msgId, const QString& cliMsgId = QString());
-    bool reassignMessage(const QString& fromMsgId, const QString& toMsgId);
+    bool reassignMessages(const QVector<QPair<QString, QString>>& moves);
     void removeForConversation(const QString& convId);
     void removeForConversations(const QStringList& convIds);
 
@@ -126,7 +130,7 @@ public:
     QVector<MediaEntry> listEntries(const QSet<QString>& kinds) const;
     int mergeImportedMedia(const QString& extractedDir, const QString& importedIndexPath,
                            const std::atomic<bool>* cancel = nullptr, const std::function<void(qreal)>& progress = {},
-                           bool refreshStats = true);
+                           bool refreshStats = true, bool* complete = nullptr);
     static std::unique_ptr<MediaArchive> openWorker(const QString& accountDir);
     void reloadAfterImport();
 
@@ -143,6 +147,9 @@ public:
         return int(m_lookupCache.count());
     }
     int lookupDbReadsForTesting() const { return m_lookupDbReads.load(); }
+    int pumpDelayForTesting() const { return m_pumpTimer && m_pumpTimer->isActive() ? m_pumpTimer->remainingTime() : -1; }
+    void failHostForTesting(const QString& host) { holdSslHost(host); }
+    static qint64 retryDelayMs(int attempts);
     static constexpr int kLookupCacheEntries = 4000;
 
 signals:
@@ -190,12 +197,24 @@ private:
                          qint64 sizeBytes, qint64 msgTs);
     void schedulePump(int delayMs = 25);
     void pumpQueue();
+    QStringList enabledKinds() const;
+    QVariantList busyHashes() const;
+    void armRetryTimer();
+    void resumeAfterNetworkChange();
+    void noteNetworkResult(bool answered);
+    void holdSslHost(const QString& host);
+    qint64 sslHostHeldUntil(const QString& host);
+    bool deferHost(const PendingTask& task, qint64 untilMs);
+    bool beginWrite();
     void startTask(const PendingTask& task, const QUrl& requestUrl, int redirectsLeft);
     void markQueueState(const QString& urlHash, const QString& state, int attempts, qint64 nextRetryMs);
     void removeQueueEntry(const QString& urlHash);
     bool isRemoved(const QString& msgId, const QString& cliMsgId) const;
     void rememberRemoved(const QString& id);
     bool claimQueueOwner(PendingTask* task) const;
+    int commitImported(const QVector<MediaEntry>& entries);
+    void discardFiles(const QStringList& paths);
+    static void emptyTrash(const QString& accountDir);
     void removeFilesForWhere(const QString& whereClause, const QVariantList& binds);
 
     QString m_uid;
@@ -246,7 +265,9 @@ private:
     QTimer* m_pumpTimer{nullptr};
     QTimer* m_statsTimer{nullptr};
     QSet<QString> m_inFlight;
-    QSet<QString> m_sslFailedHosts;
+    QHash<QString, qint64> m_sslFailedHosts;
+    qint64 m_networkHoldUntilMs{0};
+    int m_unansweredInRow{0};
     QSet<QNetworkReply*> m_activeReplies;
 };
 

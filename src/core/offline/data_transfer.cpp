@@ -37,9 +37,15 @@
 
 #include <array>
 #include <atomic>
+#include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <utility>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 
 namespace Db = Zalos::Core::Db;
 
@@ -93,6 +99,10 @@ bool dropThreads(const QString& dbPath, const QSet<QString>& ids, const QStringL
                 ok = q.exec();
             }
             for (const auto& sql : statements) ok = ok && q.exec(sql);
+            q.finish();
+            const bool searchable = ok && q.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE name = 'messages_fts'")) && q.next();
+            q.finish();
+            if (searchable) ok = q.exec(QStringLiteral("INSERT INTO messages_fts(messages_fts) VALUES('optimize')"));
             ok = ok && q.exec(QStringLiteral("DROP TABLE dropped")) && q.exec(QStringLiteral("VACUUM"));
         }
         db.close();
@@ -101,14 +111,33 @@ bool dropThreads(const QString& dbPath, const QSet<QString>& ids, const QStringL
 }
 
 bool dropHiddenThreads(const QString& messagesDb, const QString& mediaIndex, const QSet<QString>& ids) {
+    const QString inThread = QStringLiteral(" WHERE conv_id IN (SELECT id FROM dropped)");
     return dropThreads(messagesDb, ids, {
-               QStringLiteral("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE conv_id IN (SELECT id FROM dropped))"),
-               QStringLiteral("DELETE FROM unread_reactions WHERE conv_id IN (SELECT id FROM dropped)"),
-               QStringLiteral("DELETE FROM read_points WHERE conv_id IN (SELECT id FROM dropped)"),
-               QStringLiteral("DELETE FROM message_tombstones WHERE conv_id IN (SELECT id FROM dropped)"),
-               QStringLiteral("DELETE FROM messages WHERE conv_id IN (SELECT id FROM dropped)"),
-               QStringLiteral("DELETE FROM conversations WHERE id IN (SELECT id FROM dropped)")})
-        && dropThreads(mediaIndex, ids, {QStringLiteral("DELETE FROM media_items WHERE conv_id IN (SELECT id FROM dropped)")});
+               QStringLiteral("DELETE FROM messages") + inThread,
+               QStringLiteral("DELETE FROM reaction_events WHERE NOT EXISTS (SELECT 1 FROM messages WHERE id = msg_id)"),
+               QStringLiteral("DELETE FROM reactions WHERE NOT EXISTS (SELECT 1 FROM messages WHERE id = msg_id)"),
+               QStringLiteral("DELETE FROM unread_reactions") + inThread,
+               QStringLiteral("DELETE FROM read_points") + inThread,
+               QStringLiteral("DELETE FROM message_tombstones") + inThread,
+               QStringLiteral("DELETE FROM conversations WHERE id IN (SELECT id FROM dropped)"),
+               QStringLiteral("DELETE FROM profiles WHERE id IN (SELECT id FROM dropped)"),
+               QStringLiteral("DELETE FROM sync_checkpoints"),
+               QStringLiteral("DELETE FROM meta WHERE key = 'labels_cache' "
+                              "OR (key <> 'owner_uid' AND value IN (SELECT id FROM dropped))")})
+        && dropThreads(mediaIndex, ids, {QStringLiteral("DELETE FROM media_items") + inThread,
+                                         QStringLiteral("DELETE FROM media_queue") + inThread});
+}
+
+bool syncToDisk(QFile& file) {
+    if (!file.flush()) return false;
+#ifdef Q_OS_UNIX
+    if (::fsync(file.handle()) != 0 && errno != EINVAL && errno != ENOSYS && errno != ENOTSUP) return false;
+#endif
+    return true;
+}
+
+bool replaceFile(const QString& from, const QString& to) {
+    return std::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0;
 }
 
 constexpr qreal kExtractShare = 0.6;
@@ -156,11 +185,15 @@ bool isSafeRelativePath(const QString& rel) {
 }
 
 int collectMedia(const QVector<MediaArchive::MediaEntry>& entries, const QString& root, const QSet<QString>& hidden,
-                 QVector<ExportItem>* items) {
+                 QVector<ExportItem>* items, int* missing) {
     int count = 0;
     for (const auto& entry : entries) {
         const QString full = QFileInfo(entry.localPath).isAbsolute() ? entry.localPath : QDir(root).filePath(entry.localPath);
-        if (hidden.contains(entry.convId) || !isSafeRelativePath(entry.localPath) || !QFileInfo::exists(full)) continue;
+        if (hidden.contains(entry.convId)) continue;
+        if (!isSafeRelativePath(entry.localPath) || !QFileInfo::exists(full)) {
+            ++*missing;
+            continue;
+        }
         items->append({QStringLiteral("media/") + entry.localPath, full});
         ++count;
     }
@@ -759,21 +792,24 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
     if (m_busy) return;
     QString resolved = normalizeLocalPath(destPath).trimmed();
     if (resolved.isEmpty()) return;
+    const auto lacksSpace = [&]() {
+        const bool snapshots = includeMessages || resolved.endsWith(QLatin1String(".zl.zip"), Qt::CaseInsensitive);
+        const qint64 messagesBytes = snapshots ? m_estimate.value(QStringLiteral("messagesBytes")).toLongLong() : 0;
+        const QString shortfall = spaceShortfall({
+            {Platform::StorageManager::privateTempDir(), messagesBytes},
+            {QFileInfo(resolved).absolutePath(), estimatedBytes(includeMessages, includePhotos, includeVideos, includeFiles, includeVoice)}});
+        if (shortfall.isEmpty()) return false;
+        finishState(shortfall);
+        emit exportFinished(false, resolved, shortfall);
+        return true;
+    };
     if (resolved.endsWith(QLatin1String(".zl.zip"), Qt::CaseInsensitive)) {
         const auto owner = m_offlineStore ? m_offlineStore->ownerUid() : QString();
         if (owner.isEmpty()) {
             emit exportFinished(false, resolved, trText("Hãy đăng nhập trước khi xuất dữ liệu.", "Please sign in before exporting."));
             return;
         }
-        const qint64 messagesBytes = m_estimate.value(QStringLiteral("messagesBytes")).toLongLong();
-        const QString shortfall = spaceShortfall({
-            {Platform::StorageManager::privateTempDir(), messagesBytes},
-            {QFileInfo(resolved).absolutePath(), estimatedBytes(includeMessages, includePhotos, includeVideos, includeFiles, includeVoice)}});
-        if (!shortfall.isEmpty()) {
-            finishState(shortfall);
-            emit exportFinished(false, resolved, shortfall);
-            return;
-        }
+        if (lacksSpace()) return;
         resolvePcKey(owner, true, [this, resolved, includeMessages, includePhotos, includeVideos, includeFiles, includeVoice]
                      (PcBackup::KeyPtr key, const QString& error) {
             if (!key) {
@@ -795,6 +831,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
         return;
     }
 
+    if (lacksSpace()) return;
     const Source source = currentSource();
     const bool withMessages = includeMessages && !source.storePath.isEmpty() && m_offlineStore->flushBatch();
     QSet<QString> kinds;
@@ -840,11 +877,15 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
             return;
         }
         int mediaCount = 0;
-        if (!kinds.isEmpty()) {
-            if (const auto archive = MediaArchive::openWorker(source.mediaDir)) {
-                if (archive->snapshotIndexTo(snapIdx)) items.append({QStringLiteral("media_index.db"), snapIdx});
-                mediaCount = collectMedia(archive->listEntries(kinds), source.mediaDir, hidden, &items);
+        int missingMedia = 0;
+        if (!kinds.isEmpty() && !source.mediaDir.isEmpty()) {
+            const auto archive = MediaArchive::openWorker(source.mediaDir);
+            if (!archive || !archive->snapshotIndexTo(snapIdx)) {
+                finish(false, trText("Không chụp được danh mục media.", "Cannot snapshot media index."));
+                return;
             }
+            items.append({QStringLiteral("media_index.db"), snapIdx});
+            mediaCount = collectMedia(archive->listEntries(kinds), source.mediaDir, hidden, &items, &missingMedia);
         }
         if (items.isEmpty()) {
             finish(false, trText("Không có dữ liệu phù hợp để xuất.", "There is no selected data to export."));
@@ -885,6 +926,11 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
                     }
                     const auto& item = items.at(i);
                     QFile src(item.srcPath);
+                    if (item.relPath.startsWith(QLatin1String("media/")) && !src.exists()) {
+                        --mediaCount;
+                        ++missingMedia;
+                        continue;
+                    }
                     if (!src.open(QIODevice::ReadOnly)) {
                         failMsg = trText("Không đọc được dữ liệu nguồn khi xuất.", "Couldn't read source data during export.");
                         failed = true;
@@ -947,7 +993,7 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
                     } else if (out.write(u64be(quint64(manifestOffset))) != 8
                                || out.write(u32be(kFormatVersion)) != 4
                                || out.write(kFooterMagic, 4) != 4
-                               || !out.flush()) {
+                               || !syncToDisk(out)) {
                         failMsg = trText("Không hoàn tất được tệp sao lưu.", "Couldn't finalize backup file.");
                     } else {
                         ok = true;
@@ -957,16 +1003,21 @@ void DataTransfer::startExport(const QString& destPath, bool includeMessages, bo
             out.close();
         }
 
-        if (ok) {
-            QFile::remove(resolved);
-            if (!QFile::rename(partPath, resolved)) {
-                ok = false;
-                failMsg = trText("Không lưu được tệp sao lưu vào đích đã chọn.", "Couldn't move backup to target path.");
-            }
+        if (ok && !replaceFile(partPath, resolved)) {
+            ok = false;
+            failMsg = trText("Không lưu được tệp sao lưu vào đích đã chọn.", "Couldn't move backup to target path.");
         }
-        if (!ok) QFile::remove(partPath);
-
-        finish(ok, ok ? trText("Đã xuất dữ liệu thành công.", "Export completed successfully.") : failMsg);
+        if (!ok) {
+            QFile::remove(partPath);
+            finish(false, failMsg);
+            return;
+        }
+        QString status = trText("Đã xuất dữ liệu thành công.", "Export completed successfully.");
+        if (missingMedia > 0) {
+            status += QLatin1Char(' ') + trText("Bỏ qua %1 tệp đính kèm không còn trên máy.",
+                                               "Skipped %1 attachments no longer on this computer.").arg(missingMedia);
+        }
+        finish(true, status);
     });
 }
 
@@ -987,18 +1038,18 @@ void DataTransfer::startImport(const QString& srcPath) {
     }
 
     const bool pc = resolved.endsWith(QLatin1String(".zl.zip"), Qt::CaseInsensitive);
+    const auto owner = m_offlineStore ? m_offlineStore->ownerUid() : QString();
+    if (pc && owner.isEmpty()) {
+        emit importFinished(false, 0, 0, trText("Hãy đăng nhập trước khi nhập dữ liệu.", "Please sign in before importing data."));
+        return;
+    }
+    const QString shortfall = spaceShortfall({{Platform::StorageManager::privateTempDir(), 2 * QFileInfo(resolved).size()}});
+    if (!shortfall.isEmpty()) {
+        finishState(shortfall);
+        emit importFinished(false, 0, 0, shortfall);
+        return;
+    }
     if (pc) {
-        const auto owner = m_offlineStore ? m_offlineStore->ownerUid() : QString();
-        if (owner.isEmpty()) {
-            emit importFinished(false, 0, 0, trText("Hãy đăng nhập trước khi nhập dữ liệu.", "Please sign in before importing data."));
-            return;
-        }
-        const QString shortfall = spaceShortfall({{Platform::StorageManager::privateTempDir(), 2 * QFileInfo(resolved).size()}});
-        if (!shortfall.isEmpty()) {
-            finishState(shortfall);
-            emit importFinished(false, 0, 0, shortfall);
-            return;
-        }
         resolvePcKey(owner, false, [this, resolved, accHash](PcBackup::KeyPtr key, const QString& error) {
             if (!key) {
                 finishState(error);
@@ -1127,10 +1178,15 @@ DataTransfer::ImportOutcome DataTransfer::applyImport(const Source& target, cons
         attachments = merged.attachments;
     }
     const QString snapIdx = extracted.filePath(QStringLiteral("media_index.db"));
+    bool mediaComplete = true;
     if (archive && QFileInfo::exists(snapIdx))
-        out.mediaAdded = archive->mergeImportedMedia(extractedDir, snapIdx, &cancel, scaled(0.7, 0.25), false);
+        out.mediaAdded = archive->mergeImportedMedia(extractedDir, snapIdx, &cancel, scaled(0.7, 0.25), false, &mediaComplete);
     out.restored = restoreAttachments(store.get(), archive.get(), attachments, &cancel);
-    out.ok = !cancelled();
+    out.ok = !cancelled() && mediaComplete;
+    if (!mediaComplete) {
+        out.error = trText("Chưa nhập được tệp media. Hãy kiểm tra dung lượng trống rồi nhập lại tệp này.",
+                           "Couldn't import the media files. Check free disk space, then import this file again.");
+    }
     return out;
 }
 
@@ -1199,6 +1255,8 @@ QVector<ZaloOfflineStore::AttachmentCandidate> DataTransfer::restoreAttachments(
     const std::atomic<bool>* cancel) {
     QVector<ZaloOfflineStore::AttachmentCandidate> restored;
     if (!store || !archive) return restored;
+    constexpr int kRelinkRows = 200;
+    QVector<QPair<QString, QString>> relinked;
     auto archived = [archive](const QString& url) { return !url.isEmpty() && !archive->localPathForUrl(url).isEmpty(); };
     for (const auto& candidate : candidates) {
         if (cancel && cancel->load()) break;
@@ -1208,11 +1266,13 @@ QVector<ZaloOfflineStore::AttachmentCandidate> DataTransfer::restoreAttachments(
             : image && archived(candidate.mediaUrl) ? candidate.mediaUrl : QString();
         effective.mediaUrl = archived(candidate.mediaUrl) ? candidate.mediaUrl : image ? effective.href : QString();
         if (effective.href.isEmpty() && effective.mediaUrl.isEmpty()) continue;
-        archive->reassignMessage(candidate.importedId, candidate.messageId);
+        relinked.emplaceBack(candidate.importedId, candidate.messageId);
+        if (relinked.size() >= kRelinkRows) archive->reassignMessages(std::exchange(relinked, {}));
         const QString stored = candidate.storedHref.isEmpty() ? candidate.storedMediaUrl : candidate.storedHref;
         if (archived(stored)) continue;
         if (store->restoreAttachment(effective)) restored.append(effective);
     }
+    archive->reassignMessages(relinked);
     return restored;
 }
 

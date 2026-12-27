@@ -9,8 +9,6 @@
 #include <QTimer>
 #include <QVariantMap>
 
-#include <memory>
-
 namespace Zalos::Core::Network {
 
 namespace {
@@ -182,12 +180,11 @@ void MessageScheduler::runDue(qint64 nowMs) {
     save();
     QPointer<MessageScheduler> self(this);
     const quint64 gen = m_gen;
-    auto remaining = std::make_shared<qsizetype>(due.size());
     for (const auto& item : due) {
         if (!self) return;
         const QString id = item.id;
         m_sender(item.convId, item.isGroup, item.text, item.mentions, item.skipParts,
-                 [self, id, gen, remaining](bool ok, const QString& error, int sentParts) {
+                 [self, id, gen](bool ok, const QString& error, int sentParts) {
             if (!self || self->m_gen != gen) return;
             for (qsizetype i = 0; i < self->m_entries.size(); ++i) {
                 if (self->m_entries.at(i).id != id) continue;
@@ -196,12 +193,12 @@ void MessageScheduler::runDue(qint64 nowMs) {
                 } else {
                     self->m_entries[i].state = QStringLiteral("failed");
                     self->m_entries[i].sentParts = qMax(self->m_entries[i].sentParts, sentParts);
-                    emit self->sendFailed(error);
                 }
+                self->save();
+                if (!ok) emit self->sendFailed(error);
                 break;
             }
             if (!self || self->m_gen != gen) return;
-            if (--*remaining == 0) self->save();
             self->updateTimer();
             emit self->changed();
         });

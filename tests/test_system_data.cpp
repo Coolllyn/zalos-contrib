@@ -52,6 +52,7 @@
 #include "test_support_loopback.h"
 #include <QDirIterator>
 #include <QMessageAuthenticationCode>
+#include <QNetworkInformation>
 #include <QThread>
 #include <QThreadPool>
 
@@ -5941,6 +5942,178 @@ private slots:
         QCOMPARE(archive.mergeImportedMedia(importDir, impIndex), 0);
     }
 
+    void testPhoneSyncV2PartialRunIsNotMarkedComplete() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        V2ImportFixture fixture(QStringLiteral("u-v2-partial"));
+        QString status;
+        QObject context;
+        connect(fixture.sync(), &MHS::stateChanged, &context, [&status](int, const QString& text) { status = text; });
+
+        fixture.begin();
+        fixture.sync()->receiveV2BatchForTesting(v2GroupFrame(0, 40), false);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.storedGroup(), 40, 10000);
+        fixture.sync()->handleControl({{"act_type", "transfer_sync2"}, {"act", "transfer_error"},
+                                       {"data", QJsonObject{{"batchType", 1}, {"idx", 1}, {"isLast", true}, {"errorCode", 7}}}});
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Done), 10000);
+        QVERIFY2(status.contains(MHS::v2UnfinishedStatus(true, 2)), qPrintable(status));
+        QVERIFY(fixture.syncedMarker() != QLatin1String("1"));
+        QVERIFY(fixture.checkpoints().isEmpty());
+
+        fixture.begin();
+        fixture.sync()->receiveV2BatchForTesting(v2GroupFrame(0, 40), false);
+        fixture.sync()->receiveV2BatchForTesting(v2PeerFrame(100, 5), true);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.sync()->state(), int(MHS::Done), 10000);
+        QCOMPARE(fixture.storedGroup(), 40);
+        QCOMPARE(fixture.storedPeer(), 5);
+        QCOMPARE(fixture.syncedMarker(), QStringLiteral("1"));
+        QCOMPARE(fixture.checkpoints().size(), 2);
+    }
+
+    void testPhoneSyncResumesFromCheckpointsWithoutTheMarker() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        session.setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-resume")));
+        const auto firstProgress = [&session](const QHash<QString, qint64>& saved) {
+            MHS sync(&session);
+            sync.setStoreHooks([](const QString&) { return QString(); }, [](const QString&, const QString&) {});
+            sync.setCheckpointStore([saved]() { return saved; }, [](const QHash<QString, qint64>&) {});
+            QList<int> progress;
+            connect(&sync, &MHS::stateChanged, &sync, [&progress](int, const QString&, int value) { progress << value; });
+            sync.start(QStringLiteral("u-resume"), QStringLiteral("Fixture PC"));
+            const int first = progress.value(0, -1);
+            sync.cancel();
+            return first;
+        };
+        QCOMPARE(firstProgress({}), 5);
+        QCOMPARE(firstProgress({{QStringLiteral("group/enc-g"), 9000}}), 10);
+    }
+
+    void testPhoneBackupKeepsWhatContactMatchingFound() {
+        using MHS = Zalos::Core::Sync::MobileHistorySync;
+        int answered = 0;
+        bool failLater = true;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/znoise"))) return TestSupport::jsonEnvelope(1);
+            const int batch = answered++;
+            if (batch > 0 && failLater) return TestSupport::jsonEnvelope(1);
+            QJsonArray fids;
+            for (int i = 0; i < (batch == 0 ? 100 : 20); ++i) fids.append(QStringLiteral("9%1").arg(batch * 1000 + i));
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"fids", fids}, {"gids", batch == 0 ? QJsonArray{"8001"} : QJsonArray{}}});
+        });
+        QNetworkAccessManager network;
+        SessionCookieJar cookies;
+        ZaloSession session(&network, &cookies);
+        session.setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-noise")));
+
+        QTemporaryDir root;
+        const QString work = root.filePath("work");
+        const auto makeBackup = [&work]() {
+            if (!QDir().mkpath(work)) return false;
+            auto db = Db::Database::open(QDir(work).filePath("group_2002.db"), Db::OpenMode::ReadWriteCreate);
+            Db::Query q(db);
+            bool ok = q.exec(QStringLiteral("CREATE TABLE ChatContent (MsgType INTEGER, TimeStamp INTEGER, MsgStatus INTEGER, "
+                                            "CliMsgId TEXT, SenderId TEXT, GlbMsgId TEXT, MsgContent TEXT)"))
+                && q.prepare(QStringLiteral("INSERT INTO ChatContent VALUES (0,?,1,?,?,?,?)"));
+            for (int i = 0; ok && i < 120; ++i) {
+                q.addBindValue(1700000000000LL + i);
+                q.addBindValue(QString::number(500000 + i));
+                q.addBindValue(QString::number(3000 + i));
+                q.addBindValue(QString::number(100000 + i));
+                q.addBindValue(QStringLiteral("fixture %1").arg(i));
+                ok = q.exec();
+                q.finish();
+            }
+            return ok;
+        };
+
+        MHS sync(&session);
+        sync.setLanguage(QStringLiteral("en"));
+        QHash<QString, QString> meta;
+        sync.setStoreHooks([&meta](const QString& key) { return meta.value(key); },
+                           [&meta](const QString& key, const QString& value) { meta.insert(key, value); });
+        int imported = 0;
+        QString status;
+        connect(&sync, &MHS::messagesImported, &sync, [&imported](const QJsonArray& rows, bool) { imported += int(rows.size()); });
+        connect(&sync, &MHS::stateChanged, &sync, [&status](int, const QString& text) { status = text; });
+
+        QVERIFY(makeBackup());
+        sync.resolveBackupForTesting(work, QStringLiteral("1111"), QStringLiteral("u-noise"));
+        QTRY_COMPARE_WITH_TIMEOUT(sync.state(), int(MHS::Done), 15000);
+        QCOMPARE(imported, 100);
+        QVERIFY2(status.contains("20 contacts couldn't be matched"), qPrintable(status));
+        QVERIFY(meta.value(QStringLiteral("phone_history_synced")) != QLatin1String("1"));
+        QCOMPARE(answered, 4);
+
+        answered = 0;
+        imported = 0;
+        failLater = false;
+        QVERIFY(makeBackup());
+        sync.resolveBackupForTesting(work, QStringLiteral("1111"), QStringLiteral("u-noise"));
+        QTRY_VERIFY_WITH_TIMEOUT(sync.state() == MHS::Done && imported == 120, 15000);
+        QCOMPARE(meta.value(QStringLiteral("phone_history_synced")), QStringLiteral("1"));
+    }
+
+    void testMediaQueueWaitsForItsNextRetry() {
+        using Zalos::Core::Offline::MediaArchive;
+        const QNetworkInformation* info = QNetworkInformation::instance();
+        if (info && info->reachability() == QNetworkInformation::Reachability::Disconnected) QSKIP("the queue sleeps while offline");
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) {
+            return QByteArray("HTTP/1.1 500 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        });
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        archive.setAllowLoopbackForTesting(true);
+        const bool photosWere = archive.autoSavePhotos();
+        const auto restore = qScopeGuard([&archive, photosWere]() { archive.setAutoSavePhotos(photosWere); });
+        archive.setAutoSavePhotos(true);
+        QCOMPARE(archive.pumpDelayForTesting(), -1);
+        QVERIFY(archive.bindAccount(QStringLiteral("u-queue-retry")));
+        QTRY_COMPARE_WITH_TIMEOUT(archive.pumpDelayForTesting(), -1, 3000);
+
+        const auto photo = [](const QString& id, const QString& url) {
+            Zalos::Core::Models::MessageItem item;
+            item.id = id;
+            item.messageType = QStringLiteral("image");
+            item.mediaUrl = url;
+            item.ts = 1796100000000LL;
+            return item;
+        };
+        const auto queued = [&archive](const QString& id) {
+            auto db = Db::Database::open(archive.indexDatabasePath(), Db::OpenMode::ReadWrite);
+            Db::Query q(db);
+            if (!q.prepare(QStringLiteral("SELECT state, next_retry_ms FROM media_queue WHERE msg_id = ?"))) return QPair<QString, qint64>();
+            q.addBindValue(id);
+            return q.exec() && q.next() ? QPair<QString, qint64>(q.textAt(0), q.int64At(1)) : QPair<QString, qint64>();
+        };
+
+        archive.enqueueMessage(QStringLiteral("conv-1"), photo(QStringLiteral("m-busy"), api.baseUrl() + QStringLiteral("/busy.jpg")));
+        QTRY_COMPARE_WITH_TIMEOUT(api.total(), 1, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(archive.pumpDelayForTesting() > 5000, 5000);
+        QVERIFY(archive.pumpDelayForTesting() <= 33000);
+        QCOMPARE(queued(QStringLiteral("m-busy")).first, QStringLiteral("pending"));
+        QCOMPARE(api.total(), 1);
+
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        archive.failHostForTesting(QStringLiteral("f9-zpcloud.zdn.vn"));
+        archive.enqueueMessage(QStringLiteral("conv-1"),
+                               photo(QStringLiteral("m-held"), QStringLiteral("https://f9-zpcloud.zdn.vn/fixture/held.jpg")));
+        QTRY_VERIFY_WITH_TIMEOUT(queued(QStringLiteral("m-held")).second > now + MediaArchive::kSslHostHoldMs / 2, 5000);
+        QCOMPARE(queued(QStringLiteral("m-held")).first, QStringLiteral("pending"));
+
+        archive.unbindAccount();
+        QCOMPARE(archive.pumpDelayForTesting(), -1);
+        archive.setAutoSavePhotos(false);
+        QVERIFY(archive.bindAccount(QStringLiteral("u-queue-retry")));
+        QTRY_COMPARE_WITH_TIMEOUT(archive.pumpDelayForTesting(), -1, 3000);
+        QCOMPARE(api.total(), 1);
+        archive.unbindAccount();
+    }
 };
 
 int runDataTests(int argc, char** argv, int shard, int shards) {

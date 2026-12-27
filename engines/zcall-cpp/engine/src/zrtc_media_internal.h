@@ -12,8 +12,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <utility>
 
 namespace zcall::media_internal {
 
@@ -34,15 +32,5 @@ inline int groupPingMs() {
 }
 
 inline uint32_t u32mod(double v) { return js::toUint32(v); }
-
-inline std::optional<std::pair<int, int>> sizeOf(int res) {
-    switch (res) {
-    case 240: return std::make_pair(426, 240);
-    case 360: return std::make_pair(640, 360);
-    case 480: return std::make_pair(848, 480);
-    case 720: return std::make_pair(1280, 720);
-    default: return std::nullopt;
-    }
-}
 
 }

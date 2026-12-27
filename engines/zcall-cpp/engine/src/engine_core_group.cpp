@@ -16,7 +16,6 @@
 namespace zcall {
 
 using namespace internal;
-static const int kRingTimeoutMs = ringTimeoutMs();
 
 void EngineCore::onGroupControl(const QString& act, const QJsonObject& d) {
     const CallPtr c = m_call;
@@ -633,7 +632,13 @@ void EngineCore::groupPresence(const QJsonArray& partners) {
     }
     for (const auto& [uid, name] : noAnswer) {
         m_ui->notice(QStringLiteral("memberNoAnswer"), QJsonObject{{"inviter", name}});
-        timer(5000, false, [this] { m_ui->clearNotice(); });
+        std::weak_ptr<Call> weak = c;
+        later(5000, [this, weak] {
+            const CallPtr c = weak.lock();
+            if (!c || m_call != c) return;
+            if (c->audioNotice.isEmpty()) m_ui->clearNotice();
+            else m_ui->notice(c->audioNotice);
+        });
         groupMemberLeft(uid, QStringLiteral("noAnswer"));
     }
     for (const auto& [uid, name] : absent) groupMemberLeft(uid, QStringLiteral("roster"));
