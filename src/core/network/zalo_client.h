@@ -598,7 +598,6 @@ public:
     MessageRemoval* removal() const { return m_removal; }
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE void requestConversationHits(const QString& query);
-    int msgIndexIn(const QVariantList& rows, const QString& msgId) const;
     Q_INVOKABLE void requestReveal(const QString& msgId);
     Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     enum class RevealResult { Shown, Missing, TooFar };

@@ -474,69 +474,6 @@ int MessageModel::rowOfMessage(const QString& msgId) const {
     return (row >= 0 && row < m_items.size()) ? row : -1;
 }
 
-QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
-    static const QRegularExpression url(QStringLiteral(R"(https?://[^\s<>"']+)"));
-    QVariantList out;
-    for (int i = m_items.size() - 1; i >= 0 && out.size() < limit; --i) {
-        const MessageItem& m = m_items.at(i);
-        if (m.isRecalled) continue;
-        QVariantMap e;
-        if (kind == QLatin1String("media")) {
-            if (m.messageType != QLatin1String("image") && m.messageType != QLatin1String("video")) continue;
-            if (m.mediaUrl.isEmpty()) continue;
-            e["thumb"] = m.mediaUrl;
-            e["url"] = m.href.isEmpty() ? m.mediaUrl : m.href;
-            e["isVideo"] = m.messageType == QLatin1String("video");
-            if (m.messageType == QLatin1String("video")) e["fileSize"] = m.fileSize;
-        } else if (kind == QLatin1String("file")) {
-            if (m.messageType != QLatin1String("file")) continue;
-            e["title"] = m.text;
-            e["url"] = m.href.isEmpty() ? m.mediaUrl : m.href;
-            e["fileSize"] = m.fileSize;
-        } else if (kind == QLatin1String("map")) {
-            if (m.messageType != QLatin1String("location")) continue;
-            e["title"] = m.text;
-            e["url"] = m.href;
-            e["thumb"] = m.mediaUrl;
-        } else if (kind == QLatin1String("bank")) {
-            if (m.messageType != QLatin1String("bankcard")) continue;
-            e["title"] = m.text;
-            e["binBank"] = m.extra.value(QStringLiteral("binBank")).toInt();
-        } else if (kind == QLatin1String("voice")) {
-            if (m.messageType != QLatin1String("voice") || m.href.isEmpty()) continue;
-            e["title"] = m.text;
-            e["url"] = m.href;
-            e["fileSize"] = m.fileSize;
-        } else if (kind == QLatin1String("link")) {
-            if (m.messageType == QLatin1String("link")) {
-                e["url"] = m.href;
-                e["title"] = m.text.isEmpty() ? m.href : m.text;
-                e["thumb"] = m.mediaUrl;
-            } else {
-                if (!m.text.contains(QLatin1String("http"))) continue;
-                const auto match = url.match(m.text);
-                if (!match.hasMatch()) continue;
-                QString link = match.captured(0);
-                while (!link.isEmpty() && QStringLiteral(".,;:!?)]}").contains(link.back())) link.chop(1);
-                e["url"] = link;
-                e["title"] = link;
-            }
-        } else {
-            return out;
-        }
-        QString sender = m.senderName;
-        if (sender.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
-            && m.senderId != QLatin1String("system")) {
-            sender = m_senderResolver(m.senderId).first;
-        }
-        e["msgId"] = m.id;
-        e["senderName"] = sender;
-        e["ts"] = m.ts;
-        out.append(e);
-    }
-    return out;
-}
-
 QString MessageModel::internMessageType(QStringView type) {
     static const QString kText = QStringLiteral("text");
     static const QString kImage = QStringLiteral("image");

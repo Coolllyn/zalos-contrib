@@ -454,28 +454,10 @@ struct MemberViewForeign {
     QML_NAMED_ELEMENT(MemberView)
 };
 
-struct SharedMediaViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::SharedMediaView)
-    QML_NAMED_ELEMENT(SharedMediaView)
-};
-
-struct SharedLinkViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::SharedLinkView)
-    QML_NAMED_ELEMENT(SharedLinkView)
-};
-
 struct CloudSummaryViewForeign {
     Q_GADGET
     QML_FOREIGN(Zalos::Core::Views::CloudSummaryView)
     QML_NAMED_ELEMENT(CloudSummaryView)
-};
-
-struct CloudItemViewForeign {
-    Q_GADGET
-    QML_FOREIGN(Zalos::Core::Views::CloudItemView)
-    QML_NAMED_ELEMENT(CloudItemView)
 };
 
 struct PollRefViewForeign {

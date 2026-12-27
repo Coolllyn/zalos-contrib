@@ -429,13 +429,6 @@ void ZaloClient::setComposerUrgency(int urgency) {
     emit composerUrgencyChanged();
 }
 
-int ZaloClient::msgIndexIn(const QVariantList& rows, const QString& msgId) const {
-    for (int i = 0; i < rows.size(); ++i) {
-        if (rows.at(i).toMap().value(QStringLiteral("msgId")).toString() == msgId) return i;
-    }
-    return -1;
-}
-
 QString ZaloClient::searchHitText(const Offline::ZaloOfflineStore::SearchHit& hit) const {
     if (!hit.text.trimmed().isEmpty()) return hit.text;
     if (hit.messageType == QLatin1String("image")) return L("[Hình ảnh]", "[Photo]");

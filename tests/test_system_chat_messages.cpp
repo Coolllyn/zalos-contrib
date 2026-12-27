@@ -1016,62 +1016,6 @@ private slots:
         QCOMPARE(receipts.value("u-peer").size(), 1);
     }
 
-    void testSharedItemsPerKind() {
-        MessageModel model;
-        model.setSenderResolver([](const QString& uid) {
-            const QString name = QStringLiteral("Name ") + uid;
-            return qMakePair(name, QString());
-        });
-        QVector<MessageItem> items;
-        auto add = [&items](const QString& id, const QString& type, const QString& text, const QString& href) -> MessageItem& {
-            MessageItem m;
-            m.id = id;
-            m.messageType = type;
-            m.text = text;
-            m.href = href;
-            m.senderId = QStringLiteral("u-kind");
-            m.ts = 1700000000000LL + items.size();
-            items.append(m);
-            return items.last();
-        };
-        add("k1", "video", QString(), "https://example.org/v.mp4").mediaUrl = "https://example.org/v.jpg";
-        add("k2", "image", QString(), QString()).mediaUrl = "https://example.org/i.jpg";
-        add("k3", "image", QString(), QString());
-        add("k4", "location", "Fixture Place", "https://example.org/map");
-        add("k5", "bankcard", "Fixture Card", QString()).extra.insert("binBank", 970400);
-        add("k6", "voice", "Fixture Voice", "https://example.org/a.m4a");
-        add("k7", "voice", "Fixture Silent", QString());
-        add("k8", "link", QString(), "https://example.org/page");
-        add("k9", "text", "no address here", QString());
-        add("k10", "text", "HTTP://EXAMPLE.ORG/UPPER", QString());
-        add("k11", "text", "http only as a word", QString());
-        add("k12", "text", "(http://example.org/y)", QString());
-        add("k13", "file", "gone.pdf", "https://example.org/gone.pdf").isRecalled = true;
-        model.mergeMessages("c-kind", items);
-        model.loadConversation("c-kind");
-
-        auto ids = [&model](const QString& kind, int limit = 60) {
-            QStringList out;
-            for (const QVariant& v : model.sharedItems(kind, limit)) out << v.toMap().value("msgId").toString();
-            return out;
-        };
-        QCOMPARE(ids("media"), (QStringList{"k2", "k1"}));
-        QCOMPARE(ids("media", 1), QStringList{"k2"});
-        QCOMPARE(ids("map"), QStringList{"k4"});
-        QCOMPARE(ids("bank"), QStringList{"k5"});
-        QCOMPARE(ids("voice"), QStringList{"k6"});
-        QCOMPARE(ids("link"), (QStringList{"k12", "k8"}));
-        QVERIFY(ids("file").isEmpty());
-        QVERIFY(ids("other").isEmpty());
-
-        const QVariantMap video = model.sharedItems("media").value(1).toMap();
-        QCOMPARE(video.keys(), (QStringList{"fileSize", "isVideo", "msgId", "senderName", "thumb", "ts", "url"}));
-        QCOMPARE(video.value("senderName").toString(), QString("Name u-kind"));
-        QCOMPARE(video.value("ts").toLongLong(), 1700000000000LL);
-        QCOMPARE(model.sharedItems("bank").value(0).toMap().value("binBank").toInt(), 970400);
-        QCOMPARE(model.sharedItems("link").value(0).toMap().value("url").toString(), QString("http://example.org/y"));
-    }
-
     void testWaitingRecallIsSentWhenTheAppQuits() {
         const QString owner = QStringLiteral("u-rq-owner");
         const QString peer = QStringLiteral("u-rq-peer");
@@ -1565,9 +1509,6 @@ private slots:
         MessageItem poll; poll.id = "4"; poll.messageType = "poll"; poll.pollData = {{"poll_id", 7}}; poll.ts = 4;
         model.mergeMessages("c", {photo, file, text, poll});
         model.loadConversation("c");
-        QCOMPARE(model.sharedItems("media").size(), 1);
-        QCOMPARE(model.sharedItems("file").value(0).toMap().value("title").toString(), QString("a.pdf"));
-        QCOMPARE(model.sharedItems("link").value(0).toMap().value("url").toString(), QString("https://example.org/x"));
         model.setPollData(7, {{"poll_id", 7}, {"question", "Fixture?"}, {"loaded", true}, {"num_vote", 2}});
         const QModelIndex i = model.index(3);
         QCOMPARE(model.data(i, MessageModel::PollDataRole).toMap().value("num_vote").toInt(), 2);

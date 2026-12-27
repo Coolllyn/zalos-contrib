@@ -277,7 +277,6 @@ public:
     static QString internStatus(QStringView status);
     void setPollData(qint64 pollId, const QVariantMap& data, const QString& convId = QString());
     void refreshPollCards(const QString& convId);
-    QVariantList sharedItems(const QString& kind, int limit = 60) const;
 
 
 signals:

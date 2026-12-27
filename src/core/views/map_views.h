@@ -218,30 +218,6 @@ public:
     bool memberIsMe() const { return flag("isMe"); }
 };
 
-class SharedMediaView : public MapView {
-    Q_OBJECT
-    Q_PROPERTY(QString msgId READ msgId NOTIFY changed FINAL)
-    Q_PROPERTY(QString thumb READ thumb NOTIFY changed FINAL)
-    Q_PROPERTY(bool isVideo READ isVideo NOTIFY changed FINAL)
-
-public:
-    explicit SharedMediaView(QObject* parent = nullptr) : MapView(parent) {}
-    QString msgId() const { return str("msgId"); }
-    QString thumb() const { return str("thumb"); }
-    bool isVideo() const { return flag("isVideo"); }
-};
-
-class SharedLinkView : public MapView {
-    Q_OBJECT
-    Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
-    Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
-
-public:
-    explicit SharedLinkView(QObject* parent = nullptr) : MapView(parent) {}
-    QString title() const { return str("title"); }
-    QString url() const { return str("url"); }
-};
-
 class CloudSummaryView : public MapView {
     Q_OBJECT
     Q_PROPERTY(int mediaCount READ mediaCount NOTIFY changed FINAL)
@@ -259,21 +235,6 @@ public:
     int mapCount() const { return integer("mapCount"); }
     int bankCount() const { return integer("bankCount"); }
     qreal fileBytes() const { return num("fileBytes"); }
-};
-
-class CloudItemView : public MapView {
-    Q_OBJECT
-    Q_PROPERTY(QString msgId READ msgId NOTIFY changed FINAL)
-    Q_PROPERTY(QString itemType READ itemType NOTIFY changed FINAL)
-    Q_PROPERTY(QString title READ title NOTIFY changed FINAL)
-    Q_PROPERTY(QString url READ url NOTIFY changed FINAL)
-
-public:
-    explicit CloudItemView(QObject* parent = nullptr) : MapView(parent) {}
-    QString msgId() const { return str("msgId"); }
-    QString itemType() const { return str("itemType"); }
-    QString title() const { return str("title"); }
-    QString url() const { return str("url"); }
 };
 
 class PollRefView : public MapView {
