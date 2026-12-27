@@ -103,6 +103,7 @@ FFmpegApi loadOnce() {
     ok = ok && bindSym(codec, "av_packet_alloc", api.av_packet_alloc);
     ok = ok && bindSym(codec, "av_packet_free", api.av_packet_free);
     ok = ok && bindSym(codec, "av_packet_unref", api.av_packet_unref);
+    ok = ok && bindSym(codec, "av_packet_move_ref", api.av_packet_move_ref);
     ok = ok && bindSym(codec, "av_packet_rescale_ts", api.av_packet_rescale_ts);
 
     ok = ok && bindSym(util, "av_frame_alloc", api.av_frame_alloc);
@@ -110,6 +111,7 @@ FFmpegApi loadOnce() {
     ok = ok && bindSym(util, "av_frame_unref", api.av_frame_unref);
     ok = ok && bindSym(util, "av_frame_get_buffer", api.av_frame_get_buffer);
     ok = ok && bindSym(util, "av_frame_make_writable", api.av_frame_make_writable);
+    bindSym(util, "av_frame_get_best_effort_timestamp", api.av_frame_get_best_effort_timestamp);
     ok = ok && bindSym(util, "av_malloc", api.av_malloc);
     ok = ok && bindSym(util, "av_free", api.av_free);
     ok = ok && bindSym(util, "av_channel_layout_default", api.av_channel_layout_default);
@@ -124,6 +126,7 @@ FFmpegApi loadOnce() {
     ok = ok && bindSym(swr, "swr_init", api.swr_init);
     ok = ok && bindSym(swr, "swr_free", api.swr_free);
     ok = ok && bindSym(swr, "swr_convert", api.swr_convert);
+    ok = ok && bindSym(swr, "swr_get_delay", api.swr_get_delay);
 
     ok = ok && bindSym(sws, "sws_getContext", api.sws_getContext);
     ok = ok && bindSym(sws, "sws_freeContext", api.sws_freeContext);

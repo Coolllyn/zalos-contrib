@@ -56,12 +56,14 @@ struct FFmpegApi {
     AVPacket* (*av_packet_alloc)(void){nullptr};
     void (*av_packet_free)(AVPacket**){nullptr};
     void (*av_packet_unref)(AVPacket*){nullptr};
+    void (*av_packet_move_ref)(AVPacket*, AVPacket*){nullptr};
     void (*av_packet_rescale_ts)(AVPacket*, AVRational, AVRational){nullptr};
     AVFrame* (*av_frame_alloc)(void){nullptr};
     void (*av_frame_free)(AVFrame**){nullptr};
     void (*av_frame_unref)(AVFrame*){nullptr};
     int (*av_frame_get_buffer)(AVFrame*, int){nullptr};
     int (*av_frame_make_writable)(AVFrame*){nullptr};
+    int64_t (*av_frame_get_best_effort_timestamp)(const AVFrame*){nullptr};
     void* (*av_malloc)(size_t){nullptr};
     void (*av_free)(void*){nullptr};
     int (*av_channel_layout_default)(AVChannelLayout*, int){nullptr};
@@ -77,6 +79,7 @@ struct FFmpegApi {
     int (*swr_init)(SwrContext*){nullptr};
     void (*swr_free)(SwrContext**){nullptr};
     int (*swr_convert)(SwrContext*, uint8_t* const*, int, const uint8_t* const*, int){nullptr};
+    int64_t (*swr_get_delay)(SwrContext*, int64_t){nullptr};
 
     SwsContext* (*sws_getContext)(int, int, enum AVPixelFormat, int, int, enum AVPixelFormat,
                                   int, SwsFilter*, SwsFilter*, const double*){nullptr};

@@ -132,6 +132,7 @@ private:
 
     QUrl m_source;
     QPointer<QObject> m_videoOutput;
+    mutable QMutex m_sinkMutex;
     QPointer<ZVideoSink> m_sink;
     QNetworkAccessManager* m_nam{nullptr};
     QPointer<QNetworkReply> m_reply;

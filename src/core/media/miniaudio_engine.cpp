@@ -1,5 +1,6 @@
 #include "miniaudio_engine.h"
 
+#include <QDebug>
 #include <QMutex>
 
 #include <algorithm>
@@ -26,7 +27,9 @@ bool ensureContext() {
     QMutexLocker lock(&g_contextMutex);
     if (g_contextInit) return true;
     static const ma_backend kBackends[] = {ma_backend_pulseaudio, ma_backend_alsa};
-    if (ma_context_init(kBackends, sizeof(kBackends) / sizeof(kBackends[0]), nullptr, &g_context) != MA_SUCCESS) {
+    const ma_result rc = ma_context_init(kBackends, sizeof(kBackends) / sizeof(kBackends[0]), nullptr, &g_context);
+    if (rc != MA_SUCCESS) {
+        qWarning() << "miniaudio context init failed:" << int(rc);
         return false;
     }
     g_contextInit = true;
@@ -79,6 +82,7 @@ bool PlaybackStream::start(int sampleRate, int channels, DataCallback callback) 
     cfg.playback.format = ma_format_f32;
     cfg.playback.channels = ma_uint32(channels);
     cfg.sampleRate = ma_uint32(sampleRate);
+    cfg.performanceProfile = ma_performance_profile_conservative;
     cfg.pUserData = impl;
     cfg.dataCallback = [](ma_device* dev, void* output, const void*, ma_uint32 frameCount) {
         auto* self = static_cast<Impl*>(dev->pUserData);
@@ -90,11 +94,15 @@ bool PlaybackStream::start(int sampleRate, int channels, DataCallback callback) 
         }
     };
     QMutexLocker lock(&g_contextMutex);
-    if (ma_device_init(&g_context, &cfg, &impl->device) != MA_SUCCESS) {
+    const ma_result initRc = ma_device_init(&g_context, &cfg, &impl->device);
+    if (initRc != MA_SUCCESS) {
+        qWarning() << "miniaudio playback init failed:" << int(initRc);
         delete impl;
         return false;
     }
-    if (ma_device_start(&impl->device) != MA_SUCCESS) {
+    const ma_result startRc = ma_device_start(&impl->device);
+    if (startRc != MA_SUCCESS) {
+        qWarning() << "miniaudio playback start failed:" << int(startRc);
         ma_device_uninit(&impl->device);
         delete impl;
         return false;
