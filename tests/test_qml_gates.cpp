@@ -116,8 +116,9 @@ void TestQmlGates::qmlStyle() {
             const QString& line = lines[i];
             const QString where = QStringLiteral("%1:%2").arg(name).arg(i + 1);
 
-            if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Controls")))
-                errors << QStringLiteral("%1: R14 QtQuick.Controls import (Z-kit is built on QtQuick.Templates)").arg(where);
+            if (line.trimmed().startsWith(QStringLiteral("import QtQuick.Controls"))
+                || line.trimmed().startsWith(QStringLiteral("import QtQuick.Templates")))
+                errors << QStringLiteral("%1: R14 QtQuick.Controls/Templates import (Z-kit is built on QtQuick)").arg(where);
             if (versionedImport.match(line.trimmed()).hasMatch() || bannedDialogRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: R16 versioned Qt import or banned QtQuick.Dialogs").arg(where);
             if (r18BanRe.match(line).hasMatch())

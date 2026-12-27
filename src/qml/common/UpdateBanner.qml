@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import QtQuick.Templates as T
 import QtQuick
 import QtQuick.Layouts
 import Zalos
@@ -162,13 +161,14 @@ Rectangle {
         ZPopup {
             id: notesPopup
             objectName: "updateNotesPopup"
-            parent: T.Overlay.overlay
-            anchors.centerIn: T.Overlay.overlay
-            width: Math.min(T.Overlay.overlay ? T.Overlay.overlay.width - 32 : 480, 480)
-            height: Math.min(T.Overlay.overlay ? T.Overlay.overlay.height - 40 : 520, 520)
+            parent: ZOverlay.overlay
+            x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - notesPopup.width) / 2) : 0
+            y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - notesPopup.height) / 2) : 0
+            width: Math.min(ZOverlay.overlay ? ZOverlay.overlay.width - 32 : 480, 480)
+            height: Math.min(ZOverlay.overlay ? ZOverlay.overlay.height - 40 : 520, 520)
             modal: true
             padding: 16
-            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+            closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
             background: Rectangle {
                 color: ThemeManager.surfaceColor
                 radius: 12

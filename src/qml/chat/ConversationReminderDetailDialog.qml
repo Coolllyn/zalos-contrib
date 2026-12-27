@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -27,7 +26,7 @@ ZDialog {
         }
     }
 
-    readonly property real overlayHeight: T.Overlay.overlay !== null ? T.Overlay.overlay.height : reminderDetailDialog.hostHeight
+    readonly property real overlayHeight: ZOverlay.overlay !== null ? ZOverlay.overlay.height : reminderDetailDialog.hostHeight
     readonly property int visiblePeople: Math.max(3, Math.min(7, Math.floor((reminderDetailDialog.overlayHeight - Theme.dp(330)) / Theme.dp(36))))
     readonly property int acceptedTotal: reminderDetailDialog.reminderDetail.accepted.length
     readonly property int rejectedTotal: reminderDetailDialog.reminderDetail.rejected.length
@@ -39,10 +38,11 @@ ZDialog {
     readonly property int rejectedShown: reminderDetailDialog.peopleExpanded ? reminderDetailDialog.rejectedTotal
         : Math.min(reminderDetailDialog.rejectedTotal, reminderDetailDialog.visiblePeople - reminderDetailDialog.acceptedShown)
 
-    parent: T.Overlay.overlay
-    anchors.centerIn: T.Overlay.overlay
+    parent: ZOverlay.overlay
+    x: ZOverlay.overlay ? Math.round((ZOverlay.overlay.width - reminderDetailDialog.width) / 2) : 0
+    y: ZOverlay.overlay ? Math.round((ZOverlay.overlay.height - reminderDetailDialog.height) / 2) : 0
     focus: true
-    width: Math.min((T.Overlay.overlay !== null ? T.Overlay.overlay.width : reminderDetailDialog.hostWidth) - Theme.dp(32), Theme.dp(480))
+    width: Math.min((ZOverlay.overlay !== null ? ZOverlay.overlay.width : reminderDetailDialog.hostWidth) - Theme.dp(32), Theme.dp(480))
     property real fitHeight: Theme.dp(200)
     height: Math.min(reminderDetailDialog.overlayHeight - Theme.dp(24), reminderDetailDialog.fitHeight)
     onImplicitContentHeightChanged: reminderDetailDialog.fitHeight = reminderDetailDialog.implicitContentHeight + Theme.dp(36)
@@ -166,9 +166,9 @@ ZDialog {
         contentHeight: reminderPeopleFlick.listHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        T.ScrollBar.vertical: ZScrollBar {
+        ZScroll.vertical: ZScrollBar {
             visible: reminderPeopleFlick.overflowing
-            policy: T.ScrollBar.AlwaysOn
+            policy: ZScroll.AlwaysOn
         }
         ColumnLayout {
             id: reminderPeopleCol

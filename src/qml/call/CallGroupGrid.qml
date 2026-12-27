@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -23,7 +22,7 @@ Item {
     readonly property real stripCellHeight: (groupVideoGrid.height - groupVideoGrid.spacing * (groupVideoGrid.stripCount - 1)) / groupVideoGrid.stripCount
 
     function openLayoutMenu(anchor: Item): void {
-        PopupPlacement.placeDropdownMenu(layoutMenu, anchor, T.Overlay.overlay, true, Theme.menuGap);
+        PopupPlacement.placeDropdownMenu(layoutMenu, anchor, ZOverlay.overlay, true, Theme.menuGap);
         layoutMenu.open();
     }
 
@@ -41,7 +40,7 @@ Item {
     ZPopupMenu {
         id: layoutMenu
         objectName: "callLayoutMenu"
-        parent: T.Overlay.overlay
+        parent: ZOverlay.overlay
         contentItem: ColumnLayout {
             spacing: 0
 

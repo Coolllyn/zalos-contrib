@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -327,7 +326,7 @@ Item {
                     reuseItems: true
                     cacheBuffer: 160
                     boundsBehavior: Flickable.StopAtBounds
-                    T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                     model: draft.voters
                     delegate: Loader {
                         id: voterEntry

@@ -393,7 +393,7 @@ private slots:
         const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
         const auto flip = [&find](const char* name, bool on) { QMetaObject::invokeMethod(find(name), "toggled", Q_ARG(bool, on)); };
         const auto fits = [&find]() {
-            QObject* flick = find("settingsScroll")->property("contentItem").value<QObject*>();
+            QQuickItem* flick = find("settingsScroll");
             return flick->property("contentHeight").toDouble() <= flick->property("height").toDouble() + 1.0;
         };
         const bool savedMessages = client.settings()->notifyNewMessage();
@@ -518,6 +518,14 @@ private slots:
         QVERIFY(window != nullptr);
         window->resize(1280, 1000);
         client.openSettings(QStringLiteral("data"));
+        for (QQuickItem* it : window->findChildren<QQuickItem*>()) {
+            if (it->objectName() == QLatin1String("settingsScroll") || it->objectName() == QLatin1String("autoSaveTiles")
+                || it->objectName() == QLatin1String("autoSaveLimitRow") || it->objectName() == QLatin1String("phoneSyncCard")) {
+                std::fprintf(stderr, "[DBG-ST-OBJ] %s name=%s w=%.2f h=%.2f iw=%.2f ih=%.2f\n",
+                             it->metaObject()->className(), it->objectName().toUtf8().constData(),
+                             it->width(), it->height(), it->implicitWidth(), it->implicitHeight());
+            }
+        }
         TestSupport::waitForUiSettled(window, 1000);
         const auto find = [window](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
         const auto toggle = [](QQuickItem* tile, bool on) { QMetaObject::invokeMethod(tile, "toggled", Q_ARG(bool, on)); };
@@ -1075,7 +1083,8 @@ private slots:
             QQuickItem* view = nullptr;
             QTRY_VERIFY_WITH_TIMEOUT((bar = window->findChild<QQuickItem*>(barName)) != nullptr, 3000);
             QTRY_VERIFY_WITH_TIMEOUT((view = window->findChild<QQuickItem*>(viewName)) != nullptr, 3000);
-            auto* flick = qvariant_cast<QQuickItem*>(view->property("contentItem"));
+            QQuickItem* flick = view->inherits("QQuickFlickable")
+                ? view : qvariant_cast<QQuickItem*>(view->property("contentItem"));
             QVERIFY(flick != nullptr);
             QTRY_VERIFY2(bar->property("size").toDouble() < 0.95, barName);
             const double before = flick->property("contentY").toDouble();
@@ -1112,7 +1121,8 @@ private slots:
         {
             auto* scroll = window->findChild<QQuickItem*>("settingsScroll");
             QVERIFY(scroll != nullptr);
-            QObject* flick = scroll->property("contentItem").value<QObject*>();
+            QQuickItem* flick = scroll->inherits("QQuickFlickable")
+                ? scroll : qvariant_cast<QQuickItem*>(scroll->property("contentItem"));
             QVERIFY(flick != nullptr);
             QTRY_VERIFY(flick->property("contentY").toDouble() > 0);
         }
@@ -1431,13 +1441,14 @@ private slots:
 
         QList<QQuickItem*> icons;
         QList<QQuickItem*> labels;
-        QTRY_COMPARE_WITH_TIMEOUT(([&]() {
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
             icons.clear();
             labels.clear();
             findVisual(window->contentItem(), QStringLiteral("settingsNavIcon"), icons);
             findVisual(window->contentItem(), QStringLiteral("settingsNavLabel"), labels);
-            return icons.size();
-        }()), 11, 2000);
+            return icons.size() == 11 && labels.size() == 11;
+        }()), 2000);
+        QCOMPARE(icons.size(), 11);
         QCOMPARE(labels.size(), 11);
 
         for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {

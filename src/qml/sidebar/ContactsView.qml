@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -283,7 +282,7 @@ Rectangle {
                         spacing: 4
                         model: root.showingSentRequests ? ZaloClient.social.sentRequests : null
                         boundsBehavior: Flickable.StopAtBounds
-                        T.ScrollBar.vertical: ZScrollBar {}
+                        ZScroll.vertical: ZScrollBar {}
                         delegate: PersonRowItem {
                             id: sentRow
                             required property SocialUserView modelData
@@ -336,7 +335,7 @@ Rectangle {
                         clip: true
                         model: contactsList.visible ? ZaloClient.contactModel : null
                         boundsBehavior: Flickable.StopAtBounds
-                        T.ScrollBar.vertical: ZScrollBar {}
+                        ZScroll.vertical: ZScrollBar {}
                         reuseItems: true
                         cacheBuffer: 160
                         onActivated: function(index: int): void {
@@ -517,7 +516,7 @@ Rectangle {
 
                     ListView {
                         id: groupInviteList
-                        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                         anchors.fill: parent
                         clip: true
                         reuseItems: true
@@ -570,7 +569,7 @@ Rectangle {
 
                     ListView {
                         id: recommList
-                        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                         anchors.fill: parent
                         clip: true
                         reuseItems: true

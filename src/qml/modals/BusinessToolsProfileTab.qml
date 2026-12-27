@@ -1,12 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Flickable {
     id: profileFlick
-    T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
     clip: true
     contentWidth: width
     contentHeight: profileCol.implicitHeight + 40

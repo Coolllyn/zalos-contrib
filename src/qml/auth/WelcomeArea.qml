@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -142,8 +141,8 @@ Rectangle {
         clip: true
         interactive: contentHeight > height
 
-        T.ScrollBar.vertical: ZScrollBar {
-            policy: T.ScrollBar.AsNeeded
+        ZScroll.vertical: ZScrollBar {
+            policy: ZScroll.AsNeeded
         }
 
         ColumnLayout {

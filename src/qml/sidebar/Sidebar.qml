@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -437,7 +436,7 @@ Rectangle {
             sourceComponent: ListView {
                 id: hiddenHitList
                 objectName: "hiddenHitList"
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: ZaloClient.hiddenSearch
@@ -491,7 +490,7 @@ Rectangle {
                 event.accepted = convSelection.selectionMode;
                 if (convSelection.selectionMode) convSelection.exit();
             }
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             visible: convList.count > 0 && (!root.searching || root.searchTab === "chats")
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -718,7 +717,6 @@ Rectangle {
         ZConfirmDialog {
             id: markAllReadDialog
             objectName: "markAllReadDialog"
-            parent: root
             title: I18n.t("Đánh dấu đã đọc?", "Mark as read?")
             message: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
                             "All messages in the conversations shown will be marked as read.")

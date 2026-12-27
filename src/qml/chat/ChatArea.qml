@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Rectangle {
@@ -705,9 +704,9 @@ Rectangle {
                     }
                 }
 
-                T.ScrollBar.vertical: ZScrollBar {
+                ZScroll.vertical: ZScrollBar {
                     objectName: "messageScrollBar"
-                    policy: T.ScrollBar.AsNeeded
+                    policy: ZScroll.AsNeeded
                 }
 
                 add: Transition {
@@ -1101,7 +1100,7 @@ Rectangle {
             width: Math.min(Theme.dp(380), root.chatColumnWidth - 32)
             height: Math.min(root.height - 32, Theme.dp(420))
             padding: 0
-            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+            closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
             Component.onCompleted: emojiPopup.open()
             onClosed: {
                 root.emojiPopupHovered = false;

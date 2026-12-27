@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -181,9 +180,9 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             flickDeceleration: 6000
             maximumFlickVelocity: 2500
-            T.ScrollBar.vertical: ZScrollBar {
+            ZScroll.vertical: ZScrollBar {
                 id: folderScroll
-                policy: T.ScrollBar.AsNeeded
+                policy: ZScroll.AsNeeded
             }
 
             ColumnLayout {

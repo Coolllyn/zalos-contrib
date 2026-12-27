@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 ZPopup {
@@ -15,7 +14,7 @@ ZPopup {
     }
     id: pinDetailPopup
     objectName: "pinDetailPopup"
-    parent: T.Overlay.overlay
+    parent: ZOverlay.overlay
     onAboutToShow: {
         pinDetailText.deselect();
         pinDetailFlick.contentY = 0;
@@ -49,7 +48,7 @@ ZPopup {
     height: Math.min(pinDetailPopup.hostHeight - 60, pinDetailColumn.implicitHeight + 2 * padding)
     modal: true
     padding: 16
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     background: Rectangle { color: ThemeManager.surfaceColor; radius: 12; border.color: ThemeManager.popupBorderColor }
     contentItem: ColumnLayout {
         id: pinDetailColumn
@@ -168,7 +167,7 @@ ZPopup {
             contentHeight: pinDetailText.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            T.ScrollBar.vertical: ZScrollBar { policy: pinDetailFlick.contentHeight > pinDetailFlick.height ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff }
+            ZScroll.vertical: ZScrollBar { policy: pinDetailFlick.contentHeight > pinDetailFlick.height ? ZScroll.AsNeeded : ZScroll.AlwaysOff }
             TextEdit {
                 id: pinDetailText
                 width: pinDetailFlick.width - 8

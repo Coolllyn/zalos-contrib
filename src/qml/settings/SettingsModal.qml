@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -51,7 +50,7 @@ Item {
         scrollToPendingSection(0);
     }
 
-    onCurrentTabChanged: (settingsScroll.contentItem as Flickable).contentY = 0
+    onCurrentTabChanged: settingsScroll.contentY = 0
 
     property int pendingScrollAttempt: 0
     property real pendingScrollY: -1
@@ -74,7 +73,7 @@ Item {
             }
             return;
         }
-        const flick = (settingsScroll.contentItem as Flickable);
+        const flick = settingsScroll;
         const pad = contentContainer.contentPadding;
         const maxY = flick.contentHeight - flick.height;
         const y = PopupPlacement.mapY(target, contentContainer, 0, 0) - pad;
@@ -270,7 +269,7 @@ Item {
 
                     Flickable {
                         id: tabFlick
-                        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                         anchors.fill: parent
                         anchors.topMargin: Theme.dp(12)
                         anchors.bottomMargin: Theme.dp(12)
@@ -316,12 +315,12 @@ Item {
                 ZScrollView {
                     id: settingsScroll
                     objectName: "settingsScroll"
-                    T.ScrollBar.vertical.objectName: "settingsScrollBar"
+                    ZScroll.vertical.objectName: "settingsScrollBar"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
                     contentWidth: availableWidth
-                    T.ScrollBar.horizontal.policy: T.ScrollBar.AlwaysOff
+                    ZScroll.horizontal.policy: ZScroll.AlwaysOff
 
                     Item {
                         id: contentContainer

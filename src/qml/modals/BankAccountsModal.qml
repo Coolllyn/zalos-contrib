@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -331,11 +330,11 @@ Item {
             ZPopup {
                 id: accountQrPopup
                 objectName: "bankAccountQrPopup"
-                parent: T.Overlay.overlay
+                parent: ZOverlay.overlay
                 anchors.centerIn: parent
                 modal: true
                 padding: Theme.dp(20)
-                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
                 onClosed: root.closeAccountQr()
                 Component.onCompleted: accountQrPopup.open()
 

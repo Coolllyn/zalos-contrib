@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -251,7 +250,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         reuseItems: true
-        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
     }
 
     Component {
@@ -314,7 +313,7 @@ Item {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: true
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             model: detailView.filteredModel
             delegate: Item {
                 id: mediaCell

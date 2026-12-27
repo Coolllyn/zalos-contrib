@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -151,7 +150,7 @@ ZSurface {
                     cacheBuffer: 80
                     reuseItems: true
                     model: emojiRows
-                    T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                     property string hoveredCode: ""
                     activeFocusOnTab: true
                     TapHandler {
@@ -371,7 +370,7 @@ ZSurface {
 
                 GridView {
                     id: stickerGrid
-                    T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                     anchors {
                         left: stickerPane.left
                         right: stickerPane.right
@@ -582,7 +581,7 @@ ZSurface {
                 GridView {
                     id: gifGrid
                     objectName: "gifGrid"
-                    T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                     anchors.fill: parent
                     clip: true
                     reuseItems: true

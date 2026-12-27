@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -134,7 +133,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: Theme.dp(4)
 
-                T.Slider {
+                ZSlider {
                     id: scaleSlider
                     objectName: "interfaceScaleSlider"
                     Layout.fillWidth: true
@@ -142,7 +141,6 @@ Rectangle {
                     from: 80
                     to: 150
                     stepSize: 5
-                    snapMode: T.Slider.SnapAlways
                     live: true
                     value: ZaloClient.settings.interfaceScale
 

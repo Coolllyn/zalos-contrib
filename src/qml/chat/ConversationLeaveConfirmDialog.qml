@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -96,7 +95,7 @@ ZConfirmDialog {
                     reuseItems: true
                     spacing: Theme.dp(2)
                     model: confirmDialog.leaveOwnerRoster.shown
-                    T.ScrollBar.vertical: ZScrollBar {}
+                    ZScroll.vertical: ZScrollBar {}
                     delegate: PersonRowItem {
                         id: ownerPickRow
                         required property SocialMemberView modelData

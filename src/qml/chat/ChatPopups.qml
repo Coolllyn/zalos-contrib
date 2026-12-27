@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -61,7 +60,7 @@ Item {
         return popups.mapFromItem(item, x, y);
     }
 
-    function placePopup(menu: T.Popup, px: real, py: real): void {
+    function placePopup(menu: ZPopupBase, px: real, py: real): void {
         const w = menu.width;
         const h = Math.max(menu.height, menu.implicitHeight);
         const x = px + w > popups.width - 8 ? px - w : px;

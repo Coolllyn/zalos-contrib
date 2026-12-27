@@ -1,10 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
-T.ApplicationWindow {
+Window {
     id: mainWindow
     visible: !ZaloClient.launchHidden
     width: 1040
@@ -13,7 +12,6 @@ T.ApplicationWindow {
     minimumHeight: Theme.dp(420)
     title: "Zalos"
     color: ThemeManager.backgroundColor
-    font.family: Theme.fontFamily
 
     readonly property bool isCompactMode: width < Theme.dp(720)
     readonly property bool isChatFocused: isCompactMode && ZaloClient.currentNavigationTab === "messages"
@@ -67,10 +65,14 @@ T.ApplicationWindow {
 
     flags: ZaloClient.settings.customWindowFrameActive ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
-    header: Loader {
+    Loader {
+        id: customTitleBar
+        z: 500
+        anchors.top: mainWindow.contentItem.top
+        anchors.left: mainWindow.contentItem.left
+        anchors.right: mainWindow.contentItem.right
         active: ZaloClient.settings.customWindowFrameActive
         visible: active && mainWindow.visibility !== Window.FullScreen
-        width: mainWindow.width
         height: visible ? implicitHeight : 0
         sourceComponent: WindowTitleBar {
             window: mainWindow
@@ -80,7 +82,7 @@ T.ApplicationWindow {
     Loader {
         active: ZaloClient.settings.customWindowFrameActive
         sourceComponent: WindowResizeFrame {
-            parent: T.Overlay.overlay
+            parent: ZOverlay.overlay
             window: mainWindow
             visible: true
         }
@@ -88,12 +90,12 @@ T.ApplicationWindow {
 
     ZTip {
         id: globalTooltip
-        parent: T.Overlay.overlay
+        parent: ZOverlay.overlay
         readonly property Item target: UiWindow.tooltipItem
-        readonly property real anchorX: globalTooltip.target !== null && T.Overlay.overlay !== null
-                                        ? PopupPlacement.mapX(globalTooltip.target, T.Overlay.overlay, 0, 0) : 0
-        readonly property real anchorY: globalTooltip.target !== null && T.Overlay.overlay !== null
-                                        ? PopupPlacement.mapY(globalTooltip.target, T.Overlay.overlay, 0, 0) : 0
+        readonly property real anchorX: globalTooltip.target !== null && ZOverlay.overlay !== null
+                                        ? PopupPlacement.mapX(globalTooltip.target, ZOverlay.overlay, 0, 0) : 0
+        readonly property real anchorY: globalTooltip.target !== null && ZOverlay.overlay !== null
+                                        ? PopupPlacement.mapY(globalTooltip.target, ZOverlay.overlay, 0, 0) : 0
         readonly property real targetWidth: globalTooltip.target !== null ? globalTooltip.target.width : 0
         readonly property real targetHeight: globalTooltip.target !== null ? globalTooltip.target.height : 0
         x: Math.round(Math.max(Theme.dp(6), Math.min(mainWindow.width - width - Theme.dp(6),
@@ -188,7 +190,10 @@ T.ApplicationWindow {
 
     Loader {
         objectName: "startupSplashLoader"
-        anchors.fill: parent
+        anchors.top: customTitleBar.bottom
+        anchors.bottom: mainWindow.contentItem.bottom
+        anchors.left: mainWindow.contentItem.left
+        anchors.right: mainWindow.contentItem.right
         z: 999
         active: ZaloClient.isRestoringSession && !ZaloClient.isLoggedIn && !ZaloClient.isOfflineMode
         sourceComponent: Rectangle {
@@ -272,17 +277,25 @@ T.ApplicationWindow {
 
     Loader {
         id: loginLoader
+        objectName: "loginLoader"
         active: !ZaloClient.isLoggedIn && !ZaloClient.isRestoringSession && !ZaloClient.isOfflineMode
-        anchors.fill: parent
+        anchors.top: customTitleBar.bottom
+        anchors.bottom: mainWindow.contentItem.bottom
+        anchors.left: mainWindow.contentItem.left
+        anchors.right: mainWindow.contentItem.right
         source: active ? Qt.resolvedUrl("auth/LoginView.qml") : ""
         onLoaded: mainWindow.ensureLoginWindowHeight()
     }
 
     Loader {
         id: mainShellLoader
+        objectName: "mainShellLoader"
         active: ZaloClient.isLoggedIn || ZaloClient.isOfflineMode
         visible: active
-        anchors.fill: parent
+        anchors.top: customTitleBar.bottom
+        anchors.bottom: mainWindow.contentItem.bottom
+        anchors.left: mainWindow.contentItem.left
+        anchors.right: mainWindow.contentItem.right
         sourceComponent: RowLayout {
             id: mainShell
             spacing: 0
@@ -563,7 +576,10 @@ T.ApplicationWindow {
 
     component LazyOverlay: Loader {
         id: lazyOverlay
-        anchors.fill: parent
+        anchors.top: customTitleBar.bottom
+        anchors.bottom: mainWindow.contentItem.bottom
+        anchors.left: mainWindow.contentItem.left
+        anchors.right: mainWindow.contentItem.right
         z: 900
         onActiveChanged: if (!lazyOverlay.active) ZaloClient.requestMemoryTrim()
     }

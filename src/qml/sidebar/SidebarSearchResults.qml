@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -19,7 +18,7 @@ Item {
         active: results.searching
         sourceComponent: ListView {
             id: peopleHitList
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             objectName: "peopleHitList"
             visible: results.peopleShown
             clip: true
@@ -61,7 +60,7 @@ Item {
         sourceComponent: ListView {
             id: messageHitList
             objectName: "messageHitList"
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             visible: results.messagesShown
             clip: true
             reuseItems: true

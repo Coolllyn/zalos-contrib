@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -78,8 +77,8 @@ Item {
         menu.open();
     }
     function openMemberMenu(anchor: Item, id: string, name: string, role: string): void {
-        const px = PopupPlacement.mapX(anchor, T.Overlay.overlay, anchor.width, anchor.height);
-        const py = PopupPlacement.mapY(anchor, T.Overlay.overlay, anchor.width, anchor.height);
+        const px = PopupPlacement.mapX(anchor, ZOverlay.overlay, anchor.width, anchor.height);
+        const py = PopupPlacement.mapY(anchor, ZOverlay.overlay, anchor.width, anchor.height);
         popups.menuMemberId = id;
         popups.menuMemberName = name;
         popups.menuMemberRole = role;
@@ -218,7 +217,7 @@ Item {
         ZPopupMenu {
             id: memberMenu
             objectName: "memberMenu"
-            parent: T.Overlay.overlay
+            parent: ZOverlay.overlay
             contentItem: ColumnLayout {
                 spacing: Theme.dp(2)
                 ZMenuRow {

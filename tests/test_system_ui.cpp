@@ -1016,7 +1016,7 @@ Window {
             auto* list = popup->property("contentItem").value<QQuickItem*>();
             QVERIFY(list != nullptr);
             std::function<QQuickItem*(QQuickItem*)> findRow = [&](QQuickItem* item) -> QQuickItem* {
-                if (item->inherits("QQuickItemDelegate") && item->isVisible() && item->width() > 0
+                if ((item->inherits("QQuickItemDelegate") || item->objectName() == QLatin1String("comboBoxItem")) && item->isVisible() && item->width() > 0
                     && item->property("index").toInt() == index)
                     return item;
                 for (QQuickItem* child : item->childItems())
@@ -1025,7 +1025,7 @@ Window {
             };
             QTRY_VERIFY((row = findRow(list)) != nullptr);
             std::function<void(QQuickItem*)> checkPreview = [&](QQuickItem* item) {
-                if (item->inherits("QQuickItemDelegate") && item->isVisible()) {
+                if ((item->inherits("QQuickItemDelegate") || item->objectName() == QLatin1String("comboBoxItem")) && item->isVisible()) {
                     const int rowIndex = item->property("index").toInt();
                     const bool preview = item->property("highlighted").toBool()
                                          || rowIndex == box->property("currentIndex").toInt();
@@ -2265,7 +2265,8 @@ Window {
             int open = 0;
             const auto objects = window->findChildren<QObject*>();
             for (QObject* object : objects) {
-                if (object->inherits("QQuickPopup") && object->property("visible").toBool()
+                if ((object->inherits("Zalos::Core::Platform::ZPopupBase") || object->inherits("QQuickPopup"))
+                    && object->property("visible").toBool()
                     && QByteArray(object->metaObject()->className()).contains("Menu"))
                     ++open;
             }
@@ -3391,14 +3392,13 @@ Window {
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         QQmlComponent component(&engine);
         component.setData(R"(import QtQuick
-import QtQuick.Templates as T
 import Zalos
 Window {
     width: 300; height: 200; visible: true
     Item {
         objectName: "host"
-        LazyPopup { objectName: "kept"; T.Popup { objectName: "keptPopup"; width: 50; height: 50 } }
-        LazyPopup { objectName: "dropped"; destroyOnClose: true; T.Popup { objectName: "droppedPopup"; width: 50; height: 50 } }
+        LazyPopup { objectName: "kept"; ZPopup { objectName: "keptPopup"; width: 50; height: 50 } }
+        LazyPopup { objectName: "dropped"; destroyOnClose: true; ZPopup { objectName: "droppedPopup"; width: 50; height: 50 } }
     }
 })", QUrl());
         QScopedPointer<QObject> window(component.create());
@@ -3830,9 +3830,9 @@ Window {
 
         const QByteArray qml =
             "import QtQuick\n"
-            "import QtQuick.Templates as T\n"
+            "import QtQuick\n"
             "import Zalos\n"
-            "T.ApplicationWindow {\n"
+            "Window {\n"
             "    id: win\n"
             "    width: 390\n"
             "    height: 800\n"
@@ -3921,9 +3921,9 @@ Window {
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         const QByteArray qml =
             "import QtQuick\n"
-            "import QtQuick.Templates as T\n"
+            "import QtQuick\n"
             "import Zalos\n"
-            "T.ApplicationWindow {\n"
+            "Window {\n"
             "    width: 400\n"
             "    height: 300\n"
             "    visible: true\n"
@@ -4010,9 +4010,9 @@ Window {
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         const QByteArray qml =
             "import QtQuick\n"
-            "import QtQuick.Templates as T\n"
+            "import QtQuick\n"
             "import Zalos\n"
-            "T.ApplicationWindow {\n"
+            "Window {\n"
             "    width: 400\n"
             "    height: 300\n"
             "    visible: true\n"
@@ -4062,9 +4062,9 @@ Window {
 
         const QByteArray qml =
             "import QtQuick\n"
-            "import QtQuick.Templates as T\n"
+            "import QtQuick\n"
             "import Zalos\n"
-            "T.ApplicationWindow {\n"
+            "Window {\n"
             "    id: win\n"
             "    width: 300\n"
             "    height: 420\n"
@@ -4482,7 +4482,8 @@ Window {
             QCOMPARE(findVisible(window->contentItem(), QStringLiteral("windowResizeFrame")) != nullptr, custom);
             if (custom) {
                 QCOMPARE(titleBar->height(), 36.0);
-                auto* appContent = window->property("contentItem").value<QQuickItem*>();
+                auto* appContent = window->findChild<QQuickItem*>(QStringLiteral("mainShellLoader"));
+                if (!appContent || !appContent->isVisible()) appContent = window->findChild<QQuickItem*>(QStringLiteral("loginLoader"));
                 QVERIFY(appContent != nullptr);
                 QVERIFY(appContent->mapToScene(QPointF(0, 0)).y() >= 36.0);
                 for (const QString& name : {QStringLiteral("titleBarMinimize"), QStringLiteral("titleBarMaximize"), QStringLiteral("titleBarClose")}) {

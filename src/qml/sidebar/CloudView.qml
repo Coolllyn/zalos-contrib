@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -208,7 +207,7 @@ Rectangle {
             ZKeyList {
                 id: cloudList
                 onActivated: function(index: int) { ZaloClient.cloudItems.open(index); }
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
                 anchors.rightMargin: 20

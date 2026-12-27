@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Item {
@@ -37,7 +36,7 @@ Item {
 
     function placeQuickReplyMenu(): void {
         if (bar.quickReplyAnchor === null) return;
-        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, T.Overlay.overlay, 0, -Theme.dp(14));
+        PopupPlacement.placeMenuAtItem(quickReplyMenu, bar.quickReplyAnchor, ZOverlay.overlay, 0, -Theme.dp(14));
     }
 
     component PillButton: ZIconButton {
@@ -193,7 +192,7 @@ Item {
     ZPopupMenu {
         id: quickReplyMenu
         objectName: "callQuickReplyMenu"
-        parent: T.Overlay.overlay
+        parent: ZOverlay.overlay
         onWidthChanged: bar.placeQuickReplyMenu()
         onHeightChanged: bar.placeQuickReplyMenu()
         contentItem: ColumnLayout {

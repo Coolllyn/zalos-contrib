@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Rectangle {
@@ -353,14 +352,14 @@ Rectangle {
                     contentHeight: msgInput.contentHeight
                     objectName: "composerFlick"
                     boundsBehavior: Flickable.StopAtBounds
-                    T.ScrollBar.vertical: ZScrollBar {
+                    ZScroll.vertical: ZScrollBar {
                         objectName: "composerScrollBar"
                         parent: composerLayer
                         x: composerLayer.width - width
                         y: flickArea.y
                         height: flickArea.height
                         visible: flickArea.contentHeight > flickArea.height + 1
-                        policy: T.ScrollBar.AlwaysOn
+                        policy: ZScroll.AlwaysOn
                     }
 
                     ZTextArea {
@@ -389,8 +388,6 @@ Rectangle {
                         }
                         onSelectionStartChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
                         onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                        padding: 0
-                        background: null
 
                         Keys.onPressed: function(event: KeyEvent): void {
                             if (event.key === Qt.Key_Escape) {

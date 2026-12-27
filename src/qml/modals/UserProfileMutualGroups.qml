@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 ColumnLayout {
@@ -67,9 +66,9 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         interactive: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
         model: mutualGroupsBox.groupModel.limited
-        T.ScrollBar.vertical: ZScrollBar {
+        ZScroll.vertical: ZScrollBar {
             policy: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
-                    ? T.ScrollBar.AsNeeded : T.ScrollBar.AlwaysOff
+                    ? ZScroll.AsNeeded : ZScroll.AlwaysOff
         }
         delegate: PersonRowItem {
             id: mutGrpRow

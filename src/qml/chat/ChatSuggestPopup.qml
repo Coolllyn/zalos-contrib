@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -24,10 +23,10 @@ ZPopup {
     height: Math.min(suggestList.contentHeight, Math.max(Theme.dp(120), suggestPopup.areaHeight - Theme.dp(96)), 8 * Theme.dp(44)) + Theme.dp(8)
     padding: Theme.dp(4)
     focus: false
-    closePolicy: T.Popup.NoAutoClose
+    closePolicy: ZPopupBase.NoAutoClose
     ListView {
         id: suggestList
-        T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
         anchors.fill: parent
         clip: true
         interactive: true

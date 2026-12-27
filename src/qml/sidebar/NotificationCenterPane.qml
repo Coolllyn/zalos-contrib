@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Rectangle {
@@ -167,7 +166,7 @@ Rectangle {
                 spacing: 0
                 visible: ZaloClient.notificationCenter.count > 0
                 model: ZaloClient.notificationCenter
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                 onActivated: function(index: int) { if (index >= 0) root.openItem(index); }
 
                 delegate: TileRowItem {

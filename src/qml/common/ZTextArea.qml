@@ -1,18 +1,23 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import Zalos
 
-T.TextArea {
+TextEdit {
     id: control
+    property string placeholderText: ""
+    property color placeholderTextColor: ThemeManager.placeholderColor
+    property real leftPadding: 0
+    property real rightPadding: 0
+    property real topPadding: 0
+    property real bottomPadding: 0
+    property real padding: 0
+    property Item background: null
     color: ThemeManager.textColor
-    placeholderTextColor: ThemeManager.placeholderColor
     selectionColor: ThemeManager.accentColor
     selectedTextColor: ThemeManager.selectionTextColor
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontBody
     wrapMode: TextEdit.Wrap
-    padding: 0
-    background: null
 
     Text {
         x: control.leftPadding

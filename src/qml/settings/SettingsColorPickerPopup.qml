@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -13,7 +12,7 @@ ZPopup {
     margins: Theme.dp(8)
     width: Theme.dp(220) + customAccentPopup.leftPadding + customAccentPopup.rightPadding
     height: customAccentBody.implicitHeight + customAccentPopup.topPadding + customAccentPopup.bottomPadding
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
 
     property bool customAccentError: false
     property real pickHue: 0.0

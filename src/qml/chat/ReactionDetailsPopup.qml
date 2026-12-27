@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 ZPopupMenu {
@@ -41,7 +40,7 @@ ZPopupMenu {
 
     objectName: "reactionDetailsPopup"
     closePolicy: reactionPopup.pill !== null && reactionPopup.pill.hovered
-                 ? T.Popup.CloseOnEscape : T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                 ? ZPopupBase.CloseOnEscape : ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
     minMenuWidth: Math.min(reactionPopup.areaWidth - Theme.dp(16), Theme.dp(240))
     maxMenuWidth: reactionPopup.minMenuWidth
     cornerRadius: Theme.dp(16)
@@ -101,7 +100,7 @@ ZPopupMenu {
         }
         ListView {
             id: reactionList
-            T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+            ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(reactionList.contentHeight, reactionPopup.listLimit)
             visible: reactionPopup.view.known

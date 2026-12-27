@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -81,7 +80,7 @@ Rectangle {
         ZScrollView {
             id: bodyScroll
             objectName: "infoScroll"
-            T.ScrollBar.vertical.objectName: "infoScrollBar"
+            ZScroll.vertical.objectName: "infoScrollBar"
             visible: infoView.detailSection === ""
             Layout.fillWidth: true
             Layout.fillHeight: true

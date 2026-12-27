@@ -80,7 +80,6 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
     Gui
     Qml
     Quick
-    QuickTemplates2
     Network
     DBus
     Svg
@@ -386,7 +385,6 @@ target_link_libraries(zalos_core_common PUBLIC
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
-    Qt6::QuickTemplates2
     Qt6::Network
     Qt6::DBus
     Qt6::Svg
@@ -653,6 +651,10 @@ set(ZALOS_APP_SOURCES
     src/core/paint/conversation_row_item.cpp
     src/core/views/annotation_canvas_item.h
     src/core/views/annotation_canvas_item.cpp
+    src/core/platform/z_overlay.h
+    src/core/platform/z_overlay.cpp
+    src/core/platform/z_scroll.h
+    src/core/platform/z_scroll.cpp
     src/app/qml_singletons.h
     src/app/qml_reg_models.h
     src/app/qml_reg_services.h
@@ -1186,6 +1188,7 @@ if(BUILD_TESTING)
             --suppressions-list=${CMAKE_CURRENT_SOURCE_DIR}/tests/cppcheck.suppressions
             --error-exitcode=1 --max-configs=1 -I ${CMAKE_CURRENT_SOURCE_DIR}/src -I ${CMAKE_CURRENT_SOURCE_DIR}/src/core
             "-DZALOS_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"" "-DZALOS_APP_VERSION=\"${PROJECT_VERSION}\"" "-DZALOS_CALL_BUILD_PATH=\"zalos-call\""
+            "-DQML_NAMED_ELEMENT(x)=" "-DQML_ATTACHED(x)=" "-DQML_UNCREATABLE(x)=" "-DQML_ANONYMOUS="
             ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
         set_tests_properties(cppcheck_core PROPERTIES PROCESSORS 4)
     endif()

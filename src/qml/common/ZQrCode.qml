@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 Rectangle {
@@ -40,11 +39,11 @@ Rectangle {
         sourceComponent: Component {
             ZPopup {
                 id: zoom
-                parent: T.Overlay.overlay
+                parent: ZOverlay.overlay
                 anchors.centerIn: parent
                 modal: true
                 padding: Theme.dp(20)
-                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
                 onClosed: zoomLoader.active = false
                 Component.onCompleted: zoom.open()
 

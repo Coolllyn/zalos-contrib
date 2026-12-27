@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Templates as T
 import QtQuick.Layouts
 import Zalos
 
@@ -193,7 +192,7 @@ Rectangle {
         height: Math.min(resultsHeader.implicitHeight + searchResultsList.contentHeight + 24,
                          Math.max(160, bar.availableHeight * 0.55))
         padding: 1
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
+        closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutsideParent
         background: ZSurface {
             radius: Theme.dp(8)
             color: ThemeManager.elevatedSurfaceColor
@@ -221,7 +220,7 @@ Rectangle {
             ListView {
                 id: searchResultsList
                 objectName: "searchResultsList"
-                T.ScrollBar.vertical: ZScrollBar { policy: T.ScrollBar.AsNeeded }
+                ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

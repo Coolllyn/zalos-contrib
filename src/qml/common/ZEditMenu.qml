@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import QtQuick.Templates as T
 import QtQuick
 import QtQuick.Layouts
 import Zalos
@@ -23,12 +22,12 @@ ZPopupMenu {
     readonly property bool hasSelection: itemTarget !== null && selectedText !== ""
     readonly property bool hasText: itemTarget !== null && plainText !== ""
 
-    parent: T.Overlay.overlay
+    parent: ZOverlay.overlay
 
     function openAt(p: point): void {
         const item = menu.itemTarget;
         if (item === null) return;
-        const overlay = T.Overlay.overlay;
+        const overlay = ZOverlay.overlay;
         if (overlay === null) return;
         PopupPlacement.placeMenuAtItem(menu, item, overlay, p.x, p.y);
         menu.open();

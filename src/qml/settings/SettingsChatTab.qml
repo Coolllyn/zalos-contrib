@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import Zalos
 
 ColumnLayout {
@@ -273,7 +272,7 @@ ColumnLayout {
                             x: moreReactionTile.width - moreReactionPopup.width
                             y: moreReactionTile.height + Theme.dp(6)
                             margins: Theme.dp(8)
-                            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                            closePolicy: ZPopupBase.CloseOnEscape | ZPopupBase.CloseOnPressOutside
 
                             Flow {
                                 objectName: "allReactionsFlow"

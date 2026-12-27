@@ -45,7 +45,7 @@ Item {
     readonly property int pendingFocusLimit: 30
     function revealPending(): void {
         root.pendingFocusAttempts += 1;
-        const flick = scroll.contentItem as Flickable;
+        const flick = scroll;
         if (!flick) return;
         if (flick.dragging || flick.flicking) {
             root.pendingFocusAttempts = root.pendingFocusLimit;
