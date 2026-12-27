@@ -15,6 +15,7 @@
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <QSGRectangleNode>
+#include <QSGRendererInterface>
 #include <QSGTextNode>
 #include <QSGTexture>
 #include <QTextOption>
@@ -128,12 +129,24 @@ bool wholeRatio(qreal dpr) {
     return qFuzzyCompare(dpr, qreal(qRound(dpr)));
 }
 
-void addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color) {
-    if (rect.isEmpty() || color.alpha() == 0) return;
-    QSGRectangleNode* node = window->createRectangleNode();
-    node->setRect(rect);
-    node->setColor(color);
-    parent->appendChildNode(node);
+bool softwareRenderer(QQuickWindow* window) {
+    return window && window->rendererInterface()
+           && window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software;
+}
+
+QImage solidPixelImage(const QColor& color) {
+    const QString key = QStringLiteral("px:%1").arg(color.rgba(), 0, 16);
+    {
+        QMutexLocker lock(&boxMutex());
+        if (const QImage* cached = boxCache().object(key)) return *cached;
+    }
+    QImage image(1, 1, QImage::Format_ARGB32_Premultiplied);
+    image.fill(color);
+    {
+        QMutexLocker lock(&boxMutex());
+        boxCache().insert(key, new QImage(image), 1);
+    }
+    return image;
 }
 
 void addSlicedBox(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const BoxStyle& style, qreal corner, qreal dpr) {
@@ -336,6 +349,21 @@ QSGImageNode* addImage(QSGNode* parent, QQuickWindow* window, const QImage& imag
     node->setSourceRect(QRectF(QPointF(0.0, 0.0), QSizeF(image.size())));
     node->setRect(rect);
     node->appendChildNode(new TextureRefNode(texture));
+    parent->appendChildNode(node);
+    return node;
+}
+
+QSGNode* addFill(QSGNode* parent, QQuickWindow* window, const QRectF& rect, const QColor& color) {
+    if (!window || rect.isEmpty() || color.alpha() == 0) return nullptr;
+    if (color.alpha() == 255 && softwareRenderer(window)) {
+        if (QSGImageNode* node = addImage(parent, window, solidPixelImage(color), rect)) {
+            node->setFiltering(QSGTexture::Nearest);
+            return node;
+        }
+    }
+    QSGRectangleNode* node = window->createRectangleNode();
+    node->setRect(rect);
+    node->setColor(color);
     parent->appendChildNode(node);
     return node;
 }

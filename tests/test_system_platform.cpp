@@ -60,6 +60,8 @@
 #include <QJSEngine>
 #include <QQuickImageResponse>
 #include <QSGNode>
+#include <QSGRectangleNode>
+#include <QSGRendererInterface>
 #include <QSignalSpy>
 #include <QWindow>
 #include <QTest>
@@ -94,6 +96,36 @@
 #include <vector>
 
 namespace {
+
+class BoxProbe : public QQuickItem {
+public:
+    BoxProbe(QQuickItem* parent, const QRectF& rect, const ScenePaint::BoxStyle& style)
+        : QQuickItem(parent), m_rect(rect), m_style(style) {
+        setFlag(ItemHasContents, true);
+        setSize(QSizeF(rect.right() + 64.0, rect.bottom() + 64.0));
+    }
+
+    bool sawRectangleNode() const { return m_sawRectNode; }
+
+protected:
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) override {
+        delete oldNode;
+        auto* root = new QSGNode;
+        ScenePaint::addBox(root, window(), m_rect, m_style, ScenePaint::pixelRatio(this));
+        m_sawRectNode = false;
+        for (QSGNode* child = root->firstChild(); child; child = child->nextSibling()) {
+            if (dynamic_cast<QSGRectangleNode*>(child) != nullptr) {
+                m_sawRectNode = true;
+            }
+        }
+        return root;
+    }
+
+private:
+    QRectF m_rect;
+    ScenePaint::BoxStyle m_style;
+    bool m_sawRectNode{false};
+};
 
 class PictureProbe : public QQuickItem {
 public:
@@ -410,6 +442,50 @@ private slots:
         qDeleteAll(probes);
         QVERIFY(!win.grabWindow().isNull());
         QCOMPARE(ScenePaint::liveTextureCountForTesting(&win), 0);
+    }
+
+    void testSlicedBoxLeavesNoPopupGhost() {
+        QQuickWindow win;
+        win.resize(600, 360);
+        win.setColor(QColor(14, 17, 22));
+        auto* bg = new BoxProbe(win.contentItem(), QRectF(0, 0, 600, 360), {.fill = QColor(14, 17, 22), .radius = 0.0});
+        bg->setSize(QSizeF(600, 360));
+        auto* bubble = new BoxProbe(win.contentItem(), QRectF(68, 40, 430, 260), {.fill = QColor(35, 42, 50), .radius = 8.0});
+        bubble->setSize(QSizeF(600, 360));
+        auto* popup = new BoxProbe(win.contentItem(), QRectF(48, 20, 470, 300), {.fill = QColor(230, 235, 240), .radius = 8.0});
+        popup->setZ(10);
+        popup->setSize(QSizeF(600, 360));
+
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QVERIFY(!win.grabWindow().isNull());
+
+        if (win.rendererInterface()
+            && win.rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {
+            QVERIFY2(!bubble->sawRectangleNode(), "opaque fill must use image node on software renderer");
+        }
+
+        popup->setVisible(false);
+        QCoreApplication::processEvents();
+        const QImage after = win.grabWindow();
+        QVERIFY(!after.isNull());
+
+        int ghosts = 0;
+        for (int py = 0; py < after.height(); ++py) {
+            for (int px = 0; px < after.width(); ++px) {
+                if (after.pixelColor(px, py).red() > 45) ++ghosts;
+            }
+        }
+        QCOMPARE(ghosts, 0);
+
+        const qreal dpr = win.effectiveDevicePixelRatio();
+        const int cx0 = qCeil(70.0 * dpr);
+        const int cx1 = qFloor(496.0 * dpr);
+        for (int py : {qRound(48.0 * dpr), qRound(292.0 * dpr)}) {
+            for (int px = cx0; px < cx1; ++px) {
+                QCOMPARE(after.pixelColor(px, py), QColor(35, 42, 50));
+            }
+        }
     }
 
     void testInputActivityFollowsLastPointerDevice() {

@@ -9,7 +9,6 @@
 #include <QMatrix4x4>
 #include <QQuickWindow>
 #include <QSGNode>
-#include <QSGRectangleNode>
 #include <QtMath>
 
 #include <algorithm>
@@ -29,8 +28,15 @@ constexpr int kLineSpacing = 4;
 constexpr int kLayerFadeMs = 130;
 constexpr int kBadgePopMs = 180;
 
+struct FillLayer {
+    QSGOpacityNode* fade{nullptr};
+    QSGNode* fill{nullptr};
+    QColor base;
+    QRectF rect;
+};
+
 struct ConversationRowNode : QSGTransformNode {
-    std::array<QSGRectangleNode*, 3> layers{};
+    std::array<FillLayer, 3> layers{};
     QSGNode* content{nullptr};
     QSGTransformNode* badge{nullptr};
 };
@@ -273,24 +279,30 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
     if (root->matrix() != shift) root->setMatrix(shift);
 
     for (int i = 0; i < LayerCount; ++i) {
-        QSGRectangleNode*& layer = root->layers[size_t(i)];
+        FillLayer& layer = root->layers[size_t(i)];
         const qreal opacity = m_layers[size_t(i)].value();
         if (opacity <= 0.0) {
-            delete layer;
-            layer = nullptr;
+            delete layer.fade;
+            layer = {};
             continue;
         }
-        if (!layer) {
-            layer = window()->createRectangleNode();
+        const QColor base = layerColor(Layer(i));
+        if (!layer.fade) {
+            layer.fade = new QSGOpacityNode;
             QSGNode* below = nullptr;
-            for (int j = i - 1; j >= 0 && !below; --j) below = root->layers[size_t(j)];
-            if (below) root->insertChildNodeAfter(layer, below);
-            else root->prependChildNode(layer);
+            for (int j = i - 1; j >= 0 && !below; --j) below = root->layers[size_t(j)].fade;
+            if (below) root->insertChildNodeAfter(layer.fade, below);
+            else root->prependChildNode(layer.fade);
         }
-        QColor color = layerColor(Layer(i));
-        color.setAlphaF(float(color.alphaF() * opacity));
-        if (layer->rect() != boundingRect()) layer->setRect(boundingRect());
-        if (layer->color() != color) layer->setColor(color);
+        if (!layer.fill || layer.base != base || layer.rect != boundingRect()) {
+            delete layer.fill;
+            layer.fill = ScenePaint::addFill(layer.fade, window(), boundingRect(), base);
+            layer.base = base;
+            layer.rect = boundingRect();
+        }
+        if (!qFuzzyCompare(1.0 + layer.fade->opacity(), 1.0 + opacity)) {
+            layer.fade->setOpacity(opacity);
+        }
     }
 
     const qreal dpr = ScenePaint::pixelRatio(this);

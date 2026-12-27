@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No Late Results After Signing Out:** a profile opened from a QR link, a contact card looked up while you typed, or a late reply about pinning, muting, archiving or privacy settings no longer shows up or changes anything after you signed out.
 - **Open Chat Stays Loaded in the Background:** trimming memory in the background no longer clears the messages of the chat you currently have open, and sticker categories keep their links intact.
 - **Call Recording & Background Safety Fixes:** ending a call while recording now closes the audio file properly, recalled messages always stay scrubbed from search when replayed, and late group-action or member-lookup replies after signing out are ignored.
+- **Clean Message Edges After Closing Menus:** closing a right-click menu over a message on scaled screens (such as 125% or 175%) in software rendering mode no longer leaves a thin white streak along the edge of the message bubble.
 
 ## [1.7.4] - 2026-12-25
 
