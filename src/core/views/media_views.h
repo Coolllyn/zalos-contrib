@@ -9,7 +9,6 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
-#include <QPointF>
 #include <QQmlListProperty>
 #include <QString>
 #include <QStringList>

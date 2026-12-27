@@ -86,7 +86,6 @@ public:
 class MessageMenuInfoView : public MapView {
     Q_OBJECT
     Q_PROPERTY(bool hasMenu READ hasMenu NOTIFY changed FINAL)
-    Q_PROPERTY(bool canReact READ canReact NOTIFY changed FINAL)
     Q_PROPERTY(bool canReply READ canReply NOTIFY changed FINAL)
     Q_PROPERTY(bool canForward READ canForward NOTIFY changed FINAL)
     Q_PROPERTY(bool canCopy READ canCopy NOTIFY changed FINAL)
@@ -102,7 +101,6 @@ class MessageMenuInfoView : public MapView {
 public:
     explicit MessageMenuInfoView(QObject* parent = nullptr) : MapView(parent) {}
     bool hasMenu() const { return flag("hasMenu"); }
-    bool canReact() const { return flag("canReact"); }
     bool canReply() const { return flag("canReply"); }
     bool canForward() const { return flag("canForward"); }
     bool canCopy() const { return flag("canCopy"); }

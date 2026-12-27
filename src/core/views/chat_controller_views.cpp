@@ -42,7 +42,6 @@ QVariantMap ChatController::menuInfoFor(const QString& msgId) const {
     const QVariantMap item = m_client->messageModel()->getMessageById(msgId);
     return {
         {QStringLiteral("hasMenu"), item.value(QStringLiteral("hasMenu")).toBool()},
-        {QStringLiteral("canReact"), item.value(QStringLiteral("canReact")).toBool()},
         {QStringLiteral("canReply"), item.value(QStringLiteral("canReply")).toBool()},
         {QStringLiteral("canForward"), item.value(QStringLiteral("canForward")).toBool()},
         {QStringLiteral("canCopy"), item.value(QStringLiteral("canCopy")).toBool()},
