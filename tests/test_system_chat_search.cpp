@@ -1,4 +1,12 @@
 #include "test_system_chat_support.h"
+#include "core/platform/system_tray.h"
+#include "core/offline/search_query.h"
+#include "core/platform/avatar_image_provider.h"
+#include "core/platform/icon_image_provider.h"
+#include "core/models/message_search_model.h"
+#include "core/platform/theme_manager.h"
+#include "core/platform/ui_state.h"
+#include "core/network/zalo_api_client.h"
 #include "core/views/sidebar_search_views.h"
 
 namespace {

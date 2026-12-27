@@ -18,7 +18,7 @@ constexpr int kCompactGap = 6;
 constexpr int kSideMargin = 10;
 constexpr int kRadius = 8;
 constexpr int kMarkSlot = 24;
-constexpr int kCheckBox = 16;
+constexpr int kPollCheckBox = 16;
 constexpr int kTick = 14;
 constexpr int kFace = 20;
 constexpr int kFaceOverlap = 6;
@@ -117,7 +117,7 @@ void PollOptionItem::paintBack(QSGNode* parent, qreal dpr) const {
         ToggleItem::paintRing(parent, window(), m_parts.mark, look, dpr);
         return;
     }
-    const QSizeF box(ScenePaint::dp(kCheckBox), ScenePaint::dp(kCheckBox));
+    const QSizeF box(ScenePaint::dp(kPollCheckBox), ScenePaint::dp(kPollCheckBox));
     ToggleItem::paintCheck(parent, window(), QRectF(ScenePaint::centered(m_parts.mark, box), box), look, dpr);
 }
 

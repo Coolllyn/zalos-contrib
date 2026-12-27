@@ -25,7 +25,7 @@ namespace Zalos::Core::Platform {
 
 namespace {
 
-const QString kService = QStringLiteral("org.freedesktop.portal.Desktop");
+const QString kPrintPortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 const QString kObjectPath = QStringLiteral("/org/freedesktop/portal/desktop");
 const QString kPrintInterface = QStringLiteral("org.freedesktop.portal.Print");
 
@@ -106,7 +106,7 @@ void PrintPortal::print(const QImage& image, const QString& title) {
         return;
     }
     const QString token = beginRequest(SLOT(onPrepareResponse(uint,QVariantMap)));
-    QDBusMessage msg = QDBusMessage::createMethodCall(kService, kObjectPath, kPrintInterface,
+    QDBusMessage msg = QDBusMessage::createMethodCall(kPrintPortalService, kObjectPath, kPrintInterface,
                                                       QStringLiteral("PreparePrint"));
     msg << QString() << m_title << QVariantMap() << QVariantMap()
         << QVariantMap{{QStringLiteral("handle_token"), token}, {QStringLiteral("modal"), true}};
@@ -165,7 +165,7 @@ void PrintPortal::onPrepareResponse(uint response, const QVariantMap& results) {
     }
 
     const QString token = beginRequest(SLOT(onPrintResponse(uint,QVariantMap)));
-    QDBusMessage msg = QDBusMessage::createMethodCall(kService, kObjectPath, kPrintInterface, QStringLiteral("Print"));
+    QDBusMessage msg = QDBusMessage::createMethodCall(kPrintPortalService, kObjectPath, kPrintInterface, QStringLiteral("Print"));
     msg << QString() << m_title << QVariant::fromValue(fd)
         << QVariantMap{{QStringLiteral("handle_token"), token},
                        {QStringLiteral("token"), printToken},

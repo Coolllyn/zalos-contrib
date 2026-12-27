@@ -1,4 +1,6 @@
 #include "test_system_chat_support.h"
+#include <QClipboard>
+#include <QMimeData>
 #include "core/views/chat_controller_views.h"
 
 class TestSystemChatController : public QObject {

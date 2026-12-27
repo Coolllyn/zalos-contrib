@@ -15,7 +15,7 @@ namespace Zalos::Core::Models {
 
 namespace {
 
-constexpr double kEpochFloorMs = 946684800000.0;
+constexpr double kSharedEpochFloorMs = 946684800000.0;
 
 struct DiffEntry {
     QString id;
@@ -666,7 +666,7 @@ QString ConversationSharedModel::formatFileSizeText(double bytes) {
 }
 
 QString ConversationSharedModel::formatTimestampText(double timestampMs) {
-    if (timestampMs < kEpochFloorMs) return {};
+    if (timestampMs < kSharedEpochFloorMs) return {};
     return QDateTime::fromMSecsSinceEpoch(qint64(timestampMs)).toString(QStringLiteral("dd/MM/yyyy HH:mm"));
 }
 
@@ -680,7 +680,7 @@ QString ConversationSharedModel::formatDueText(double timestampMs, bool english)
 }
 
 QString ConversationSharedModel::formatMonthText(double timestampMs, bool english) {
-    if (timestampMs < kEpochFloorMs) return {};
+    if (timestampMs < kSharedEpochFloorMs) return {};
     const QDate date = QDateTime::fromMSecsSinceEpoch(qint64(timestampMs)).date();
     if (english) return QLocale(QLocale::English).toString(date, QStringLiteral("MMMM yyyy"));
     return QStringLiteral("Tháng %1, %2").arg(date.month()).arg(date.year());

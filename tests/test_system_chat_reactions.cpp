@@ -1,4 +1,17 @@
 #include "test_system_chat_support.h"
+#include "core/platform/system_tray.h"
+#include <QPainter>
+#include "core/views/chat_reaction_views.h"
+#include "core/network/app_preferences.h"
+#include "core/platform/avatar_image_provider.h"
+#include "core/platform/icon_image_provider.h"
+#include "test_support_loopback.h"
+#include "core/network/pin_board.h"
+#include <QGlyphRun>
+#include <QTextLayout>
+#include "core/network/reaction_board.h"
+#include "core/platform/theme_manager.h"
+#include "core/network/zalo_api_client.h"
 
 class TestSystemChatReactions : public QObject {
     Q_OBJECT

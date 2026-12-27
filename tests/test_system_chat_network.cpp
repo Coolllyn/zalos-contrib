@@ -1,4 +1,16 @@
 #include "test_system_chat_support.h"
+#include "core/network/sticker_store.h"
+#include "core/sync/mobile_history_sync.h"
+#include "core/base/app_settings.h"
+#include "core/platform/avatar_image_provider.h"
+#include "core/call/camera_sender.h"
+#include "core/network/message_scheduler.h"
+#include "core/call/h264_codec.h"
+#include <QVideoFrame>
+#include <QVideoSink>
+#include "core/media/voice_recorder.h"
+#include "core/network/zalo_api_client.h"
+#include "core/network/zalo_session.h"
 
 class TestSystemChatNetwork : public QObject {
     Q_OBJECT

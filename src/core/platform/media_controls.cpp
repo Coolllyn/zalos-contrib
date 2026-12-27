@@ -10,7 +10,7 @@ namespace Zalos::Core::Platform {
 namespace {
 
 const QString kServiceName = QStringLiteral("org.mpris.MediaPlayer2.zalos");
-const QString kObjectPath = QStringLiteral("/org/mpris/MediaPlayer2");
+const QString kMprisObjectPath = QStringLiteral("/org/mpris/MediaPlayer2");
 const QString kPropertiesInterface = QStringLiteral("org.freedesktop.DBus.Properties");
 const QString kPlayerInterface = QStringLiteral("org.mpris.MediaPlayer2.Player");
 const QString kTrackPath = QStringLiteral("/org/mpris/MediaPlayer2/Track/current");
@@ -88,7 +88,7 @@ MediaControls::MediaControls(QObject* parent) : QObject(parent) {}
 MediaControls::~MediaControls() {
     if (!m_registered) return;
     QDBusConnection bus = QDBusConnection::sessionBus();
-    bus.unregisterObject(kObjectPath);
+    bus.unregisterObject(kMprisObjectPath);
     bus.unregisterService(kServiceName);
 }
 
@@ -99,7 +99,7 @@ bool MediaControls::start() {
     new MprisRootAdaptor(this);
     new MprisPlayerAdaptor(this);
     if (!bus.registerService(kServiceName)) return false;
-    if (!bus.registerObject(kObjectPath, this, QDBusConnection::ExportAdaptors)) {
+    if (!bus.registerObject(kMprisObjectPath, this, QDBusConnection::ExportAdaptors)) {
         bus.unregisterService(kServiceName);
         return false;
     }
@@ -149,7 +149,7 @@ void MediaControls::update(Status status, const QString& title, qint64 durationM
 }
 
 void MediaControls::emitPropertiesChanged(const QVariantMap& changed) {
-    QDBusMessage signal = QDBusMessage::createSignal(kObjectPath, kPropertiesInterface, QStringLiteral("PropertiesChanged"));
+    QDBusMessage signal = QDBusMessage::createSignal(kMprisObjectPath, kPropertiesInterface, QStringLiteral("PropertiesChanged"));
     signal << kPlayerInterface << changed << QStringList();
     QDBusConnection::sessionBus().send(signal);
 }

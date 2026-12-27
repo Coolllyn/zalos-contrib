@@ -1,4 +1,7 @@
 #include "test_system_chat_support.h"
+#include "core/base/text_fold.h"
+#include "core/offline/offline_backfill.h"
+#include "core/network/zalo_api_client.h"
 
 namespace {
 

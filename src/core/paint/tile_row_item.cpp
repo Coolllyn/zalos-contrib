@@ -19,7 +19,7 @@ using Platform::ThemeManager;
 
 namespace {
 
-constexpr int kRadius = 10;
+constexpr int kTileRowRadius = 10;
 constexpr int kTileGap = 12;
 constexpr int kCardInset = 10;
 constexpr int kCardTile = 42;
@@ -186,7 +186,7 @@ void TileRowItem::timerEvent(QTimerEvent* event) {
 void TileRowItem::paintBack(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     const bool lit = hovered() || m_highlighted;
-    const qreal radius = ScenePaint::dp(kRadius);
+    const qreal radius = ScenePaint::dp(kTileRowRadius);
     if (m_card) {
         const QColor fill = m_picked ? theme->accentTonalColor() : lit ? theme->hoverColor() : theme->surfaceColor();
         ScenePaint::addBox(parent, window(), boundingRect(),

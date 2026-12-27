@@ -1,4 +1,15 @@
 #include "test_system_chat_support.h"
+#include "core/platform/avatar_image_provider.h"
+#include "core/views/chat_composer_views.h"
+#include "core/platform/desktop_notifications.h"
+#include "core/platform/icon_image_provider.h"
+#include "core/network/label_manager.h"
+#include "test_support_loopback.h"
+#include <QTextDocument>
+#include "core/network/reaction_board.h"
+#include "core/network/read_state.h"
+#include "core/models/rich_composer.h"
+#include "core/network/zalo_api_client.h"
 
 static QJsonObject incomingWebchat(const char* id, const char* from, int countUnread) {
     QJsonObject m{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"},
