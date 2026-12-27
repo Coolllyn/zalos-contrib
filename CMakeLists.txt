@@ -606,6 +606,10 @@ set(ZALOS_APP_SOURCES
     src/core/paint/seek_bar_item.cpp
     src/core/paint/welcome_art_item.h
     src/core/paint/welcome_art_item.cpp
+    src/core/paint/page_dots_item.h
+    src/core/paint/page_dots_item.cpp
+    src/core/paint/centered_flow_item.h
+    src/core/paint/centered_flow_item.cpp
     src/core/paint/person_row_item.h
     src/core/paint/person_row_item.cpp
     src/core/paint/poll_option_item.h

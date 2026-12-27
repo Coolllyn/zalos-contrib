@@ -64,6 +64,7 @@
 #include "paint/button_item.h"
 #include "paint/icon_item.h"
 #include "paint/seek_bar_item.h"
+#include "paint/page_dots_item.h"
 #include "paint/welcome_art_item.h"
 #include "platform/input_activity.h"
 #include "views/settings_views.h"
@@ -133,6 +134,113 @@ private slots:
                                  "undoRecallBar", "undoMessageDeleteBar", "undoDeleteBar", "friendRequestToast",
                                  "searchTabBar", "sidebarQuickLookupCard"})
             QVERIFY2(window->findChild<QObject*>(QLatin1String(name)) == nullptr, name);
+    }
+
+    void testWelcomeDotsAndButtonsAreDrawnOnce() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QQuickItem* welcome = nullptr;
+        QTRY_VERIFY((welcome = window->findChild<QQuickItem*>(QStringLiteral("welcomeArea"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 200);
+
+        auto* dots = window->findChild<Paint::PageDotsItem*>(QStringLiteral("welcomeDots"));
+        QVERIFY(dots != nullptr);
+        QCOMPARE(dots->count(), welcome->property("totalSlides").toInt());
+        QVERIFY(dots->childItems().isEmpty());
+        const qreal step = (dots->width() + 8.0) / dots->count();
+        const auto dotCenter = [&](int index) {
+            return dots->mapToScene(QPointF(index * step + dots->height() / 2.0, dots->height() / 2.0)).toPoint();
+        };
+        for (const int slide : {4, 13, 0, 6}) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, dotCenter(slide));
+            QCOMPARE(welcome->property("currentSlide").toInt(), slide);
+            QCOMPARE(dots->current(), slide);
+        }
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, dotCenter(2));
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, dotCenter(9));
+        QCOMPARE(welcome->property("currentSlide").toInt(), 6);
+
+        auto* flow = window->findChild<QQuickItem*>(QStringLiteral("welcomeDiscover"));
+        QVERIFY(flow != nullptr);
+        QCOMPARE(flow->childItems().size(), qsizetype(3));
+        const auto shown = [&] {
+            QList<QQuickItem*> items;
+            for (QQuickItem* item : flow->childItems())
+                if (item->isVisible()) items.append(item);
+            return items;
+        };
+        QVERIFY(shown().isEmpty());
+        const qreal emptyTop = flow->mapToScene({}).y();
+        QVERIFY(flow->height() > 0.0);
+
+        welcome->setProperty("currentSlide", 4);
+        TestSupport::waitForUiSettled(window, 50);
+        const QList<QQuickItem*> buttons = shown();
+        QCOMPARE(buttons.size(), qsizetype(3));
+        QCOMPARE(buttons.at(0)->y(), buttons.at(2)->y());
+        QVERIFY2(qAbs(flow->mapToScene({}).y() - emptyTop) <= 20.0, qPrintable(QString::number(flow->mapToScene({}).y() - emptyTop)));
+        const qreal left = buttons.at(0)->x();
+        const qreal right = flow->width() - buttons.at(2)->x() - buttons.at(2)->width();
+        QVERIFY2(qAbs(left - right) <= 2.0, qPrintable(QStringLiteral("%1 %2").arg(left).arg(right)));
+    }
+
+    void testCenteredFlowWrapsRows() {
+        QQmlEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nimport Zalos\nWindow { width: 400; height: 300; visible: true\n"
+                          "CenteredFlowItem { objectName: \"flow\"; width: 330; spacing: 10\n"
+                          "Item { width: 100; height: 20 } Item { width: 80; height: 30 } Item { width: 60; height: 20 } } }", QUrl());
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.data());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* flow = window->findChild<QQuickItem*>(QStringLiteral("flow"));
+        QVERIFY(flow != nullptr);
+        const QList<QQuickItem*> parts = flow->childItems();
+        QCOMPARE(parts.size(), qsizetype(3));
+        QTRY_COMPARE(parts.at(2)->position(), QPointF(235, 0));
+        QCOMPARE(parts.at(0)->position(), QPointF(35, 0));
+        QCOMPARE(parts.at(1)->position(), QPointF(145, 0));
+        QCOMPARE(flow->implicitWidth(), 260.0);
+        QCOMPARE(flow->implicitHeight(), 30.0);
+
+        flow->setWidth(200);
+        QTRY_COMPARE(parts.at(2)->position(), QPointF(70, 40));
+        QCOMPARE(parts.at(0)->position(), QPointF(5, 0));
+        QCOMPARE(flow->implicitWidth(), 260.0);
+        QCOMPARE(flow->implicitHeight(), 60.0);
+
+        flow->setWidth(100);
+        QTRY_COMPARE(parts.at(2)->position(), QPointF(20, 70));
+        QCOMPARE(parts.at(1)->position(), QPointF(10, 30));
+
+        parts.at(1)->setVisible(false);
+        QTRY_COMPARE(parts.at(2)->position(), QPointF(20, 30));
+        QCOMPARE(flow->implicitHeight(), 50.0);
+        flow->setVisible(false);
+        flow->setVisible(true);
+        parts.at(1)->setVisible(true);
+        QTRY_COMPARE(flow->implicitHeight(), 90.0);
     }
 
     void testFriendRequestToastIsBuiltOnDemand() {

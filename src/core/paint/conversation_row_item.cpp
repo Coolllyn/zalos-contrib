@@ -20,14 +20,14 @@ using Platform::ThemeManager;
 
 namespace {
 
-constexpr int kSideMargin = 12;
-constexpr int kColumnSpacing = 12;
+constexpr int kConversationSideMargin = 12;
+constexpr int kConversationColumnSpacing = 12;
 constexpr int kTitleSpacing = 5;
 constexpr int kLineSpacing = 4;
 constexpr int kLayerFadeMs = 130;
 constexpr int kBadgePopMs = 180;
 
-struct RowNode : QSGTransformNode {
+struct ConversationRowNode : QSGTransformNode {
     std::array<QSGRectangleNode*, 3> layers{};
     QSGNode* content{nullptr};
     QSGTransformNode* badge{nullptr};
@@ -56,7 +56,7 @@ void ConversationRowItem::repaint() {
 }
 
 void ConversationRowItem::placeAvatar() {
-    const qreal left = kSideMargin + (m_selectionMode ? ScenePaint::dp(20) + kColumnSpacing : 0);
+    const qreal left = kConversationSideMargin + (m_selectionMode ? ScenePaint::dp(20) + kConversationColumnSpacing : 0);
     const int side = m_avatar->scaledSize();
     m_avatar->setPosition(QPointF(left + m_swipeX, qRound((height() - side) / 2.0)));
 }
@@ -161,16 +161,16 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
     const int gap = ScenePaint::dp(6);
     const auto middle = [](qreal top, qreal available, qreal size) { return top + qRound((available - size) / 2.0); };
 
-    qreal left = kSideMargin;
+    qreal left = kConversationSideMargin;
     if (m_selectionMode) {
         const int mark = ScenePaint::dp(20);
         parts.pickMark = QRectF(left, middle(0.0, height(), mark), mark, mark);
-        left += mark + kColumnSpacing;
+        left += mark + kConversationColumnSpacing;
     }
     const int avatarSide = m_avatar->scaledSize();
     parts.avatar = QRectF(left, middle(0.0, height(), avatarSide), avatarSide, avatarSide);
-    left += avatarSide + kColumnSpacing;
-    const qreal right = qMax(left, width() - kSideMargin);
+    left += avatarSide + kConversationColumnSpacing;
+    const qreal right = qMax(left, width() - kConversationSideMargin);
     const qreal titleTop = middle(0.0, height(), titleHeight + kLineSpacing + subtitleHeight);
     const qreal subtitleTop = titleTop + titleHeight + kLineSpacing;
 
@@ -259,9 +259,9 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         m_contentDirty = true;
         return nullptr;
     }
-    auto* root = static_cast<RowNode*>(oldNode);
+    auto* root = static_cast<ConversationRowNode*>(oldNode);
     if (!root) {
-        root = new RowNode;
+        root = new ConversationRowNode;
         root->content = new QSGNode;
         root->appendChildNode(root->content);
         m_contentDirty = true;

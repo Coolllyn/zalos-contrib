@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Clear Days for Scheduled Times:** the 18:00 and 08:00 buttons now say whether they mean today or tomorrow.
 - **Double-click Picks a Word:** double-clicking the text of a message, or holding a finger on it, now picks the word under it right away.
 - **Lighter My Documents, Notifications and Polls:** the rows of these lists are now drawn directly instead of being built from many small parts. Poll choices look the same in the chat and in the poll window, and the mark lights up wherever you point on the row.
+- **Lighter Welcome Screen:** the row of dots is now drawn in one piece, and the buttons under each picture arrange themselves without hidden copies for measuring. The dots also grow with the interface size.
 - **Built Only When Needed:** the undo bars, the friend request notice, and the search tabs and phone lookup card in the sidebar are now created when they appear instead of when Zalos starts.
 - **Tidier Inside:** opening links and suggesting stickers or contact cards while you type now live in their own parts of the code, and all keyboard shortcuts share one definition.
 - **Lighter and Faster Under Load:** large message histories, shared media lists, emojis, system tray handling, and call screens now use less memory, do less work when messages arrive, and load popups and panels only when opened.
