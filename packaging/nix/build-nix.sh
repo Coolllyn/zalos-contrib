@@ -73,6 +73,9 @@ connect-timeout = 15
 stalled-download-timeout = 300
 EOF
 
+zalos_build_jobs
+zalos_unity_batch_size
+
 echo "==> Building Zalos package via default.nix (${NIX_SYSTEM})..."
 if command -v nix &>/dev/null; then
     NIXPKGS_REV=$(nix eval --raw --impure --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev')
@@ -165,9 +168,10 @@ TCEOF
             -DCMAKE_INSTALL_PREFIX=/tmp/nix-result \
             -DBUILD_TESTING=OFF \
             -DZALOS_QML_AOT=ON \
+            -DZALOS_UNITY_BATCH_SIZE="${UNITY_BATCH_SIZE}" \
             -DZALOS_SYSTEM_OPUS=ON \
             -DZALOS_SYSTEM_YYJSON=ON
-        cmake --build /tmp/nix-cross-build -j "$(nproc)"
+        cmake --build /tmp/nix-cross-build -j "${BUILD_JOBS}"
         cmake --install /tmp/nix-cross-build
         if [ -x /tmp/nix-result/bin/zalos ]; then
             mv /tmp/nix-result/bin/zalos /tmp/nix-result/bin/.zalos-wrapped
@@ -185,7 +189,7 @@ WEOF
             chmod +x /tmp/nix-result/bin/zalos
         fi
     else
-        nix-build -o /tmp/nix-result -E "import ./default.nix { pkgs = import (builtins.fetchTarball {
+        nix-build --cores "${BUILD_JOBS}" -o /tmp/nix-result -E "import ./default.nix { pkgs = import (builtins.fetchTarball {
             url = \"https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz\"; sha256 = \"${NIXPKGS_HASH}\"; }) { ${PKGS_ARGS} }; }"
     fi
     OUT_ARCH="${NIX_SYSTEM%-linux}"

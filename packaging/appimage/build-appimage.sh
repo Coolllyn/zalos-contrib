@@ -29,6 +29,8 @@ mkdir -p "${BUILD_DIR}" "${APP_DIR}" "${OUTPUT_DIR}"
 
 DISTRO_STAMP="$(. /etc/os-release && echo "${ID}-${VERSION_ID}-${ARCH}")"
 zalos_build_jobs
+zalos_unity_batch_size
+zalos_pack_threads
 CMAKE_BUILD_DIR="${BUILD_DIR}"
 if [ -x "${WORKSPACE_DIR}/build-deb/zalos" ] && [ -f "${WORKSPACE_DIR}/build-deb/CMakeCache.txt" ] \
    && [ ! "${WORKSPACE_DIR}/CMakeLists.txt" -nt "${WORKSPACE_DIR}/build-deb/CMakeCache.txt" ]; then
@@ -49,6 +51,7 @@ else
         -DCMAKE_INSTALL_PREFIX=/usr
         -DBUILD_TESTING=OFF
         -DZALOS_QML_AOT=ON
+        -DZALOS_UNITY_BATCH_SIZE="${UNITY_BATCH_SIZE}"
     )
     if [ -n "${CMAKE_TOOLCHAIN_FILE:-}" ]; then
         CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="${CMAKE_TOOLCHAIN_FILE}")
@@ -265,7 +268,7 @@ else
     ZSTD_LEVEL="${ZALOS_APPIMAGE_ZSTD_LEVEL:-22}"
     BLOCK_SIZE="${ZALOS_APPIMAGE_BLOCK_SIZE:-128K}"
     UPDATE_INFO="gh-releases-zsync|cpfriend1721994|zalos|latest|Zalos-*-${ARCH}.AppImage.zsync"
-    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt "${ZSTD_LEVEL}" --mksquashfs-opt -b --mksquashfs-opt "${BLOCK_SIZE}")
+    RUNTIME_ARGS=(-n -u "${UPDATE_INFO}" --comp zstd --mksquashfs-opt -processors --mksquashfs-opt "${PACK_THREADS}" --mksquashfs-opt -Xcompression-level --mksquashfs-opt "${ZSTD_LEVEL}" --mksquashfs-opt -b --mksquashfs-opt "${BLOCK_SIZE}")
 
     PREINSTALLED_APPRUN="/opt/appimagetool/squashfs-root/AppRun"
     PREINSTALLED_RUNTIME="/opt/appimagetool/runtime-${ARCH}"
