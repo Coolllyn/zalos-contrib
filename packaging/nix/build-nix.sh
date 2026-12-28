@@ -99,7 +99,7 @@ if command -v nix &>/dev/null; then
             }
         ")
         nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"x86_64-linux\"; }; in with pkgs; [ cmake ninja mold pkg-config qt6.qtbase qt6.qtdeclarative pkgsCross.aarch64-multiplatform.buildPackages.gcc makeWrapper ]" >/dev/null
-        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; roots = drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio pkgs.curl ]; closure = builtins.genericClosure { startSet = map (p: { key = p.name; val = p; }) roots; operator = item: map (q: { key = q.name; val = q; }) (item.val.propagatedBuildInputs or []); }; in builtins.concatMap (item: [ item.val item.val.out ] ++ pkgs.lib.optional (item.val ? dev) item.val.dev ++ pkgs.lib.optional (item.val ? lib) item.val.lib) closure")
+        TARGET_PATHS=$(nix-build --no-out-link -E "let pkgs = import (builtins.fetchTarball { url = \"${NIXPKGS_TARBALL}\"; sha256 = \"${NIXPKGS_HASH}\"; }) { system = \"aarch64-linux\"; }; drv = import ./default.nix { inherit pkgs; }; roots = drv.buildInputs ++ [ pkgs.pulseaudio pkgs.libpulseaudio ]; closure = builtins.genericClosure { startSet = map (p: { key = p.name; val = p; }) roots; operator = item: map (q: { key = q.name; val = q; }) (item.val.propagatedBuildInputs or []); }; in builtins.concatMap (item: [ item.val item.val.out ] ++ pkgs.lib.optional (item.val ? dev) item.val.dev ++ pkgs.lib.optional (item.val ? lib) item.val.lib) closure ++ [ (pkgs.lib.getLib pkgs.curl) ]")
         TARGET_PATHS_ARR=()
         while IFS= read -r p; do [ -n "${p}" ] && TARGET_PATHS_ARR+=("${p}"); done <<< "${TARGET_PATHS}"
         HOST_TOOLS_FLAT="${HOST_TOOLS_JSON//\{/}"
@@ -181,7 +181,7 @@ export ZALOS_OPENH264="\${ZALOS_OPENH264:-${OPENH264_LIB}}"
 ${FFMPEG_ROOT:+export ZALOS_FFMPEG_ROOT="\${ZALOS_FFMPEG_ROOT:-${FFMPEG_ROOT}}"}
 export QT_PLUGIN_PATH="${QT_PLUGINS}\${QT_PLUGIN_PATH:+:\$QT_PLUGIN_PATH}"
 export QML2_IMPORT_PATH="${QML_IMPORTS}\${QML2_IMPORT_PATH:+:\$QML2_IMPORT_PATH}"
-export QML_IMPORT_PATH="${QML_IMPORTS}\${QML_IMPORTS:+:\$QML_IMPORT_PATH}"
+export QML_IMPORT_PATH="${QML_IMPORTS}\${QML_IMPORT_PATH:+:\$QML_IMPORT_PATH}"
 ${PULSE_BIN:+export PATH="${PULSE_BIN}\${PATH:+:\$PATH}"}
 ${RUNTIME_LIBS:+export LD_LIBRARY_PATH="${RUNTIME_LIBS}\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"}
 exec "\$(dirname "\$0")/.zalos-wrapped" "\$@"
