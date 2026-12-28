@@ -3544,6 +3544,66 @@ Item {
         QCOMPARE(field->property("text").toString(), QStringLiteral("Alpha"));
     }
 
+    void testFriendRecommendationRowOpensProfile() {
+        ZaloClient client;
+        const auto person = [](const char* uid, const char* name, bool sent) {
+            return QJsonObject{{"dataInfo", QJsonObject{{"userId", uid}, {"displayName", name}, {"isSeenFriendReq", sent}}},
+                               {"recommInfo", QJsonObject{{"message", "Fixture reason"}}}};
+        };
+        const QJsonObject reply{{"recommItems", QJsonArray{person("u-rec", "Fixture Suggested", false), person("u-sent", "Fixture Asked", true)}}};
+        TestSupport::LoopbackApi api([&reply](const auto& request) {
+            return request.target.contains(QStringLiteral("recommendsv2")) ? TestSupport::jsonEnvelope(0, reply) : TestSupport::jsonEnvelope(0);
+        });
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        client.setLoggedInForTesting(true);
+        client.friendRequests()->refreshRecommendations();
+        QTRY_COMPARE(client.friendRequests()->recommendations().size(), 2);
+
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("avatar"), new AvatarImageProvider);
+        engine.addImageProvider(QStringLiteral("icon"), new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+        QQmlComponent comp(&engine);
+        comp.loadFromModule(QStringLiteral("Zalos"), QStringLiteral("ContactsView"));
+        QVERIFY2(comp.isReady(), qPrintable(comp.errorString()));
+        QQuickWindow win;
+        win.resize(960, 640);
+        std::unique_ptr<QObject> view(comp.create());
+        auto* item = qobject_cast<QQuickItem*>(view.get());
+        QVERIFY(item != nullptr);
+        item->setParentItem(win.contentItem());
+        item->setSize(win.size());
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        client.contactModel()->setCategoryFilter(QStringLiteral("invites"));
+        item->setProperty("invitesTab", QStringLiteral("recommended"));
+
+        QList<QQuickItem*> rows;
+        QTRY_VERIFY(([&]() {
+            rows.clear();
+            findVisual(item, QStringLiteral("friendRecommendationRow"), rows);
+            return rows.size() == 2;
+        }()));
+        TestSupport::waitForUiSettled(&win, 300);
+        win.grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_friend_recommendations.png"));
+        const auto clickAt = [&win](QQuickItem* target, qreal x) {
+            QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, target->mapToScene(QPointF(x, target->height() / 2)).toPoint());
+        };
+        for (QQuickItem* row : std::as_const(rows)) {
+            for (const qreal x : {42.0, row->width() / 2}) {
+                clickAt(row, x);
+                QVERIFY(client.ui()->showUserProfileModal());
+                client.ui()->setShowUserProfileModal(false);
+            }
+        }
+        QList<QQuickItem*> buttons;
+        findVisual(rows.first(), QStringLiteral("friendRecommendationAdd"), buttons);
+        QCOMPARE(buttons.size(), 1);
+        clickAt(buttons.first(), buttons.first()->width() / 2);
+        QVERIFY(!client.ui()->showUserProfileModal());
+    }
+
     void testContactRowInviteAndShareActions() {
         ZaloClient client;
         client.setLoggedInForTesting(true);

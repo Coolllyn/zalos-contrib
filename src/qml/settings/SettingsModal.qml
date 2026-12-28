@@ -15,6 +15,8 @@ Item {
     property int currentIndex: -1
     property string currentTab: ""
     property string currentPage: ""
+    property string titleVi: ""
+    property string titleEn: ""
 
     readonly property bool compact: dialogCard.width < Math.max(Theme.dp(500), navRail.naturalWidth + Theme.dp(260))
 
@@ -26,6 +28,8 @@ Item {
         root.currentIndex = index;
         root.currentTab = tab.key;
         root.currentPage = tab.page;
+        root.titleVi = tab.vi;
+        root.titleEn = tab.en;
     }
 
     function stepTab(delta: int): void {
@@ -118,6 +122,7 @@ Item {
         required property string vi
         required property string en
         required property string page
+        required property bool startsGroup
         readonly property string tabLabel: I18n.t(tabItem.vi, tabItem.en)
         readonly property bool active: root.currentIndex === tabItem.index
 
@@ -133,8 +138,9 @@ Item {
         implicitWidth: Theme.dp(12) + tabIcon.scaledSize + Theme.dp(10)
                        + Math.max(Math.ceil(tabMetrics.advanceWidth), Math.ceil(tabMetrics.boundingRect.width))
                        + Theme.dp(14)
-        Layout.preferredHeight: Theme.dp(40)
-        radius: Theme.radiusSmall
+        Layout.preferredHeight: Theme.dp(38)
+        Layout.topMargin: tabItem.startsGroup ? Theme.dp(12) : 0
+        radius: Theme.dp(8)
         color: active ? (ThemeManager.selectedColor)
                       : (tabMouse.containsMouse ? (ThemeManager.hoverColor) : ThemeManager.hoverClearColor)
 
@@ -187,13 +193,10 @@ Item {
         id: dialogCard
         anchors.centerIn: parent
         readonly property bool fullWindow: root.compactWindow || root.shortWindow
-        width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(820)))
-        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32),
-                                     Math.max(Theme.dp(500), Theme.dp(44) + contentContainer.implicitHeight + Theme.dp(8),
-                                              Theme.dp(36) + tabColumn.implicitHeight)))
-        Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        width: fullWindow ? root.width : Math.max(0, Math.min(root.width - Theme.dp(32), Theme.dp(880)))
+        height: fullWindow ? root.height : Math.max(0, Math.min(root.height - Theme.dp(32), Theme.dp(688)))
         radius: fullWindow ? 0 : Theme.radiusLarge
-        color: ThemeManager.surfaceColor
+        color: ThemeManager.controlFillColor
         border.width: 0
         clip: true
 
@@ -205,6 +208,7 @@ Item {
 
         Item {
             id: contentFrame
+            readonly property int headerHeight: Theme.dp(56)
             anchors.fill: parent
             anchors.margins: dialogCard.fullWindow ? 0 : 1
 
@@ -212,69 +216,83 @@ Item {
                 id: navRail
                 objectName: "settingsNavRail"
                 readonly property int naturalWidth: Math.max(
-                    Theme.dp(196),
-                    Math.ceil(tabColumn.implicitWidth) + Theme.dp(18) + (tabFlick.contentHeight > tabFlick.height ? Theme.dp(8) : 0)
+                    Theme.dp(208),
+                    Math.ceil(tabColumn.implicitWidth) + Theme.dp(20) + (tabFlick.contentHeight > tabFlick.height ? Theme.dp(8) : 0)
                 )
                 anchors.left: contentFrame.left
                 anchors.top: contentFrame.top
                 anchors.bottom: contentFrame.bottom
                 width: root.compact ? Theme.dp(56) : navRail.naturalWidth
-                color: "transparent"
+                topLeftRadius: Math.max(0, dialogCard.radius - 1)
+                bottomLeftRadius: Math.max(0, dialogCard.radius - 1)
+                color: ThemeManager.surfaceColor
 
-                Rectangle {
-                    id: navCard
+                ZText {
+                    objectName: "settingsRailTitle"
+                    visible: !root.compact
                     anchors.left: navRail.left
                     anchors.right: navRail.right
                     anchors.top: navRail.top
+                    anchors.leftMargin: Theme.dp(22)
+                    anchors.rightMargin: Theme.dp(10)
+                    height: contentFrame.headerHeight
+                    verticalAlignment: Text.AlignVCenter
+                    text: I18n.t("Cài đặt", "Settings")
+                    font.pixelSize: Theme.fontTitleLarge
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+
+                Flickable {
+                    id: tabFlick
+                    ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
+                    anchors.fill: navRail
+                    anchors.topMargin: root.compact ? Theme.dp(8) : contentFrame.headerHeight
+                    anchors.bottomMargin: Theme.dp(10)
                     anchors.leftMargin: root.compact ? Theme.dp(6) : Theme.dp(10)
-                    anchors.topMargin: Theme.dp(12)
-                    height: Math.min(tabColumn.implicitHeight + Theme.dp(12), Math.max(0, navRail.height - Theme.dp(24)))
-                    radius: Theme.radiusMedium
-                    color: ThemeManager.cardBackgroundColor
+                    anchors.rightMargin: root.compact ? Theme.dp(6) : Theme.dp(10)
+                    contentHeight: tabColumn.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    activeFocusOnTab: true
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: tabFlick.forceActiveFocus()
+                    }
+                    Keys.onUpPressed: function(event: KeyEvent): void { root.stepTab(-1); event.accepted = true; }
+                    Keys.onDownPressed: function(event: KeyEvent): void { root.stepTab(1); event.accepted = true; }
 
-                    Flickable {
-                        id: tabFlick
-                        ZScroll.vertical: ZScrollBar { policy: ZScroll.AsNeeded }
-                        anchors.fill: navCard
-                        anchors.topMargin: Theme.dp(6)
-                        anchors.bottomMargin: Theme.dp(6)
-                        anchors.leftMargin: Theme.dp(4)
-                        anchors.rightMargin: Theme.dp(4)
-                        contentHeight: tabColumn.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        clip: true
-                        activeFocusOnTab: true
-                        TapHandler {
-                            gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: tabFlick.forceActiveFocus()
-                        }
-                        Keys.onUpPressed: function(event: KeyEvent): void { root.stepTab(-1); event.accepted = true; }
-                        Keys.onDownPressed: function(event: KeyEvent): void { root.stepTab(1); event.accepted = true; }
+                    ColumnLayout {
+                        id: tabColumn
+                        width: tabFlick.width
+                        spacing: Theme.dp(2)
 
-                        ColumnLayout {
-                            id: tabColumn
-                            width: tabFlick.width
-                            spacing: Theme.dp(2)
-
-                            Repeater {
-                                id: tabRepeater
-                                model: ListModel {
-                                    ListElement { key: "general"; iconName: "settings"; vi: "Cài đặt chung"; en: "General"; page: "SettingsGeneralTab.qml" }
-                                    ListElement { key: "appearance"; iconName: "palette"; vi: "Giao diện chung"; en: "Appearance"; page: "SettingsAppearanceTab.qml" }
-                                    ListElement { key: "navigation"; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar"; page: "SettingsNavigationTab.qml" }
-                                    ListElement { key: "conversations"; iconName: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations"; page: "SettingsConversationTab.qml" }
-                                    ListElement { key: "chat"; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings"; page: "SettingsChatTab.qml" }
-                                    ListElement { key: "notifications"; iconName: "bell"; vi: "Thông báo"; en: "Notifications"; page: "SettingsNotificationsTab.qml" }
-                                    ListElement { key: "privacy"; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy"; page: "SettingsPrivacyTab.qml" }
-                                    ListElement { key: "security"; iconName: "shield"; vi: "Bảo mật"; en: "Security"; page: "SettingsSecurityTab.qml" }
-                                    ListElement { key: "data"; iconName: "archive"; vi: "Dữ liệu"; en: "Data"; page: "SettingsDataTab.qml" }
-                                    ListElement { key: "cache"; iconName: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache"; page: "SettingsCacheTab.qml" }
-                                    ListElement { key: "about"; iconName: "info"; vi: "Về ứng dụng"; en: "About"; page: "SettingsAboutTab.qml" }
-                                }
-                                delegate: NavTab {}
+                        Repeater {
+                            id: tabRepeater
+                            model: ListModel {
+                                ListElement { key: "general"; startsGroup: false; iconName: "settings"; vi: "Cài đặt chung"; en: "General"; page: "SettingsGeneralTab.qml" }
+                                ListElement { key: "appearance"; startsGroup: false; iconName: "palette"; vi: "Giao diện chung"; en: "Appearance"; page: "SettingsAppearanceTab.qml" }
+                                ListElement { key: "navigation"; startsGroup: false; iconName: "sidebar_panel"; vi: "Thanh điều hướng"; en: "Navigation bar"; page: "SettingsNavigationTab.qml" }
+                                ListElement { key: "conversations"; startsGroup: true; iconName: "format_list_bulleted"; vi: "Hội thoại"; en: "Conversations"; page: "SettingsConversationTab.qml" }
+                                ListElement { key: "chat"; startsGroup: false; iconName: "chat"; vi: "Trò chuyện"; en: "Chat Settings"; page: "SettingsChatTab.qml" }
+                                ListElement { key: "notifications"; startsGroup: false; iconName: "bell"; vi: "Thông báo"; en: "Notifications"; page: "SettingsNotificationsTab.qml" }
+                                ListElement { key: "privacy"; startsGroup: true; iconName: "lock"; vi: "Quyền riêng tư"; en: "Privacy"; page: "SettingsPrivacyTab.qml" }
+                                ListElement { key: "security"; startsGroup: false; iconName: "shield"; vi: "Bảo mật"; en: "Security"; page: "SettingsSecurityTab.qml" }
+                                ListElement { key: "data"; startsGroup: true; iconName: "archive"; vi: "Dữ liệu"; en: "Data"; page: "SettingsDataTab.qml" }
+                                ListElement { key: "cache"; startsGroup: false; iconName: "trash"; vi: "Bộ nhớ tạm"; en: "Temporary cache"; page: "SettingsCacheTab.qml" }
+                                ListElement { key: "about"; startsGroup: true; iconName: "info"; vi: "Về ứng dụng"; en: "About"; page: "SettingsAboutTab.qml" }
                             }
+                            delegate: NavTab {}
                         }
                     }
+                }
+
+                Rectangle {
+                    anchors.right: navRail.right
+                    anchors.top: navRail.top
+                    anchors.bottom: navRail.bottom
+                    width: 1
+                    color: ThemeManager.dividerColor
                 }
             }
 
@@ -288,7 +306,29 @@ Item {
                 Item {
                     id: settingsCloseBar
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.dp(44)
+                    Layout.preferredHeight: contentFrame.headerHeight
+
+                    ZText {
+                        objectName: "settingsPageTitle"
+                        anchors.left: settingsCloseBar.left
+                        anchors.right: closeButton.left
+                        anchors.leftMargin: contentContainer.contentPadding + Theme.dp(4)
+                        anchors.rightMargin: Theme.dp(8)
+                        anchors.verticalCenter: settingsCloseBar.verticalCenter
+                        text: I18n.t(root.titleVi, root.titleEn)
+                        font.pixelSize: Theme.fontTitle
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    Rectangle {
+                        visible: settingsScroll.contentY > 1
+                        anchors.left: settingsCloseBar.left
+                        anchors.right: settingsCloseBar.right
+                        anchors.bottom: settingsCloseBar.bottom
+                        height: 1
+                        color: ThemeManager.dividerColor
+                    }
 
                     ZIconButton {
                         id: closeButton
@@ -320,7 +360,7 @@ Item {
                         width: settingsScroll.availableWidth
                         implicitHeight: tabLoader.implicitHeight + contentContainer.topPadding + contentContainer.contentPadding
 
-                        readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(20)
+                        readonly property int contentPadding: root.compact ? Theme.dp(14) : Theme.dp(24)
                         readonly property int topPadding: Theme.dp(4)
 
                         function syncTabProps(): void {

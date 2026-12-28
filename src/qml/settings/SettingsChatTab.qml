@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: chatTab
-    spacing: 14
+    spacing: Theme.dp(8)
 
     readonly property bool hasBackgroundImage: ZaloClient.settings.chatBackgroundImage !== ""
     readonly property string backgroundMode: ZaloClient.settings.chatBackgroundMode
@@ -27,6 +27,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "chatLookGroup"
+        Layout.topMargin: Theme.dp(4)
 
         SettingsRow {
             id: backgroundRow
@@ -39,12 +40,12 @@ ColumnLayout {
 
             readonly property real optionWidth: Math.min(Theme.dp(110), (backgroundRow.width - Theme.dp(44)) / 3)
 
-            Row {
-                spacing: Theme.dp(8)
+            SettingsSegmentedBar {
+                objectName: "backgroundOptions"
 
                 SettingsSegmentedOption {
                     objectName: "backgroundNoneOption"
-                    width: backgroundRow.optionWidth
+                    Layout.preferredWidth: backgroundRow.optionWidth
                     label: I18n.t("Mặc định", "Default")
                     selected: chatTab.backgroundMode === "none"
                     onChosen: ZaloClient.settings.chatBackgroundMode = "none"
@@ -52,7 +53,7 @@ ColumnLayout {
 
                 SettingsSegmentedOption {
                     objectName: "backgroundAvatarOption"
-                    width: backgroundRow.optionWidth
+                    Layout.preferredWidth: backgroundRow.optionWidth
                     label: I18n.t("Ảnh đại diện", "Avatar")
                     selected: chatTab.backgroundMode === "avatar"
                     onChosen: ZaloClient.settings.chatBackgroundMode = "avatar"
@@ -60,7 +61,7 @@ ColumnLayout {
 
                 SettingsSegmentedOption {
                     objectName: "backgroundCustomOption"
-                    width: backgroundRow.optionWidth
+                    Layout.preferredWidth: backgroundRow.optionWidth
                     label: chatTab.hasBackgroundImage ? I18n.t("Ảnh của bạn", "Your image") : I18n.t("Chọn ảnh…", "Choose…")
                     selected: chatTab.backgroundMode === "custom"
                     onChosen: {
@@ -124,12 +125,12 @@ ColumnLayout {
 
             readonly property real optionWidth: Math.min(Theme.dp(110), (messageLayoutRow.width - Theme.dp(36)) / 2)
 
-            Row {
-                spacing: Theme.dp(8)
+            SettingsSegmentedBar {
+                objectName: "messageLayoutOptions"
 
                 SettingsSegmentedOption {
                     objectName: "ownSideRightOption"
-                    width: messageLayoutRow.optionWidth
+                    Layout.preferredWidth: messageLayoutRow.optionWidth
                     label: I18n.t("Hai bên", "Two sides")
                     selected: ZaloClient.settings.ownMessageSide === "right"
                     onChosen: ZaloClient.settings.ownMessageSide = "right"
@@ -137,7 +138,7 @@ ColumnLayout {
 
                 SettingsSegmentedOption {
                     objectName: "ownSideLeftOption"
-                    width: messageLayoutRow.optionWidth
+                    Layout.preferredWidth: messageLayoutRow.optionWidth
                     label: I18n.t("Một bên", "One side")
                     selected: ZaloClient.settings.ownMessageSide === "left"
                     onChosen: ZaloClient.settings.ownMessageSide = "left"
@@ -153,12 +154,12 @@ ColumnLayout {
 
             readonly property real optionWidth: Math.min(Theme.dp(110), (composerToolsRow.width - Theme.dp(36)) / 2)
 
-            Row {
-                spacing: Theme.dp(8)
+            SettingsSegmentedBar {
+                objectName: "composerToolsOptions"
 
                 SettingsSegmentedOption {
                     objectName: "composerToolsButtonOption"
-                    width: composerToolsRow.optionWidth
+                    Layout.preferredWidth: composerToolsRow.optionWidth
                     label: I18n.t("Nút bên trái", "Left button")
                     selected: !ZaloClient.settings.composerToolsOnTop
                     onChosen: ZaloClient.settings.composerToolsOnTop = false
@@ -166,7 +167,7 @@ ColumnLayout {
 
                 SettingsSegmentedOption {
                     objectName: "composerToolsTopOption"
-                    width: composerToolsRow.optionWidth
+                    Layout.preferredWidth: composerToolsRow.optionWidth
                     label: I18n.t("Hàng bên trên", "Top row")
                     selected: ZaloClient.settings.composerToolsOnTop
                     onChosen: ZaloClient.settings.composerToolsOnTop = true
@@ -319,6 +320,7 @@ ColumnLayout {
 
     SettingsGroupCard {
         objectName: "chatOptionsGroup"
+        Layout.topMargin: Theme.dp(4)
 
         SettingsRow {
             grouped: true
@@ -331,12 +333,12 @@ ColumnLayout {
 
             readonly property real optionWidth: Math.min(Theme.dp(110), (sendKeyRow.width - Theme.dp(36)) / 2)
 
-            Row {
-                spacing: Theme.dp(8)
+            SettingsSegmentedBar {
+                objectName: "sendKeyOptions"
 
                 SettingsSegmentedOption {
                     objectName: "sendKeyEnterOption"
-                    width: sendKeyRow.optionWidth
+                    Layout.preferredWidth: sendKeyRow.optionWidth
                     label: "Enter"
                     selected: ZaloClient.settings.sendKey === "enter"
                     onChosen: ZaloClient.settings.sendKey = "enter"
@@ -344,7 +346,7 @@ ColumnLayout {
 
                 SettingsSegmentedOption {
                     objectName: "sendKeyCtrlEnterOption"
-                    width: sendKeyRow.optionWidth
+                    Layout.preferredWidth: sendKeyRow.optionWidth
                     label: "Ctrl+Enter"
                     selected: ZaloClient.settings.sendKey === "ctrlEnter"
                     onChosen: ZaloClient.settings.sendKey = "ctrlEnter"

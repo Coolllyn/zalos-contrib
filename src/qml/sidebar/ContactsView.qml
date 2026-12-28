@@ -419,9 +419,16 @@ Rectangle {
                                 y: (contactRow.height - height) / 2
                                 width: Theme.dp(44)
                                 height: Theme.dp(44)
-                                sourceComponent: ZTip {
-                                    shown: true
-                                    text: I18n.t("Xem hồ sơ", "View profile")
+                                sourceComponent: Item {
+                                    id: avatarTipArea
+                                    objectName: "contactAvatarTipArea"
+
+                                    ZLazyTip {
+                                        host: avatarTipArea
+                                        shown: true
+                                        openDelay: 350
+                                        text: I18n.t("Xem hồ sơ", "View profile")
+                                    }
                                 }
                             }
 
@@ -578,33 +585,39 @@ Rectangle {
                         anchors.fill: parent
                         clip: true
                         reuseItems: true
+                        spacing: 4
+                        boundsBehavior: Flickable.StopAtBounds
                         visible: root.activeCategory === "invites" && root.invitesTab === "recommended"
                         model: recommList.visible ? ZaloClient.social.friendRecommendations : null
                         delegate: PersonRowItem {
                             id: recRow
+                            objectName: "friendRecommendationRow"
                             required property SocialUserView modelData
                             readonly property string uid: recRow.modelData.uid
                             readonly property string userName: recRow.modelData.name !== "" ? recRow.modelData.name : recRow.uid
                             readonly property string recMsg: recRow.modelData.message
                             readonly property bool reqSent: recRow.modelData.isSent
                             width: recommList.width
-                            height: Theme.dp(68)
-                            passive: true
+                            height: Theme.dp(60)
                             avatarSize: 40
-                            leftInset: Theme.dp(16)
-                            rightInset: Theme.dp(16)
-                            itemSpacing: Theme.dp(12)
+                            leftInset: Theme.dp(22)
+                            rightInset: Theme.dp(22)
+                            itemSpacing: Theme.dp(10)
                             avatarUrl: recRow.modelData.avatar
                             personName: recRow.userName
                             title: recRow.userName
                             titleBold: true
                             detail: recRow.recMsg
-                            detailPixelSize: Theme.fontCaption
                             trailingWidth: recAddBtn.width
+                            onClicked: {
+                                if (recRow.uid !== "")
+                                    ZaloClient.viewProfile(recRow.uid);
+                            }
                             ZButton {
                                 id: recAddBtn
+                                objectName: "friendRecommendationAdd"
                                 anchors.right: recRow.right
-                                anchors.rightMargin: Theme.dp(16)
+                                anchors.rightMargin: Theme.dp(22)
                                 anchors.verticalCenter: recRow.verticalCenter
                                 variant: "primary"
                                 enabled: !recRow.reqSent

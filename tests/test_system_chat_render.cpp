@@ -100,8 +100,8 @@ private slots:
             QQuickItem* item = find(name);
             return item != nullptr ? item->mapToScene(QPointF(item->width(), 0)).x() : -1.0;
         };
-        const qreal tileRight = rightEdge(QStringLiteral("backgroundCustomOption"));
-        for (const auto* name : {"composerToolsTopOption", "ownSideLeftOption", "sendKeyCtrlEnterOption", "mapProviderCombo", "translationCombo"})
+        const qreal tileRight = rightEdge(QStringLiteral("backgroundOptions"));
+        for (const auto* name : {"composerToolsOptions", "messageLayoutOptions", "sendKeyOptions", "mapProviderCombo", "translationCombo"})
             QVERIFY2(qAbs(rightEdge(QString::fromLatin1(name)) - tileRight) <= 1.0, name);
         QCOMPARE(find(QStringLiteral("mapProviderCombo"))->width(), find(QStringLiteral("translationCombo"))->width());
         const auto checkGroup = [&find](const char* group, std::initializer_list<const char*> names) {
@@ -417,6 +417,8 @@ private slots:
         TestSupport::waitForUiSettled(window, 600);
         QVERIFY(find("privacyLocalSwitches") != nullptr && find("privacyAccountSwitches") != nullptr);
         QTRY_VERIFY(fits());
+        const qreal spare = find("settingsScroll")->height() - find("settingsScroll")->property("contentHeight").toDouble();
+        QVERIFY2(spare <= 8.0, qPrintable(QStringLiteral("%1 px left under the longest tab").arg(spare)));
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_privacy_compact.png"));
         client.settings()->setNotifyNewMessage(savedMessages);
         client.settings()->setNotifySound(savedSound);
@@ -826,6 +828,79 @@ private slots:
         QCOMPARE(RP::decide(nv).backend, RP::Backend::Vulkan);
     }
 
+    void testContactAvatarTooltipStaysOnOneLine() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        Zalos::Core::Models::ContactItem contact;
+        contact.id = QStringLiteral("u-friend");
+        contact.name = QStringLiteral("Fixture Friend");
+        contact.category = QStringLiteral("friends");
+        client.contactModel()->setContacts({contact});
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        client.setCurrentNavigationTab(QStringLiteral("contacts"));
+        client.contactModel()->setCategoryFilter(QStringLiteral("friends"));
+        TestSupport::waitForUiSettled(window, 600);
+        QList<QQuickItem*> rows;
+        QTRY_VERIFY(([&]() {
+            rows.clear();
+            findVisual(window->contentItem(), QStringLiteral("contactListRow"), rows);
+            return !rows.isEmpty() && rows.first()->isVisible();
+        }()));
+        QQuickItem* row = rows.first();
+        QTest::mouseMove(window, QPoint(2, 2));
+        QTest::qWait(50);
+        QTest::mouseMove(window, row->mapToScene(QPointF(42, row->height() / 2)).toPoint());
+        auto* tip = window->findChild<QQuickItem*>(QStringLiteral("globalTooltip"));
+        QVERIFY(tip != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(tip->property("opened").toBool(), 3000);
+        TestSupport::waitForUiSettled(window, 300);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_contact_avatar_tooltip.png"));
+        auto* label = tip->property("contentItem").value<QQuickItem*>();
+        QVERIFY(label != nullptr);
+        QVERIFY(!label->property("text").toString().isEmpty());
+        QCOMPARE(label->property("lineCount").toInt(), 1);
+        QVERIFY(label->property("contentWidth").toReal() <= label->width() + 0.5);
+        QVERIFY(label->property("contentHeight").toReal() <= label->height() + 0.5);
+    }
+
+    void testSettingsDialogKeepsItsSizeAcrossTabs() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("media", new AvatarImageProvider(false));
+        engine.addImageProvider("icon", new Zalos::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QRectF first;
+        for (const QString& tab : {QStringLiteral("general"), QStringLiteral("appearance"), QStringLiteral("navigation"),
+                                   QStringLiteral("conversations"), QStringLiteral("privacy"), QStringLiteral("security"),
+                                   QStringLiteral("cache"), QStringLiteral("about")}) {
+            client.openSettings(tab);
+            TestSupport::waitForUiSettled(window, 600);
+            auto* border = window->findChild<QQuickItem*>(QStringLiteral("settingsDialogBorder"));
+            QVERIFY2(border != nullptr && border->isVisible(), qPrintable(tab));
+            const QRectF frame = border->mapRectToScene(QRectF(0, 0, border->width(), border->height()));
+            if (first.isNull()) first = frame;
+            QCOMPARE(frame, first);
+            window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_settings_frame_%1.png").arg(tab));
+        }
+        client.ui()->closeSettings();
+    }
+
     void testVulkanOptionExplainsWhyItIsDisabled() {
         ZaloClient client;
         ThemeManager themeMgr;
@@ -867,12 +942,16 @@ private slots:
         QTest::qWait(50);
         QTest::mouseMove(window, centre);
         QObject* tip = nullptr;
-        QTRY_VERIFY((tip = vulkan->findChild<QObject*>(QStringLiteral("optionTip"))) != nullptr);
+        QTRY_VERIFY((tip = window->findChild<QObject*>(QStringLiteral("globalTooltip"))) != nullptr);
         QTRY_VERIFY_WITH_TIMEOUT(tip->property("opened").toBool(), 3000);
         TestSupport::waitForUiSettled(window, 300);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_vulkan_missing.png"));
         auto* tipContent = tip->property("contentItem").value<QQuickItem*>();
         QVERIFY(tipContent != nullptr);
+        QCOMPARE(tipContent->property("text").toString(), vulkan->property("tip").toString());
+        QVERIFY(tipContent->property("lineCount").toInt() > 1);
+        QVERIFY(tip->property("width").toReal() <= 300.0);
+        QVERIFY(tipContent->property("contentHeight").toReal() <= tipContent->height() + 0.5);
         const QRectF tipRect = tipContent->mapRectToScene(QRectF(0, 0, tipContent->width(), tipContent->height()));
         QVERIFY2(tipRect.left() >= 0 && tipRect.right() <= window->width(), qPrintable(QStringLiteral("%1..%2").arg(tipRect.left()).arg(tipRect.right())));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre);

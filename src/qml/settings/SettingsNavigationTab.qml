@@ -6,7 +6,7 @@ import Zalos
 ColumnLayout {
     id: navTab
     property bool compact: false
-    spacing: 18
+    spacing: Theme.dp(8)
 
     component PreviewLabel: LabelFolderItem {
         enabled: false
@@ -76,13 +76,12 @@ ColumnLayout {
 
     SettingsSectionTitle { text: I18n.t("Tiện ích trên thanh điều hướng", "Navigation shortcuts") }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Theme.dp(8)
+    SettingsGroupCard {
+        objectName: "navigationShortcutsGroup"
 
         SettingsToggleRow {
             objectName: "showBusinessButtonRow"
-            Layout.fillWidth: true
+            grouped: true
             title: I18n.t("Công cụ zBusiness", "zBusiness tools")
             subtitle: I18n.t("Lối tắt danh mục sản phẩm và trả lời tự động",
                              "Shortcut to product catalog and auto-reply")
@@ -92,7 +91,7 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "showKikiButtonRow"
-            Layout.fillWidth: true
+            grouped: true
             title: I18n.t("Trợ lý Kiki", "Kiki assistant")
             subtitle: I18n.t("Nút mở trợ lý Kiki ở cuối thanh điều hướng",
                              "Button to open the Kiki assistant at the bottom of the navigation bar")
@@ -102,7 +101,7 @@ ColumnLayout {
 
         SettingsToggleRow {
             objectName: "showLabelFoldersRow"
-            Layout.fillWidth: true
+            grouped: true
             title: I18n.t("Thẻ phân loại", "Labels")
             subtitle: I18n.t("Ghim thẻ phân loại lên thanh điều hướng để lọc nhanh hội thoại",
                              "Pin labels to the navigation bar to filter chats quickly")
@@ -112,6 +111,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
+        Layout.topMargin: Theme.dp(12)
         visible: ZaloClient.settings.showLabelFolders
         text: I18n.t("Giao diện thẻ phân loại", "Label style")
     }
@@ -120,6 +120,7 @@ ColumnLayout {
         visible: ZaloClient.settings.showLabelFolders
         Layout.fillWidth: true
         columns: navTab.compact ? 2 : 4
+        uniformCellWidths: true
         columnSpacing: Theme.dp(8)
         rowSpacing: Theme.dp(8)
 
@@ -148,48 +149,57 @@ ColumnLayout {
         }
     }
 
-    SettingsToggleRow {
-        objectName: "labelFolderCountRow"
+    SettingsGroupCard {
+        objectName: "labelFolderGroup"
+        Layout.topMargin: Theme.dp(4)
         visible: ZaloClient.settings.showLabelFolders
-        Layout.fillWidth: true
-        title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
-        checked: ZaloClient.settings.labelFolderShowCount
-        onToggled: function(value: bool): void { ZaloClient.settings.labelFolderShowCount = value; }
-    }
 
-    SettingsRow {
-        id: insideRow
-        objectName: "labelFolderBadgeRow"
-        visible: ZaloClient.settings.showLabelFolders
-        title: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
-        readonly property real optionWidth: Math.min(Theme.dp(112), (insideRow.width - Theme.dp(28) - 16) / 3)
-
-        SettingsSegmentedOption {
-            objectName: "folderBadgeInitialsOption"
-            Layout.preferredWidth: insideRow.optionWidth
-            label: I18n.t("Chữ viết tắt", "Initials")
-            selected: ZaloClient.settings.labelFolderBadge === "initials"
-            onChosen: ZaloClient.settings.labelFolderBadge = "initials"
+        SettingsToggleRow {
+            objectName: "labelFolderCountRow"
+            grouped: true
+            title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
+            checked: ZaloClient.settings.labelFolderShowCount
+            onToggled: function(value: bool): void { ZaloClient.settings.labelFolderShowCount = value; }
         }
 
-        SettingsSegmentedOption {
-            objectName: "folderBadgeTagOption"
-            Layout.preferredWidth: insideRow.optionWidth
-            label: I18n.t("Biểu tượng thẻ", "Tag icon")
-            tip: label
-            icon: "tag"
-            selected: ZaloClient.settings.labelFolderBadge === "tag"
-            onChosen: ZaloClient.settings.labelFolderBadge = "tag"
-        }
+        SettingsRow {
+            id: insideRow
+            objectName: "labelFolderBadgeRow"
+            grouped: true
+            title: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
+            readonly property real optionWidth: Math.min(Theme.dp(112), (insideRow.width - Theme.dp(38)) / 3)
 
-        SettingsSegmentedOption {
-            objectName: "folderBadgeFolderOption"
-            Layout.preferredWidth: insideRow.optionWidth
-            label: I18n.t("Biểu tượng ngăn", "Category icon")
-            tip: label
-            icon: "folder"
-            selected: ZaloClient.settings.labelFolderBadge === "folder"
-            onChosen: ZaloClient.settings.labelFolderBadge = "folder"
+            SettingsSegmentedBar {
+                objectName: "labelFolderBadgeOptions"
+
+                SettingsSegmentedOption {
+                    objectName: "folderBadgeInitialsOption"
+                    Layout.preferredWidth: insideRow.optionWidth
+                    label: I18n.t("Chữ viết tắt", "Initials")
+                    selected: ZaloClient.settings.labelFolderBadge === "initials"
+                    onChosen: ZaloClient.settings.labelFolderBadge = "initials"
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "folderBadgeTagOption"
+                    Layout.preferredWidth: insideRow.optionWidth
+                    label: I18n.t("Biểu tượng thẻ", "Tag icon")
+                    tip: label
+                    icon: "tag"
+                    selected: ZaloClient.settings.labelFolderBadge === "tag"
+                    onChosen: ZaloClient.settings.labelFolderBadge = "tag"
+                }
+
+                SettingsSegmentedOption {
+                    objectName: "folderBadgeFolderOption"
+                    Layout.preferredWidth: insideRow.optionWidth
+                    label: I18n.t("Biểu tượng ngăn", "Category icon")
+                    tip: label
+                    icon: "folder"
+                    selected: ZaloClient.settings.labelFolderBadge === "folder"
+                    onChosen: ZaloClient.settings.labelFolderBadge = "folder"
+                }
+            }
         }
     }
 }

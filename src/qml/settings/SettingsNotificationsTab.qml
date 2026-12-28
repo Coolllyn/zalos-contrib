@@ -6,7 +6,7 @@ import Zalos
 ColumnLayout {
     id: notificationsTab
     property var systemSounds
-    spacing: 12
+    spacing: Theme.dp(8)
 
     OptionListModel { id: messageSoundOptions }
     OptionListModel { id: ringtoneOptions }
@@ -61,7 +61,7 @@ ColumnLayout {
         function onSoundsChanged(): void { notificationsTab.refreshSoundOptions() }
     }
 
-    SettingsSectionTitle { text: I18n.t("Thông báo", "Notifications") }
+    SettingsSectionTitle { text: I18n.t("Loại thông báo", "Notification types") }
 
     SettingsGroupCard {
         objectName: "notificationSwitches"
@@ -97,7 +97,7 @@ ColumnLayout {
     }
 
     SettingsSectionTitle {
-        Layout.topMargin: Theme.dp(8)
+        Layout.topMargin: Theme.dp(12)
         text: I18n.t("Âm thanh", "Sounds")
     }
 

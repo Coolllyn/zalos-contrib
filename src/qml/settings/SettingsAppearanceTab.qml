@@ -6,7 +6,7 @@ import Zalos
 ColumnLayout {
     id: appearanceTab
     property bool compact: false
-    spacing: 18
+    spacing: Theme.dp(8)
 
     OptionListModel { id: fontOptions }
 
@@ -71,17 +71,17 @@ ColumnLayout {
         function onLanguageChanged(): void { appearanceTab.refreshFontOptions() }
     }
 
-    SettingsSectionTitle { text: I18n.t("Giao diện chung", "Appearance") }
+    SettingsSectionTitle { text: I18n.t("Chủ đề", "Theme") }
 
     ColumnLayout {
         id: themeCol
         objectName: "themeSection"
         Layout.fillWidth: true
-        spacing: 12
+        spacing: Theme.dp(12)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.dp(12)
 
             SettingsPreviewOption {
                 label: I18n.t("Zalo Sáng", "Zalo Light")
@@ -131,8 +131,6 @@ ColumnLayout {
                     bubbleColor: ThemeManager.systemPreviewBubbleMineColor
                 }
             }
-
-            Item { Layout.fillWidth: true }
         }
 
         ZText {
@@ -156,7 +154,6 @@ ColumnLayout {
             }
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
             Layout.fillWidth: true
-            Layout.topMargin: Theme.dp(4)
             implicitHeight: variantColumn.implicitHeight + Theme.dp(24)
             radius: Theme.radiusMedium
             color: ThemeManager.cardBackgroundColor
@@ -174,7 +171,6 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: variantSection.dark ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
                                               : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
-                    font.weight: Font.DemiBold
                 }
 
                 ZText {
@@ -204,48 +200,60 @@ ColumnLayout {
                                    : I18n.t("Màu Zalo Sáng nguyên bản", "The original Zalo Light colors"))))
                 }
 
-                GridLayout {
+                Rectangle {
+                    id: variantTrack
                     Layout.fillWidth: true
-                    columns: appearanceTab.compact ? 1 : 4
-                    columnSpacing: Theme.dp(6)
-                    rowSpacing: Theme.dp(6)
+                    Layout.preferredHeight: variantGrid.implicitHeight + Theme.dp(6)
+                    radius: Theme.radiusMedium
+                    color: ThemeManager.controlFillColor
 
-                    SettingsSegmentedOption {
-                        objectName: "themeVariantStandard"
-                        label: I18n.t("Chuẩn", "Standard")
-                        selected: variantSection.current === 0
-                        onChosen: variantSection.choose(0)
-                    }
+                    GridLayout {
+                        id: variantGrid
+                        anchors.left: variantTrack.left
+                        anchors.right: variantTrack.right
+                        anchors.top: variantTrack.top
+                        anchors.margins: Theme.dp(3)
+                        columns: appearanceTab.compact ? 1 : 4
+                        columnSpacing: Theme.dp(2)
+                        rowSpacing: Theme.dp(2)
 
-                    SettingsSegmentedOption {
-                        objectName: "themeVariantAlternate"
-                        label: variantSection.dark ? I18n.t("Siêu tối", "Pitch black")
-                                                   : I18n.t("Dịu mắt", "Soft")
-                        selected: variantSection.current === 1
-                        onChosen: variantSection.choose(1)
-                    }
+                        SettingsSegmentedOption {
+                            objectName: "themeVariantStandard"
+                            label: I18n.t("Chuẩn", "Standard")
+                            selected: variantSection.current === 0
+                            onChosen: variantSection.choose(0)
+                        }
 
-                    SettingsSegmentedOption {
-                        objectName: "themeVariantMidnight"
-                        visible: variantSection.dark
-                        label: I18n.t("Xanh đêm", "Midnight Blue")
-                        selected: variantSection.current === 3
-                        onChosen: variantSection.choose(3)
-                    }
+                        SettingsSegmentedOption {
+                            objectName: "themeVariantAlternate"
+                            label: variantSection.dark ? I18n.t("Siêu tối", "Pitch black")
+                                                       : I18n.t("Dịu mắt", "Soft")
+                            selected: variantSection.current === 1
+                            onChosen: variantSection.choose(1)
+                        }
 
-                    SettingsSegmentedOption {
-                        objectName: "themeVariantAtmosphere"
-                        visible: !variantSection.dark
-                        label: I18n.t("Ánh màu", "Tinted")
-                        selected: variantSection.current === 3
-                        onChosen: variantSection.choose(3)
-                    }
+                        SettingsSegmentedOption {
+                            objectName: "themeVariantMidnight"
+                            visible: variantSection.dark
+                            label: I18n.t("Xanh đêm", "Midnight Blue")
+                            selected: variantSection.current === 3
+                            onChosen: variantSection.choose(3)
+                        }
 
-                    SettingsSegmentedOption {
-                        objectName: "themeVariantHighContrast"
-                        label: I18n.t("Tương phản cao", "High contrast")
-                        selected: variantSection.current === 2
-                        onChosen: variantSection.choose(2)
+                        SettingsSegmentedOption {
+                            objectName: "themeVariantAtmosphere"
+                            visible: !variantSection.dark
+                            label: I18n.t("Ánh màu", "Tinted")
+                            selected: variantSection.current === 3
+                            onChosen: variantSection.choose(3)
+                        }
+
+                        SettingsSegmentedOption {
+                            objectName: "themeVariantHighContrast"
+                            label: I18n.t("Tương phản cao", "High contrast")
+                            selected: variantSection.current === 2
+                            onChosen: variantSection.choose(2)
+                        }
                     }
                 }
             }
@@ -256,7 +264,6 @@ ColumnLayout {
             objectName: "accentPresetSection"
             visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
             Layout.fillWidth: true
-            Layout.topMargin: Theme.dp(4)
             implicitHeight: accentColumn.implicitHeight + Theme.dp(24)
             radius: Theme.radiusMedium
             color: ThemeManager.cardBackgroundColor
@@ -273,7 +280,6 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Màu nhấn", "Accent color")
-                    font.weight: Font.DemiBold
                 }
 
                 Flow {
@@ -386,27 +392,38 @@ ColumnLayout {
         }
     }
 
+    SettingsSectionTitle {
+        Layout.topMargin: Theme.dp(12)
+        text: I18n.t("Kích thước & phông chữ", "Size & font")
+    }
+
     SettingsScaleCard {}
 
-    SettingsRow {
-        id: fontChoiceRow
-        objectName: "fontChoiceRow"
-        title: I18n.t("Phông chữ", "Font")
-        subtitle: I18n.t("Chỉ hiển thị các phông trên máy hỗ trợ tiếng Việt có dấu",
-                         "Only lists installed fonts that support Vietnamese")
+    SettingsGroupCard {
+        objectName: "fontGroup"
+        Layout.topMargin: Theme.dp(4)
 
-        ZComboBox {
-            id: fontChoiceBox
-            objectName: "fontChoiceBox"
-            chromeMinimumWidth: Math.min(Theme.dp(240), Math.max(Theme.dp(140), fontChoiceRow.width - Theme.dp(28)))
-            Layout.fillWidth: true
-            Layout.maximumWidth: Theme.dp(420)
-            measureLabels: false
-            textRole: "label"
-            fontFamilyRole: "family"
-            model: fontOptions
-            currentIndex: fontOptions.count > 0 ? fontOptions.indexOfValue(ThemeManager.fontChoice) : 0
-            onActivated: function(index: int): void { ThemeManager.fontChoice = fontOptions.valueAt(index); }
+        SettingsRow {
+            id: fontChoiceRow
+            objectName: "fontChoiceRow"
+            grouped: true
+            title: I18n.t("Phông chữ", "Font")
+            subtitle: I18n.t("Chỉ hiển thị các phông trên máy hỗ trợ tiếng Việt có dấu",
+                             "Only lists installed fonts that support Vietnamese")
+
+            ZComboBox {
+                id: fontChoiceBox
+                objectName: "fontChoiceBox"
+                chromeMinimumWidth: Math.min(Theme.dp(240), Math.max(Theme.dp(140), fontChoiceRow.width - Theme.dp(28)))
+                Layout.fillWidth: true
+                Layout.maximumWidth: Theme.dp(420)
+                measureLabels: false
+                textRole: "label"
+                fontFamilyRole: "family"
+                model: fontOptions
+                currentIndex: fontOptions.count > 0 ? fontOptions.indexOfValue(ThemeManager.fontChoice) : 0
+                onActivated: function(index: int): void { ThemeManager.fontChoice = fontOptions.valueAt(index); }
+            }
         }
     }
 }

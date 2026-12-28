@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unified Screenshot Preview:** capturing the Zalos window or chat area now opens directly in the photo and video viewer instead of a separate popup, keeping blur, crop, styled frame, drawing tools, color swatches, zoom, copy, save, add to composer, and send in one simpler interface.
 - **Flat Conversation Info Panel:** replaced horizontal divider lines in the conversation info panel with grouped flat tonal cards for disappearing messages and reminders, group members, and shared media/files/links.
 - **Cross-Platform Layer Separation:** isolated Linux desktop, keyring, camera, screen-share, and call-audio integrations behind platform interfaces with a clean non-Linux stub backend to simplify porting Zalos to macOS, Windows, and Android.
+- **Redesigned Settings:** the Settings window now keeps one size on every tab, with a full-height list of tabs sorted into groups and the page name beside the close button. Options sit in matching cards, and choices such as language or message layout are shown as one joined control.
+- **Friend Suggestions Open Profiles:** click a person in "Gợi ý kết bạn" to see their profile, as in the received and sent requests. The rows now look the same as in those lists.
 
 ### Optimized
 

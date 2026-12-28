@@ -877,10 +877,15 @@ MessageRowItem {
                 y: msgRow.footerBox.y
                 width: msgRow.timeWidth
                 height: msgRow.footerBox.height
-                sourceComponent: ZTip {
-                    shown: true
-                    openDelay: 300
-                    text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
+                sourceComponent: Item {
+                    id: timeTipArea
+
+                    ZLazyTip {
+                        host: timeTipArea
+                        shown: true
+                        openDelay: 300
+                        text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
+                    }
                 }
             }
             Loader {

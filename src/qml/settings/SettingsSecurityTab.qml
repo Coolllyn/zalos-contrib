@@ -5,7 +5,7 @@ import Zalos
 
 ColumnLayout {
     id: securityTab
-    spacing: Theme.dp(14)
+    spacing: Theme.dp(12)
 
     component StatusPill: Rectangle {
         id: pill

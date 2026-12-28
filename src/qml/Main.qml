@@ -90,7 +90,9 @@ Window {
 
     ZTip {
         id: globalTooltip
+        objectName: "globalTooltip"
         parent: ZOverlay.overlay
+        width: Math.min(globalTooltip.implicitWidth, Theme.dp(300), mainWindow.width - Theme.dp(12))
         readonly property Item target: UiWindow.tooltipItem
         readonly property real anchorX: globalTooltip.target !== null && ZOverlay.overlay !== null
                                         ? PopupPlacement.mapX(globalTooltip.target, ZOverlay.overlay, 0, 0) : 0

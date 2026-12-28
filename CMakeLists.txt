@@ -897,12 +897,12 @@ qt_add_qml_module(zalos_app
         src/qml/settings/SettingsSectionTitle.qml
         src/qml/settings/SettingsSectionHint.qml
         src/qml/settings/SettingsMediaTile.qml
-        src/qml/settings/SettingsPlainRow.qml
         src/qml/settings/SettingsTileFlow.qml
         src/qml/settings/SettingsRow.qml
         src/qml/settings/SettingsToggleRow.qml
         src/qml/settings/SettingsGroupCard.qml
         src/qml/settings/SettingsRestartCard.qml
+        src/qml/settings/SettingsSegmentedBar.qml
         src/qml/settings/SettingsSegmentedOption.qml
         src/qml/settings/SettingsChatPreview.qml
         src/qml/settings/SettingsPreviewOption.qml

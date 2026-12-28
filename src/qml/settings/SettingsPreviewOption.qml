@@ -13,7 +13,6 @@ ColumnLayout {
 
     Layout.fillWidth: true
     Layout.preferredWidth: Theme.dp(140)
-    Layout.maximumWidth: Theme.dp(180)
     spacing: Theme.dp(8)
 
     Rectangle {

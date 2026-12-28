@@ -49,7 +49,8 @@ Rectangle {
         anchors.left: scaleCard.left
         anchors.right: scaleCard.right
         anchors.verticalCenter: scaleCard.verticalCenter
-        anchors.margins: Theme.dp(14)
+        anchors.leftMargin: Theme.dp(16)
+        anchors.rightMargin: Theme.dp(12)
         spacing: Theme.dp(10)
 
         RowLayout {
@@ -65,7 +66,6 @@ Rectangle {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: I18n.t("Tỉ lệ giao diện", "Interface scale")
-                    font.weight: Font.DemiBold
                 }
                 ZText {
                     objectName: "interfaceScaleHint"
