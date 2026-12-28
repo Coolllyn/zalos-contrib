@@ -43,7 +43,7 @@ zalos_unity_batch_size() {
 }
 
 zalos_build_jobs() {
-    local mem_mib mem_jobs
+    local mem_mib mem_jobs per_job_mib=2560
     if [ -n "${ZALOS_BUILD_JOBS:-}" ]; then
         BUILD_JOBS="${ZALOS_BUILD_JOBS}"
         return
@@ -54,7 +54,10 @@ zalos_build_jobs() {
     fi
     mem_mib="$(zalos_mem_mib)"
     if [ "${mem_mib}" -gt 0 ]; then
-        mem_jobs=$(( (mem_mib - 1024) / 2560 ))
+        if zalos_low_mem; then
+            per_job_mib=1536
+        fi
+        mem_jobs=$(( (mem_mib - 1024) / per_job_mib ))
         if [ "${mem_jobs}" -lt 1 ]; then
             mem_jobs=1
         fi
