@@ -39,7 +39,7 @@ pkgs.stdenv.mkDerivation rec {
     qt6.qtsvg
     qt6.qtimageformats
     qt6.qtwayland
-    qt6.qtmultimedia
+    ffmpeg
     zlib
     openssl
     xz
@@ -51,8 +51,9 @@ pkgs.stdenv.mkDerivation rec {
 
   qtWrapperArgs = [
     "--set-default ZALOS_OPENH264 ${pkgs.openh264}/lib/libopenh264.so"
+    "--set-default ZALOS_FFMPEG_ROOT ${pkgs.lib.getLib pkgs.ffmpeg}"
     "--prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.pulseaudio ]}"
-    "--prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.libpulseaudio pkgs.curl ]}"
+    "--prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.libpulseaudio pkgs.curl pkgs.ffmpeg ]}"
   ];
 
   cmakeFlags = [
